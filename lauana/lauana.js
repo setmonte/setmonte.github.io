@@ -2098,7 +2098,8 @@
     ['\u00c9 uma prote\u00e7\u00e3o em duas etapas: antes de qualquer texto ir para a intelig\u00eancia artificial, um filtro troca nomes, CPFs, telefones, endere\u00e7os e valores por etiquetas an\u00f4nimas (como [PACIENTE]). A IA analisa s\u00f3 o conte\u00fado cl\u00ednico. Depois, o sistema devolve os nomes ao resultado, e o profissional v\u00ea tudo completo.',
      'O conte\u00fado cl\u00ednico \u00e9 mantido integralmente; s\u00f3 os identificadores s\u00e3o removidos.'], { m: ['home', 'painel'] });
   I('coleta_anonima', ['pesquisa', 'normatizacao', 'dado anonimo', 'coleta anonima', 'usar meus dado', 'dados anonimos para pesquisa', 'anonimo'],
-    ['Dados totalmente an\u00f4nimos e n\u00e3o identific\u00e1veis, sem nome nem CPF, podem ser usados em pesquisa e na constru\u00e7\u00e3o das normas brasileiras dos testes. Isso ajuda a melhorar os instrumentos. \ud83d\ude0a'], { m: ['home', 'painel', 'paciente'] });
+    ['Os dados do paciente que podem ser usados em pesquisa e na constru\u00e7\u00e3o das normas brasileiras dos testes s\u00e3o an\u00f4nimos: sem nome, CPF nem data de nascimento (entram s\u00f3 idade, sexo, escolaridade e o resultado). Isso ajuda a melhorar os instrumentos. \ud83d\ude0a',
+     'Junto vai o e-mail do profissional que aplicou. Ele \u00e9 coletado para uma eventual diverg\u00eancia de controle, ou seja, para confirmar quem aplicou o teste e validar os resultados.'], { m: ['home', 'painel', 'paciente'] });
   I('validade', ['validado', 'validacao', 'confiavel', 'cientifico', 'base cientifica', 'norma brasileira', 'serio', 'funcionar de verdade', 'tem validade', 'e valido', 'confiar', 'confiavel', 'pode confiar', 'e confiavel'],
     ['O site \u00e9 transparente sobre isso. As escalas s\u00e3o instrumentos de dom\u00ednio p\u00fablico, digitalizados. V\u00e1rios testes (como TREF, TAAV e BAE) s\u00e3o experimentais, sem valida\u00e7\u00e3o normativa brasileira formal, ou t\u00eam normas provis\u00f3rias, e isso aparece no manual e no relat\u00f3rio.',
      'Por isso tudo aqui \u00e9 rastreio: levanta pistas para o profissional, que integra com entrevista e outros instrumentos.'], { m: ['home', 'painel'] });
@@ -2282,7 +2283,7 @@
   add('link_usado', ['link expirar']); rem('link_validade', ['link expirar']);
   var pv = get('privacidade');
   pv.a.home = ['Os dados ficam sob responsabilidade do profissional que aplica a avalia\u00e7\u00e3o. No site, os dados cadastrados s\u00e3o protegidos e acess\u00edveis s\u00f3 por ele, e o administrador do sistema n\u00e3o acessa informa\u00e7\u00f5es de pacientes. Aqui no chat eu n\u00e3o pe\u00e7o nem guardo dados pessoais.',
-               'Dados totalmente an\u00f4nimos podem ser usados em pesquisa e normatiza\u00e7\u00e3o dos testes.'];
+               'Os dados do paciente usados em pesquisa e normatiza\u00e7\u00e3o dos testes s\u00e3o an\u00f4nimos (sem nome nem CPF). Junto vai o e-mail do profissional que aplicou, coletado s\u00f3 para confirmar quem aplicou e validar os resultados.'];
   add('privacidade', ['aparecer nome', 'vai aparecer nome']);
   add('excel_csv', ['exportar resultado', 'baixar resultado']);
   add('pacientes', ['apagar paciente', 'remover paciente', 'deletar paciente', 'editar']);
@@ -3123,6 +3124,28 @@
   var procBase = L.processar;
   L.processar = function (texto, E, modo) {
     var r = procBase.apply(this, arguments);
+    // PAGINA INICIAL (publica: pode ser um paciente): o TECFE so mostra o que mede, a idade e a duracao.
+    // Nao descreve cartas, regras, a mudanca da regra nem os avisos da tela: quem conhece o funcionamento muda o resultado
+    // e o teste deixa de medir a flexibilidade e a frustracao de errar. O detalhe fica no painel (profissional logado).
+    if (modo === 'home' && r && r.msgs) {
+      var REVELA = /(cor,? forma|por cor|\bregras?\b|baralho|128 cartas|10 acertos|sem avis\w+|cartas? (modelo|resposta)|classifica cartas|\bAcertou\b|\bErrou\b|\bdescobr\w+|categorias|WCST|Wisconsin)/i;
+      var LINK_TECFE = /\s*Mais informa\S+ no manual: https:\/\/setmonte\.github\.io\/online\/manual-tecfe\.html/g;
+      var tocou = false, doTecfe = (r.id === 'ent:tecfe');
+      r.msgs = r.msgs.map(function (m) {
+        m = String(m).replace(LINK_TECFE, '');
+        if (!doTecfe && !/TECFE/.test(m)) { return m; }
+        var frases = m.match(/[^.!?]+[.!?]+(\s|$)/g) || [m];
+        var mant = frases.filter(function (f) { return !REVELA.test(f); });
+        if (mant.length !== frases.length) { tocou = true; }
+        return mant.join('').trim();
+      }).filter(function (m) { return m.length > 0; });
+      if (tocou) {
+        var avisoT = 'Para n\u00e3o comprometer a medida, o funcionamento detalhado do TECFE fica reservado ao profissional, dentro do painel gratuito.';
+        var iNome = -1; r.msgs.forEach(function (m, i) { if (/^A prop\u00f3sito, como posso/.test(m)) { iNome = i; } });
+        if (iNome >= 0) { r.msgs.splice(iNome, 0, avisoT); } else { r.msgs.push(avisoT); }
+      }
+      return r;
+    }
     if (modo !== 'paciente' || !r || !r.id) { return r; }
     var n = L.norm(texto), set = L._f.mkSet(L.tokens(texto)), ent0 = L._f.acharEntidade(set);
     var substituivel = /^(ent:|glos:|nao-sei|esc:|tema:|ctx|paciente_certo_errado)/.test(r.id);
