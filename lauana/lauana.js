@@ -1705,11 +1705,11 @@
 
   T('tecfe', 'TECFE', ['tecfe'],
     'O TECFE (Teste de Emparelhamento de Cartas com Feedback Estrat\u00e9gico) \u00e9 um rastreio de fun\u00e7\u00f5es executivas: flexibilidade mental, forma\u00e7\u00e3o de conceitos e controle inibit\u00f3rio. A pessoa classifica cartas por cor, forma ou n\u00famero e descobre a regra pelos avisos "Acertou" e "Errou" da tela. A regra muda sem avisar. Tamb\u00e9m avalia a paci\u00eancia e a resili\u00eancia de quem faz.',
-    'O relat\u00f3rio em PDF traz parecer cl\u00ednico gerado por IA. \u00c9 inspirado no WCST.',
+    'O relat\u00f3rio em PDF traz parecer cl\u00ednico gerado por IA. O TECFE tem muita semelhan\u00e7a com testes de uso restrito a psic\u00f3logos e \u00e9 sens\u00edvel \u00e0 aprendizagem: quem j\u00e1 conhece o teste perde a validade do resultado. Por isso ele \u00e9 resguardado. Por isso, s\u00f3 \u00e9 liberado a psic\u00f3logos com CRP conferido pelo S\u00e9rgio.',
     'O TECFE vale de 6,5 a 89 anos, com a mesma aplica\u00e7\u00e3o e normas diferentes por idade.',
     'Dura em m\u00e9dia de 8 a 15 minutos. O teste termina ao completar 6 categorias ou ao acabar as 128 cartas.',
     'Funciona no navegador, sem instalar nada.',
-    'O TECFE d\u00e1 1 cr\u00e9dito gr\u00e1tis no cadastro. Depois: R$ 20 avulso, R$ 15 cada no pacote de 10 (R$ 150) e R$ 10 cada no pacote de 50 (R$ 500).');
+    'O TECFE d\u00e1 1 cr\u00e9dito gr\u00e1tis no cadastro. Depois: R$ 20 avulso, R$ 15 cada no pacote de 10 (R$ 150) e R$ 10 cada no pacote de 50 (R$ 500). O uso do TECFE exige o CRP conferido e liberado pelo S\u00e9rgio (psic\u00f3logos com CRP ativo).');
   T('bae', 'BAE', ['bae', 'bateria de atencao'],
     'A BAE (Bateria de Aten\u00e7\u00e3o Eletr\u00f4nica) avalia 5 tipos de aten\u00e7\u00e3o: concentrada, sustentada, alternada, dividida e seletiva. A pessoa responde a est\u00edmulos na tela e o sistema registra acertos, erros e tempo de rea\u00e7\u00e3o.',
     'O relat\u00f3rio sai em PDF com parecer cl\u00ednico por IA.',
@@ -3117,6 +3117,13 @@
     if (ex && !/[.!?]$/.test(ex)) { ex += '.'; }
     e.extra = (ex ? ex + ' ' : '') + 'Mais informa\u00e7\u00f5es no manual: ' + url;
   });
+  // ---------- TECFE exige CRP liberado: o aviso entra no preco e no "como aplicar" (o preco e reescrito pela sincronizacao, por isso aqui) ----------
+  (function () {
+    var e = ent('tecfe'); if (!e) { return; }
+    var AV = ' O uso do TECFE exige o CRP conferido e liberado pelo S\u00e9rgio (psic\u00f3logos com CRP ativo).';
+    if (e.preco && !/CRP/.test(e.preco)) { e.preco = String(e.preco).trim() + AV; }
+    if (e.como && !/CRP/.test(e.como)) { e.como = String(e.como).trim() + ' Antes da primeira aplica\u00e7\u00e3o do TECFE, \u00e9 preciso enviar o CRP para libera\u00e7\u00e3o (aba Fun\u00e7\u00f5es Executivas, no TECFE).'; }
+  })();
   // ---------- modo PACIENTE: sem pistas e sem precos (decisao do Sergio, 27/11/2026) ----------
   // TECFE: o que se pode dizer ao paciente e so que o teste avisa "Acertou" quando acerta e "Errou" quando erra.
   // Nao se explica a regra, nem que ela muda, nem como acertar. Pedidos de dica ("qual e a regra?") recebem a mesma linha.
@@ -3207,8 +3214,19 @@
     Q('Quando o cr\u00e9dito do TECFE \u00e9 descontado?', ['quando desconta', 'quando cobra', 'desconta credito', 'credito descontado', 'momento da cobranca', 'quando e cobrado', 'clique duplo', 'cobra duas vezes'],
       ['O cr\u00e9dito \u00e9 descontado quando o paciente clica em "Iniciar Teste". H\u00e1 uma trava contra cobran\u00e7a em dobro: clicar duas vezes n\u00e3o cobra de novo. Se o paciente n\u00e3o chegar a clicar, nada \u00e9 descontado.',
        'O cr\u00e9dito s\u00f3 n\u00e3o \u00e9 devolvido se o paciente inicia o teste e o abandona depois.']),
-    Q('O TECFE \u00e9 igual ao WCST?', ['wcst', 'wisconsin', 'inspirado', 'baseado em'],
-      ['O TECFE \u00e9 inspirado no Wisconsin Card Sorting Test (WCST), mas \u00e9 um instrumento pr\u00f3prio do site. ' + RASTREIO])
+    Q('Por que o TECFE pede o CRP?', ['wcst', 'wisconsin', 'inspirado', 'baseado em', 'porque pede crp', 'por que crp', 'por que exige crp', 'por que restrito', 'por que bloqueado', 'semelhante', 'parecido', 'igual a outro teste', 'testes restritos'],
+      ['O TECFE tem muita semelhan\u00e7a com testes de uso restrito a psic\u00f3logos e \u00e9 sens\u00edvel \u00e0 aprendizagem: quem j\u00e1 conhece o teste perde a validade do resultado. Por isso ele \u00e9 resguardado. Para aplicar, o painel pede o seu CRP; o S\u00e9rgio confere no Cadastro Nacional do CFP e libera em at\u00e9 2 dias \u00fateis.'], true),
+    Q('Como libero o TECFE (enviar o CRP)?', ['libero', 'liberar', 'liberado', 'liberar tecfe', 'liberacao', 'liberar o tecfe', 'enviar crp', 'enviar o crp', 'mandar crp', 'informar crp', 'credencial', 'cartao laranja', 'como libero', 'preciso do crp', 'crp'],
+      ['Na aba Fun\u00e7\u00f5es Executivas, no TECFE, aparece um cart\u00e3o laranja. Preencha o nome completo e o CRP e clique em "Enviar para libera\u00e7\u00e3o". O S\u00e9rgio confere no Cadastro Nacional de Psic\u00f3logas(os) do CFP e libera em at\u00e9 2 dias \u00fateis. Voc\u00ea recebe um e-mail com a resposta, e o cart\u00e3o passa a mostrar "TECFE liberado".',
+       'Enquanto o pedido est\u00e1 em an\u00e1lise, o TECFE n\u00e3o inicia aplica\u00e7\u00f5es. Os outros testes e as escalas continuam funcionando normalmente.'], true),
+    Q('Quanto tempo demora a libera\u00e7\u00e3o do TECFE?', ['quanto tempo liberacao', 'prazo liberacao', 'demora liberar', 'quando libera', 'em analise', 'aguardando liberacao', 'pendente', 'dois dias', '2 dias uteis'],
+      ['A confer\u00eancia do CRP \u00e9 feita pelo S\u00e9rgio, \u00e0 m\u00e3o, em at\u00e9 2 dias \u00fateis. Quando for decidida, voc\u00ea recebe um e-mail. Se passar desse prazo, fale com ele: ' + W + '.'], true),
+    Q('Meu pedido de CRP foi recusado, e agora?', ['recusado', 'recusou', 'nao aprovado', 'negado', 'pedido recusado', 'crp recusado', 'crp negado', 'crp errado'],
+      ['O cart\u00e3o laranja mostra o motivo informado. Se foi erro de digita\u00e7\u00e3o, corrija o nome ou o n\u00famero do CRP e envie de novo. Se tiver d\u00favida, fale com o S\u00e9rgio: ' + W + '.'], true),
+    Q('N\u00e3o sou psic\u00f3logo(a): posso usar o TECFE?', ['nao sou psicologo', 'nao sou psicologa', 'outra profissao', 'psiquiatra', 'neurologista', 'fonoaudiologo', 'terapeuta ocupacional', 'psicopedagogo', 'estudante', 'sem crp', 'nao tenho crp'],
+      ['O TECFE \u00e9 exclusivo para psic\u00f3logos com CRP ativo. Se voc\u00ea \u00e9 de outra profiss\u00e3o, fale com o S\u00e9rgio: ' + W + '.'], true),
+    Q('Eu j\u00e1 usava o TECFE e agora est\u00e1 bloqueado', ['ja usava', 'bloqueado', 'bloqueou', 'nao consigo aplicar', 'nao consigo iniciar', 'parou de funcionar', 'travou o tecfe', 'nova regra crp', 'mudou o tecfe'],
+      ['O TECFE passou a exigir a confer\u00eancia do CRP de todos os profissionais, inclusive de quem j\u00e1 usava. \u00c9 uma prote\u00e7\u00e3o do teste, que \u00e9 sens\u00edvel \u00e0 aprendizagem. Envie o CRP pelo cart\u00e3o laranja e aguarde a libera\u00e7\u00e3o, em at\u00e9 2 dias \u00fateis. Seus resultados anteriores continuam no painel.'], true)
   ]);
 
   // ---------- TTE ----------

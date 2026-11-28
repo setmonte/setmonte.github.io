@@ -185,6 +185,7 @@
               <strong>&#127873; 1 credito gratis ao se cadastrar!</strong> Depois: R$20/aplicacao (avulso) | R$15 (pacote 10) | R$10 (pacote 50).<br>
               Inclui laudo PDF com parecer clinico gerado por IA.
             </div>
+            <div id="tecfeCrpCard" style="background:#fff3e0;border:2px solid #ef6c00;border-radius:10px;padding:12px;margin:10px 0;font-size:0.9em;color:#4e342e;line-height:1.5;">Verificando sua libera&#231;&#227;o...</div>
             <div class="btn-row">
               <button class="btn btn-green" id="btnNewTest" onclick="showNewTest()">Nova Aplicacao</button>
               <button class="btn btn-blue" onclick="showResults()">Resultados</button>
@@ -1694,6 +1695,7 @@
               <button class="admin-sub-btn" onclick="adminSubTab('creditos')">Creditos</button>
               <button class="admin-sub-btn" onclick="adminSubTab('resultados')">Resultados</button>
               <button class="admin-sub-btn" onclick="adminSubTab('ferramentas')">Ferramentas</button>
+              <button class="admin-sub-btn" onclick="adminSubTab('crp');crpAdminCarregar();">CRP (TECFE)</button>
             </div>
 
             <!-- SUB-ABA: Mensagens -->
@@ -1924,6 +1926,16 @@
             <div id="adminSuspeitas" style="margin-top:10px;"></div>
           </div>
             </div><!-- /sub resultados -->
+
+            <!-- SUB-ABA: CRP (TECFE) -->
+            <div id="adminSub_crp" class="admin-sub-content" style="display:none;">
+              <div style="background:#fff3e0;border:2px solid #ef6c00;border-radius:10px;padding:15px;margin:10px 0;">
+                <p style="font-size:13px;font-weight:bold;color:#e65100;margin-bottom:6px;">&#128273; Libera&#231;&#227;o do TECFE por CRP</p>
+                <p style="font-size:12px;color:#555;margin-bottom:8px;">Confira o CRP no <a href="https://cadastro.cfp.org.br/" target="_blank" rel="noopener">Cadastro Nacional de Psic&#243;logas(os) do CFP</a> (por n&#250;mero, nome ou CPF) e depois aprove ou recuse. O profissional recebe um e-mail com a decis&#227;o.</p>
+                <div style="margin-bottom:8px;"><button class="btn btn-blue" style="padding:6px 12px;font-size:12px;" onclick="crpAdminCarregar('pendente')">Pendentes</button> <button class="btn" style="padding:6px 12px;font-size:12px;background:#607d8b;color:#fff;" onclick="crpAdminCarregar('todos')">Todos</button></div>
+                <div id="crpAdminLista" style="font-size:12px;color:#555;">Carregando...</div>
+              </div>
+            </div>
 
             <!-- SUB-ABA: Ferramentas -->
             <div id="adminSub_ferramentas" class="admin-sub-content" style="display:none;">
@@ -3884,6 +3896,7 @@ function _trmvIR(d){var r1=(d.reconhecimento1||{}).acertos,r2=(d.reconhecimento2
       verificarNotificacoesSistema();
       // Carrega os Dados do Usuario (aba 1) para exibir e para o pre-preenchimento dos testes.
       if (typeof carregarDadosUsuario === 'function') carregarDadosUsuario();
+      try { crpAtualizarCard(); } catch (e) {}
       // POLLING: atualiza avisos sozinho a cada 60s, SEM recarregar a pagina.
       iniciarPollingPainel();
       // Auto-update: le a versao atual como referencia (primeira leitura nao avisa nada).
@@ -3989,7 +4002,118 @@ function _trmvIR(d){var r1=(d.reconhecimento1||{}).acertos,r2=(d.reconhecimento2
       } catch(e) {}
     }
 
-    function showNewTest() {
+    // ===== TRAVA DO TECFE POR CRP =====
+    // O TECFE so e liberado para psicologo com CRP conferido e aprovado pelo admin.
+    // A trava de verdade esta no servidor (/use-credit); aqui e so o aviso amigavel.
+    var _crpStatus = null;
+    async function _crpBuscarStatus() {
+      if (currentUser === 'setmonte@gmail.com') return 'aprovado';
+      try {
+        var r = await fetch(API_URL + '/crp-status?email=' + encodeURIComponent(currentUser));
+        var d = await r.json();
+        _crpStatus = d || {};
+        return (d && d.status) || 'nenhum';
+      } catch (e) { return 'erro'; }
+    }
+    async function _tecfeLiberado(avisar) {
+      var st = await _crpBuscarStatus();
+      if (st === 'aprovado') return true;
+      if (avisar) {
+        if (st === 'erro') alert('N\u00e3o consegui verificar sua libera\u00e7\u00e3o agora. Tente de novo em instantes.');
+        else if (st === 'pendente') alert('Seu CRP est\u00e1 em an\u00e1lise (at\u00e9 2 dias \u00fateis). Voc\u00ea receber\u00e1 um e-mail quando o TECFE for liberado.');
+        else alert('O TECFE \u00e9 liberado ap\u00f3s a confer\u00eancia do seu CRP. Preencha o cart\u00e3o laranja acima e envie para libera\u00e7\u00e3o.');
+        crpAtualizarCard();
+      }
+      return false;
+    }
+    function _crpEsc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+    async function crpAtualizarCard() {
+      var el = document.getElementById('tecfeCrpCard');
+      if (!el) return;
+      var st = await _crpBuscarStatus();
+      if (st === 'aprovado') {
+        if (currentUser === 'setmonte@gmail.com') { el.style.display = 'none'; return; }
+        el.style.cssText = 'background:#e8f5e9;border:1px solid #66bb6a;border-radius:10px;padding:8px 12px;margin:10px 0;font-size:0.85em;color:#1b5e20;';
+        el.innerHTML = '&#9989; TECFE liberado para o seu CRP.';
+        return;
+      }
+      if (st === 'erro') { el.innerHTML = 'N\u00e3o consegui verificar sua libera\u00e7\u00e3o agora. Atualize a p\u00e1gina em instantes.'; return; }
+      if (st === 'pendente') {
+        el.innerHTML = '<strong>&#9203; CRP em an\u00e1lise.</strong> Voc\u00ea receber\u00e1 um e-mail quando o TECFE for liberado (at\u00e9 2 dias \u00fateis).';
+        return;
+      }
+      var motivo = (st === 'recusado' && _crpStatus && _crpStatus.motivo) ? '<div style="background:#ffebee;border-radius:6px;padding:6px 8px;margin-bottom:8px;color:#b71c1c;"><strong>Pedido anterior n\u00e3o aprovado.</strong> ' + _crpEsc(_crpStatus.motivo) + '</div>' : (st === 'recusado' ? '<div style="background:#ffebee;border-radius:6px;padding:6px 8px;margin-bottom:8px;color:#b71c1c;"><strong>Pedido anterior n\u00e3o aprovado.</strong> Confira os dados e envie de novo, ou fale com o S\u00e9rgio.</div>' : '');
+      var du = document.getElementById('duCRP'), dn = document.getElementById('duNome');
+      el.innerHTML = '<strong>&#128274; TECFE: libera\u00e7\u00e3o por CRP</strong><br>' +
+        'O TECFE \u00e9 sens\u00edvel \u00e0 aprendizagem e tem muita semelhan\u00e7a com testes de uso restrito a psic\u00f3logos. Por isso, ele \u00e9 liberado apenas para psic\u00f3logos com CRP ativo. Informe seus dados: o S\u00e9rgio confere no Cadastro Nacional do CFP e libera em at\u00e9 2 dias \u00fateis.' +
+        '<div style="margin-top:8px;">' + motivo +
+        '<input type="text" id="crpNomeIn" placeholder="Nome completo" style="width:100%;padding:8px;border:1px solid #ddd;border-radius:6px;margin-bottom:6px;box-sizing:border-box;">' +
+        '<input type="text" id="crpNumIn" oninput="maskCRP(this)" maxlength="11" placeholder="CRP (XX/XXXXXX-X)" style="width:100%;padding:8px;border:1px solid #ddd;border-radius:6px;margin-bottom:6px;box-sizing:border-box;">' +
+        '<button class="btn btn-green" onclick="crpEnviar(this)">Enviar para libera\u00e7\u00e3o</button> <span id="crpMsg" style="font-size:12px;"></span></div>';
+      if (dn && dn.value) document.getElementById('crpNomeIn').value = dn.value;
+      if (du && du.value) document.getElementById('crpNumIn').value = du.value;
+    }
+    async function crpEnviar(btn) {
+      var nome = (document.getElementById('crpNomeIn').value || '').trim();
+      var crp = (document.getElementById('crpNumIn').value || '').trim();
+      var msg = document.getElementById('crpMsg');
+      if (nome.length < 6 || nome.indexOf(' ') < 0) { msg.style.color = '#c62828'; msg.textContent = 'Informe o nome completo.'; return; }
+      if (!/^\d{2}\/\d{4,7}(-\d)?$/.test(crp)) { msg.style.color = '#c62828'; msg.textContent = 'CRP inv\u00e1lido. Use o formato 06/123456.'; return; }
+      btn.disabled = true; msg.style.color = '#555'; msg.textContent = 'Enviando...';
+      try {
+        var r = await fetch(API_URL + '/crp-solicitar', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: currentUser, crp: crp, nome: nome }) });
+        var d = await r.json();
+        if (r.ok && d && d.ok !== false) { crpAtualizarCard(); return; }
+        btn.disabled = false; msg.style.color = '#c62828'; msg.textContent = 'N\u00e3o consegui enviar agora. Tente de novo.';
+      } catch (e) { btn.disabled = false; msg.style.color = '#c62828'; msg.textContent = 'Erro de conex\u00e3o. Tente de novo.'; }
+    }
+    // ---- Admin: lista e decide ----
+    async function crpAdminCarregar(filtro) {
+      var el = document.getElementById('crpAdminLista');
+      if (!el) return;
+      el.textContent = 'Carregando...';
+      try {
+        var r = await fetch(API_URL + '/admin-crp-listar', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ filtro: filtro || 'pendente', email: currentUser }) });
+        var d = await r.json();
+        if (!r.ok) { el.textContent = 'N\u00e3o consegui carregar (c\u00f3digo ' + r.status + '). Saia e entre de novo no painel.'; return; }
+        var l = d.lista || [];
+        if (!l.length) { el.textContent = (filtro === 'todos') ? 'Nenhum pedido ainda.' : 'Nenhum pedido pendente.'; return; }
+        var h = '';
+        for (var i = 0; i < l.length; i++) {
+          var x = l[i];
+          var cor = x.status === 'aprovado' ? '#2e7d32' : (x.status === 'recusado' ? '#c62828' : '#ef6c00');
+          h += '<div style="background:#fff;border:1px solid #ddd;border-left:4px solid ' + cor + ';border-radius:8px;padding:10px;margin-bottom:8px;">' +
+            '<div><strong>' + _crpEsc(x.nome) + '</strong> &middot; CRP ' + _crpEsc(x.crp) + ' &middot; <span style="color:' + cor + ';font-weight:bold;">' + _crpEsc(x.status) + '</span></div>' +
+            '<div style="color:#777;">' + _crpEsc(x.email) + ' &middot; pedido em ' + _crpEsc(String(x.solicitadoEm || '').slice(0, 10)) + (x.motivo ? ' &middot; motivo: ' + _crpEsc(x.motivo) : '') + '</div>' +
+            '<div style="margin-top:6px;">';
+          if (x.status !== 'aprovado') h += '<button class="btn btn-green" style="padding:5px 10px;font-size:12px;" data-em="' + _crpEsc(x.email) + '" onclick="crpAdminDecidir(this,\'aprovar\')">Aprovar</button> ';
+          if (x.status === 'pendente') h += '<button class="btn btn-orange" style="padding:5px 10px;font-size:12px;" data-em="' + _crpEsc(x.email) + '" onclick="crpAdminDecidir(this,\'recusar\')">Recusar</button> ';
+          if (x.status === 'aprovado') h += '<button class="btn" style="padding:5px 10px;font-size:12px;background:#c62828;color:#fff;" data-em="' + _crpEsc(x.email) + '" onclick="crpAdminDecidir(this,\'revogar\')">Revogar</button>';
+          h += '</div></div>';
+        }
+        el.innerHTML = h;
+      } catch (e) { el.textContent = 'Erro de conex\u00e3o.'; }
+    }
+    async function crpAdminDecidir(btn, decisao) {
+      var em = btn.getAttribute('data-em');
+      var motivo = '';
+      if (decisao === 'recusar' || decisao === 'revogar') {
+        motivo = prompt('Motivo (aparece no e-mail para o profissional). Pode deixar em branco:', '');
+        if (motivo === null) return;
+      } else if (!confirm('Aprovar o TECFE para ' + em + '? Confirme antes que o CRP est\u00e1 ativo no CFP.')) { return; }
+      btn.disabled = true;
+      try {
+        var r = await fetch(API_URL + '/admin-crp-decidir', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: em, decisao: decisao, motivo: motivo, adminEmail: currentUser }) });
+        var d = await r.json();
+        if (!r.ok || (d && d.ok === false)) { alert('N\u00e3o consegui registrar a decis\u00e3o (' + ((d && d.error) || r.status) + ').'); btn.disabled = false; return; }
+        crpAdminCarregar('pendente');
+      } catch (e) { alert('Erro de conex\u00e3o.'); btn.disabled = false; }
+    }
+
+    async function showNewTest() {
+      if (document.getElementById('newTestSection').classList.contains('hidden')) {
+        if (!(await _tecfeLiberado(true))) return;
+      }
       document.getElementById('newTestSection').classList.toggle('hidden');
       document.getElementById('resultsSection').classList.add('hidden');
       if (typeof _preencherProfissionalNosFormularios === 'function') _preencherProfissionalNosFormularios();
@@ -4057,8 +4181,10 @@ function _trmvIR(d){var r1=(d.reconhecimento1||{}).acertos,r2=(d.reconhecimento2
       }
       var _dnErr = _validarDataNascimento(birth);
       if (_dnErr) { alert(_dnErr); return; }
+      var _btnTecfe = event && event.target ? event.target : null;
+      if (!(await _tecfeLiberado(true))) return;
       if (!_confirmarCredito(1, 'TECFE')) return;
-      var btn = event && event.target ? event.target : null;
+      var btn = _btnTecfe;
       btnLoading(btn);
       try {
         var isAdmin = (currentUser === 'setmonte@gmail.com' || isFreeModeActive());
@@ -23513,6 +23639,6 @@ window.addEventListener('unhandledrejection', function(ev) {
 })();
 </script>
 <script>window.LAUANA_CONFIG={modo:'painel',gravar:true,ia:true,email:function(){return window.currentUser||'';},esconderSe:'#testPage:not(.hidden)',contexto:function contexto() { var t = document.querySelector('.tab-content.active'); if (!t) { return null; } var bs = t.querySelectorAll('[id^="subTab"]'), prog = '', i, b, cs; for (i = 0; i < bs.length && !prog; i++) { if (bs[i].classList.contains('active')) { prog = bs[i].id; } } for (i = 0; i < bs.length && !prog; i++) { b = bs[i]; cs = window.getComputedStyle(b); if (cs.borderBottomStyle !== 'none' && parseFloat(cs.borderBottomWidth) > 0 && cs.borderBottomColor !== 'transparent' && cs.borderBottomColor.indexOf('rgba(0, 0, 0, 0)') < 0) { prog = b.id; } } return { aba: String(t.id || '').replace(/Tab$/, ''), programa: prog.replace(/^subTab/, '').toLowerCase() }; }};</script>
-<script src="../lauana/lauana.js?v=17" defer></script>
+<script src="../lauana/lauana.js?v=18" defer></script>
 </body>
 </html>
