@@ -1704,7 +1704,7 @@
   }
 
   T('tecfe', 'TECFE', ['tecfe'],
-    'O TECFE (Teste de Emparelhamento de Cartas com Feedback Estrat\u00e9gico) \u00e9 um rastreio de fun\u00e7\u00f5es executivas: flexibilidade mental, forma\u00e7\u00e3o de conceitos e controle inibit\u00f3rio. A pessoa classifica cartas por cor, forma ou n\u00famero e descobre a regra pelo retorno da tela. A regra muda sem avisar.',
+    'O TECFE (Teste de Emparelhamento de Cartas com Feedback Estrat\u00e9gico) \u00e9 um rastreio de fun\u00e7\u00f5es executivas: flexibilidade mental, forma\u00e7\u00e3o de conceitos e controle inibit\u00f3rio. A pessoa classifica cartas por cor, forma ou n\u00famero e descobre a regra pelos avisos "Acertou" e "Errou" da tela. A regra muda sem avisar. Tamb\u00e9m avalia a paci\u00eancia e a resili\u00eancia de quem faz.',
     'O relat\u00f3rio em PDF traz parecer cl\u00ednico gerado por IA. \u00c9 inspirado no WCST.',
     'O TECFE vale de 6,5 a 89 anos, com a mesma aplica\u00e7\u00e3o e normas diferentes por idade.',
     'Dura em m\u00e9dia de 8 a 15 minutos. O teste termina ao completar 6 categorias ou ao acabar as 128 cartas.',
@@ -1736,7 +1736,7 @@
   T('tflod', 'TFLOD', ['tflod'],
     'O TFLOD (Teste de Flu\u00eancia Leitora Oral Digital) mede a leitura em voz alta. A pessoa l\u00ea um texto por 1 minuto, o \u00e1udio \u00e9 transcrito por IA (Whisper) e o sistema calcula as palavras corretas por minuto.',
     'O paciente s\u00f3 l\u00ea e envia o \u00e1udio. A transcri\u00e7\u00e3o \u00e9 feita depois, no painel, quando o profissional clica em "Processar". Se o servi\u00e7o oscilar, basta clicar de novo, sem custo extra.',
-    'Crian\u00e7as de 6 a 12 anos leem um texto de 148 palavras; a partir de 13 anos, um de 247.',
+    'O TFLOD vale a partir de 6 anos. O texto depende da escolaridade: quem tem at\u00e9 12 anos ou escolaridade at\u00e9 o 7\u00ba ano (ou \u00e9 analfabeto) l\u00ea um texto infantil, de cerca de 125 palavras; os demais leem um texto adulto, de cerca de 200 palavras.',
     'Dura cerca de 2 minutos.',
     'Precisa de microfone funcionando. O bot\u00e3o de iniciar s\u00f3 libera depois que a voz \u00e9 detectada. Leia perto do microfone, em ambiente silencioso.', GRAT1);
   T('tte', 'TTE', ['tte', 'trilhas'],
@@ -2002,7 +2002,7 @@
     ['Sinto muito pelo susto. O site tem uma trava contra cobran\u00e7a em dobro e avisa o S\u00e9rgio quando detecta dois descontos seguidos do mesmo saldo.',
      'Se o seu saldo diminuiu mais do que deveria, fale com ele pelo ' + W + ', informando o e-mail da conta e qual teste foi. Ele confere e, se foi erro do sistema, devolve o cr\u00e9dito. Posso deixar um recado registrado para voc\u00ea.'], { oferece: 'recado', p: 12, c: SERGIO });
   I('credito_abandono', ['paciente abandonar', 'paciente desistir', 'paciente parar', 'paciente nao terminar', 'paciente nao fazer', 'credito perder', 'credito devolver', 'devolver credito', 'credito nao devolver', 'credito queimado', 'perder credito'],
-    ['O cr\u00e9dito \u00e9 cobrado quando a aplica\u00e7\u00e3o come\u00e7a e n\u00e3o \u00e9 devolvido se o paciente abandonar ou n\u00e3o concluir o teste. O painel avisa isso antes de voc\u00ea confirmar.',
+    ['O cr\u00e9dito \u00e9 descontado quando o paciente clica para iniciar o teste (na BAE, a cada subteste, quando ele come\u00e7a). Se o link foi enviado e o paciente ainda n\u00e3o come\u00e7ou, nada foi descontado. O cr\u00e9dito s\u00f3 n\u00e3o \u00e9 devolvido se o paciente inicia o teste e o abandona depois.',
      'Se o problema foi falha do sistema (por exemplo, erro na transcri\u00e7\u00e3o do \u00e1udio), a situa\u00e7\u00e3o \u00e9 diferente: o S\u00e9rgio confere e pode devolver o cr\u00e9dito. Fale com ele pelo ' + W + '.'], { oferece: 'recado', c: SERGIO, m: ['home', 'painel'] });
   I('reembolso', ['reembolso', 'estorno', 'devolver dinheiro', 'devolucao', 'cancelar compra', 'arrependimento', 'meu dinheiro', 'desistir compra', 'dinheiro de volta'],
     ['Os cr\u00e9ditos de cortesia n\u00e3o s\u00e3o reembols\u00e1veis. Para cr\u00e9ditos comprados e ainda n\u00e3o usados, o C\u00f3digo de Defesa do Consumidor (art. 49) garante o direito de arrependimento em at\u00e9 7 dias nas compras pela internet.',
@@ -2027,7 +2027,7 @@
     { paciente: ['Cada link vale para uma \u00fanica aplica\u00e7\u00e3o: depois que os resultados s\u00e3o enviados, ele deixa de funcionar. Ele tamb\u00e9m expira em at\u00e9 30 dias ou se o profissional o cancelou.', '\u00c9 s\u00f3 pedir um link novo a quem te enviou. \ud83d\ude09'],
       _: ['O link j\u00e1 foi usado, expirou (30 dias) ou foi cancelado. Gere um novo na mesma aba; o paciente usa o novo.'] }, { c: { painel: ['Como cancelar um link?'], home: [], paciente: [] } });
   I('link_cancelar', ['link cancelar', 'cancelar link', 'link pendente', 'desfazer link', 'apagar link', 'link enviado errado'],
-    ['Na aba do teste (e tamb\u00e9m no hist\u00f3rico do paciente) aparecem os links pendentes, enviados e ainda n\u00e3o respondidos, cada um com um bot\u00e3o "Cancelar". Links com mais de 30 dias saem da lista sozinhos.'], { m: ['home', 'painel'] });
+    ['Na aba do teste (e tamb\u00e9m no hist\u00f3rico do paciente) aparecem os links pendentes, enviados e ainda n\u00e3o respondidos, cada um com um bot\u00e3o "Cancelar". Links com mais de 30 dias saem da lista sozinhos.', 'Cancelar encerra o link, mas n\u00e3o devolve cr\u00e9dito de um teste que o paciente j\u00e1 iniciou: o cr\u00e9dito \u00e9 descontado quando ele clica para iniciar.'], { m: ['home', 'painel'] });
   I('link_nao_chegou', ['paciente receber link', 'link chegar', 'link sumir', 'paciente nao receber', 'mandar link whatsapp'],
     ['Confira se o n\u00famero ou e-mail do paciente est\u00e3o certos. O link tamb\u00e9m pode ser copiado e colado em qualquer aplicativo de mensagem. Se o paciente disser que "n\u00e3o abre", pe\u00e7a para tentar em outro navegador ou aparelho. Se persistir, gere um novo link.'], { m: ['home', 'painel'] });
   I('aplicar_aqui', ['aplicar aqui', 'aplicar localmente', 'aplicar presencial', 'aplicar consultorio', 'sem link', 'aplicar na hora', 'aplicar agora'],
@@ -2146,7 +2146,7 @@
     ['Na p\u00e1gina inicial h\u00e1 uma se\u00e7\u00e3o "Avalia\u00e7\u00f5es de profissionais" com depoimentos de quem j\u00e1 usou. E se voc\u00ea quiser contar a sua experi\u00eancia, eu levo a sua avalia\u00e7\u00e3o!'], { c: ['Deixar uma avalia\u00e7\u00e3o'], p: 3 });
 
   // ---------------- deixar opiniao / recado (abrem conversas guiadas) ----------------
-  I('fb_avaliacao', ['deixar avaliacao', 'avaliar', 'elogio', 'elogiar', 'deixar comentario', 'comentario', 'opiniao', 'feedback', 'dar nota', 'estrela', 'deixar depoimento', 'quero avaliar'],
+  I('fb_avaliacao', ['deixar avaliacao', 'avaliar site', 'avaliar plataforma', 'avaliar atendimento', 'avaliar voces', 'elogio', 'elogiar', 'deixar comentario', 'comentario', 'opiniao', 'feedback', 'dar nota', 'estrela', 'deixar depoimento', 'quero avaliar'],
     ['Que bom!'], { acao: 'fluxo', fluxo: 'feedback', p: 6 });
   I('fb_sugestao', ['sugestao', 'sugerir', 'melhorar site', 'melhoria', 'funcionalidade nova', 'pedir recurso', 'seria bom'],
     ['Adoro sugest\u00f5es!'], { acao: 'fluxo', fluxo: 'sugestao', p: 6 });
@@ -3116,6 +3116,32 @@
     if (ex && !/[.!?]$/.test(ex)) { ex += '.'; }
     e.extra = (ex ? ex + ' ' : '') + 'Mais informa\u00e7\u00f5es no manual: ' + url;
   });
+  // ---------- modo PACIENTE: sem pistas e sem precos (decisao do Sergio, 27/11/2026) ----------
+  // TECFE: o que se pode dizer ao paciente e so que o teste avisa "Acertou" quando acerta e "Errou" quando erra.
+  // Nao se explica a regra, nem que ela muda, nem como acertar. Pedidos de dica ("qual e a regra?") recebem a mesma linha.
+  // Precos de credito sao assunto do profissional, nao do paciente.
+  var procBase = L.processar;
+  L.processar = function (texto, E, modo) {
+    var r = procBase.apply(this, arguments);
+    if (modo !== 'paciente' || !r || !r.id) { return r; }
+    var n = L.norm(texto), set = L._f.mkSet(L.tokens(texto)), ent0 = L._f.acharEntidade(set);
+    var substituivel = /^(ent:|glos:|nao-sei|esc:|tema:|ctx|paciente_certo_errado)/.test(r.id);
+    if (!substituivel) { return r; }
+    var tecfe = (ent0 && ent0.id === 'tecfe') || /\btecfe\b|teste das cartas|teste de cartas|wisconsin|wcst/.test(n);
+    var pedeDica = /\b(regra|regras|dica|dicas|pista|pistas|macete|segredo|truque|como acert\w*|como passar|passar no teste|qual carta|cor ou forma|forma ou cor|muda a regra)\b/.test(n) || (/\bcor\b/.test(n) && /\bforma\b/.test(n)) || (/\bnumero\b/.test(n) && /\b(cor|forma)\b/.test(n));
+    var pedePreco = /\b(custa|custar|preco|valor|credito|creditos|pagar|pago|cobra|cobrar|gratis|gratuito)\b/.test(n);
+    if (!pedePreco && (tecfe || pedeDica)) {
+      var base = ['Nesse teste, a tela avisa "Acertou" quando voc\u00ea acerta e "Errou" quando voc\u00ea erra. Descobrir como ele funciona faz parte da avalia\u00e7\u00e3o, ent\u00e3o n\u00e3o posso dar dicas. Fa\u00e7a com calma e o seu melhor. \ud83d\udc9a'];
+      if (!tecfe) { base = ['Cada teste explica o que fazer na pr\u00f3pria tela, ent\u00e3o leia as instru\u00e7\u00f5es com calma. Eu n\u00e3o posso dar dicas sobre como acertar, porque descobrir faz parte da avalia\u00e7\u00e3o. Fa\u00e7a com calma e o seu melhor. \ud83d\udc9a']; }
+      E.falhas = 0; E.ultimoTipo = 'intent'; E.ofereceu = null;
+      return L.resp(base, [], { id: 'paciente_sem_dica' });
+    }
+    if (/^ent:/.test(r.id) && pedePreco) {
+      E.falhas = 0; E.ultimoTipo = 'intent'; E.ofereceu = null;
+      return L.resp(['Aqui no teste voc\u00ea n\u00e3o paga nada. Valores e cr\u00e9ditos s\u00e3o assunto do profissional que te enviou o link.'], [], { id: 'paciente_sem_preco' });
+    }
+    return r;
+  };
   L.deep = DEEP;
 })(typeof window !== 'undefined' ? window : global);
 
@@ -3136,11 +3162,11 @@
   // ---------- TECFE ----------
   P('tecfe', 'funcExec', 'tecfe', ['O que \u00e9 o TECFE?', 'O que o TECFE mede?', 'Como interpreto o TECFE?', 'Quanto custa o TECFE?'], [
     Q('O que o TECFE mede?', ['mede', 'medir', 'metricas', 'metrica', 'indicadores', 'categorias completas', 'o que avalia'],
-      ['O TECFE observa tr\u00eas componentes das fun\u00e7\u00f5es executivas: forma\u00e7\u00e3o de conceitos (descobrir a regra), flexibilidade cognitiva (mudar quando a regra muda) e controle inibit\u00f3rio (parar de usar a regra antiga).',
+      ['O TECFE observa tr\u00eas componentes das fun\u00e7\u00f5es executivas: forma\u00e7\u00e3o de conceitos (descobrir a regra), flexibilidade cognitiva (mudar quando a regra muda) e controle inibit\u00f3rio (parar de usar a regra antiga). Tamb\u00e9m avalia a paci\u00eancia e a resili\u00eancia de quem o faz.',
        'As m\u00e9tricas s\u00e3o: categorias completadas (at\u00e9 6), erros perseverativos, falhas em manter o set e o total de tentativas e acertos.']),
     Q('O que o paciente faz no TECFE?', ['paciente faz', 'o que faz', 'tarefa', 'cartas', 'baralho', 'como e o teste', 'descobrir regra', 'feedback'],
-      ['O paciente classifica cartas por cor, forma ou n\u00famero, sem saber a regra: ele descobre pelo retorno "certo" ou "errado" a cada tentativa. Depois de uma sequ\u00eancia de acertos, a regra muda sem aviso.',
-       'S\u00e3o 128 cartas (2 baralhos de 64). O teste termina ao completar 6 categorias ou quando as cartas acabam, em cerca de 8 a 15 minutos.']),
+      ['O paciente v\u00ea 4 cartas modelo e, abaixo, v\u00e1rias cartas resposta. Ele clica numa carta resposta (a borda fica laranja) e depois na carta modelo com a qual quer combin\u00e1-la. A regra pode ser cor, forma ou n\u00famero, e ele n\u00e3o sabe qual \u00e9: descobre pelos avisos "Acertou" e "Errou" que a tela mostra a cada tentativa. Depois de 10 acertos seguidos, a regra muda sem aviso.',
+       'S\u00e3o 128 cartas (2 baralhos de 64). O teste termina ao completar 6 categorias ou quando as cartas acabam, em cerca de 8 a 15 minutos. A tela s\u00f3 avisa se a pessoa acertou ou errou: n\u00e3o d\u00e1 dicas nem explica a regra.']),
     Q('O que \u00e9 erro perseverativo?', ['perseverativo', 'perseverativos', 'perseveracao', 'erro perseverativo'],
       ['\u00c9 insistir na regra antiga depois que ela mudou. \u00c9 a m\u00e9trica-chave do TECFE: segundo o manual, a dificuldade de abandonar uma estrat\u00e9gia que deixou de funcionar \u00e9 um dos indicadores mais sens\u00edveis de comprometimento executivo (frontal).']),
     Q('O que \u00e9 falha em manter o set?', ['manter set', 'falha set', 'falhas set', 'manter o set', 'perder a regra'],
@@ -3153,6 +3179,11 @@
     Q('Como funciona o laudo com IA do TECFE?', ['laudo', 'parecer', 'parecer clinico', 'relatorio', 'inteligencia artificial', 'anonimizado'],
       ['Ao final, o sistema gera um parecer cl\u00ednico breve com apoio de IA, a partir das m\u00e9tricas do desempenho e da idade e escolaridade. Os dados do paciente s\u00e3o anonimizados antes de irem \u00e0 IA.',
        'O parecer \u00e9 um apoio, n\u00e3o um laudo final: deve ser revisado e validado por voc\u00ea.']),
+    Q('Quando a regra muda no TECFE?', ['regra muda', 'muda a regra', 'quantos acertos', '10 acertos', 'troca de regra', 'quando muda', 'mudar a regra', 'acertos seguidos', 'acertos consecutivos', 'quando troca a regra'],
+      ['A regra muda sem aviso depois de 10 acertos seguidos. O teste termina ao completar 6 categorias (seis regras descobertas) ou quando as 128 cartas acabam.'], true),
+    Q('Quando o cr\u00e9dito do TECFE \u00e9 descontado?', ['quando desconta', 'quando cobra', 'desconta credito', 'credito descontado', 'momento da cobranca', 'quando e cobrado', 'clique duplo', 'cobra duas vezes'],
+      ['O cr\u00e9dito \u00e9 descontado quando o paciente clica em "Iniciar Teste". H\u00e1 uma trava contra cobran\u00e7a em dobro: clicar duas vezes n\u00e3o cobra de novo. Se o paciente n\u00e3o chegar a clicar, nada \u00e9 descontado.',
+       'O cr\u00e9dito s\u00f3 n\u00e3o \u00e9 devolvido se o paciente inicia o teste e o abandona depois.']),
     Q('O TECFE \u00e9 igual ao WCST?', ['wcst', 'wisconsin', 'inspirado', 'baseado em'],
       ['O TECFE \u00e9 inspirado no Wisconsin Card Sorting Test (WCST), mas \u00e9 um instrumento pr\u00f3prio do site. ' + RASTREIO])
   ]);
@@ -3161,7 +3192,7 @@
   P('tte', 'funcExec', 'tte', ['O que \u00e9 o TTE?', 'O que o TTE mede?', 'Como interpreto o TTE?', 'Quanto custa o TTE?'], [
     Q('O que o paciente faz no TTE?', ['paciente faz', 'o que faz', 'tarefa', 'circulos', 'arrastar', 'parte a', 'parte b', 'como e o teste'],
       ['O paciente conecta c\u00edrculos arrastando linhas, em duas partes: na Parte A liga os n\u00fameros em ordem (1, 2, 3...); na Parte B alterna n\u00fameros e letras (1, A, 2, B...). Cada parte tem 25 itens.',
-       'O sistema registra o tempo e os erros de cada parte. O manual recomenda garantir que a pessoa entendeu a tarefa antes de come\u00e7ar.']),
+       'Antes de cada parte h\u00e1 um treino curto (na Parte A, at\u00e9 o 8; na Parte B, 1, A, 2, B, 3, C, 4, D). O sistema registra o tempo e os erros de cada parte. O manual recomenda garantir que a pessoa entendeu a tarefa antes de come\u00e7ar.']),
     Q('O que o TTE mede?', ['mede', 'medir', 'metricas', 'metrica', 'resultado', 'indicadores', 'tempo a', 'tempo b'],
       ['O resultado traz: Tempo A (velocidade de processamento e busca visual), Tempo B (velocidade com altern\u00e2ncia entre n\u00fameros e letras), Erros, Raz\u00e3o B/A (\u00edndice de flexibilidade cognitiva) e Diferen\u00e7a B menos A (o custo extra da altern\u00e2ncia).']),
     Q('Para que serve a raz\u00e3o B/A?', ['razao', 'razao b a', 'b a', 'diferenca b a', 'set shifting', 'alternancia'],
@@ -3180,8 +3211,11 @@
       ['Acertos s\u00e3o as respostas corretas aos alvos. Omiss\u00f5es s\u00e3o alvos que passaram sem resposta e indicam desaten\u00e7\u00e3o. Comiss\u00f5es s\u00e3o respostas a n\u00e3o-alvos e indicam impulsividade ou falha inibit\u00f3ria.',
        'O TR m\u00e9dio \u00e9 o tempo de rea\u00e7\u00e3o m\u00e9dio, e a variabilidade \u00e9 a oscila\u00e7\u00e3o desse tempo: segundo o manual, a inconsist\u00eancia costuma informar mais do que a velocidade m\u00e9dia sozinha, sobretudo na pesquisa de TDAH.']),
     Q('Como aplico a BAE?', ['aplicar', 'aplicacao', 'computador', 'teclado', 'celular bloqueado', 'ambiente', 'duracao', 'recomendacoes'],
-      ['A BAE s\u00f3 roda em computador com teclado: celular e tablet s\u00e3o bloqueados (o paciente v\u00ea um aviso e nenhum cr\u00e9dito \u00e9 gasto).',
+      ['A BAE s\u00f3 roda em computador com teclado: celular e tablet s\u00e3o bloqueados (o paciente v\u00ea um aviso e nenhum cr\u00e9dito \u00e9 gasto). Notebook com tela de toque n\u00e3o \u00e9 bloqueado, porque tem teclado.',
        'A bateria completa leva cerca de 20 a 30 minutos. O manual recomenda ambiente silencioso e sem interrup\u00e7\u00f5es, principalmente na Sustentada (5 minutos), e garantir que a pessoa entendeu a tarefa de cada subteste antes de come\u00e7ar.']),
+    Q('Como \u00e9 cobrado o cr\u00e9dito da BAE?', ['credito', 'cobrado', 'cobranca', 'quando desconta', 'desconta credito', 'perder credito', 'parar teste', 'credito perdido', 'quando cobra'],
+      ['O cr\u00e9dito sai por subteste (1 por subteste, 5 na bateria completa), no momento em que cada um \u00e9 iniciado. Se nenhum subteste come\u00e7ou (por exemplo, o paciente abriu o link pelo celular e foi bloqueado), nenhum cr\u00e9dito \u00e9 usado.',
+       'Se voc\u00ea parar um teste em andamento, o painel avisa que o cr\u00e9dito j\u00e1 foi utilizado e ser\u00e1 perdido, e pede a sua confirma\u00e7\u00e3o.']),
     Q('Como interpreto a BAE?', ['interpretar', 'interpretacao', 'interpreto', 'perfil', 'queda progressiva', 'resultado significa', 'resultado quer dizer'],
       ['Leia o perfil por subteste, porque um tipo de aten\u00e7\u00e3o pode estar preservado e outro n\u00e3o. Queda progressiva na Sustentada sugere dificuldade de vigil\u00e2ncia; muitos erros na Alternada, de flexibilidade; na Seletiva, de controle inibit\u00f3rio.',
        'Idade e escolaridade influenciam o desempenho. ' + RASTREIO]),
@@ -3208,9 +3242,9 @@
 
   // ---------- TAAV ----------
   P('taav', 'memoria', 'taav', ['O que \u00e9 o TAAV?', 'Como \u00e9 aplicado o TAAV?', 'O que \u00e9 a curva de aprendizagem?', 'Quanto custa o TAAV?'], [
-    Q('Como \u00e9 aplicado o TAAV?', ['fases', 'etapas', 'como e aplicado', 'tentativas', 'como funciona o teste', 'paciente faz', 'o que faz', 'tarefa', 'lista de interferencia'],
+    Q('Como \u00e9 aplicado o TAAV?', ['fases', 'etapas', 'como e aplicado', 'tentativas', 'como funciona o teste', 'paciente faz', 'o que faz', 'tarefa', 'lista de interferencia', 'intervalo de espera', 'intervalo de 20 minutos', '20 minutos de intervalo', 'alarme sonoro', 'iniciar evocacao tardia'],
       ['S\u00e3o 15 figuras de objetos comuns e as fases s\u00e3o: 1) tentativas 1 a 5: as mesmas 15 figuras s\u00e3o estudadas (cerca de 30 segundos) e reconhecidas cinco vezes seguidas; 2) lista de interfer\u00eancia: uma lista nova \u00e9 apresentada e reconhecida uma vez; 3) evoca\u00e7\u00e3o imediata das figuras da primeira lista; 4) evoca\u00e7\u00e3o tardia, cerca de 20 minutos depois; 5) reconhecimento final entre distratores.',
-       'O intervalo de cerca de 20 minutos \u00e9 real, ent\u00e3o planeje o hor\u00e1rio da sess\u00e3o.']),
+       'O intervalo de 20 minutos \u00e9 real: a tela mostra uma contagem regressiva (20:00) e um alarme sonoro avisa quando terminar, e ent\u00e3o o bot\u00e3o "Iniciar Evoca\u00e7\u00e3o Tardia" libera a etapa. No reconhecimento final aparecem 50 figuras misturadas. Planeje o hor\u00e1rio da sess\u00e3o.']),
     Q('O que \u00e9 a curva de aprendizagem?', ['curva', 'curva de aprendizagem', 'ganho', 'aprendizagem', 'ascendente', 'achatada'],
       ['\u00c9 a evolu\u00e7\u00e3o dos acertos ao longo das 5 tentativas (T1 a T5) e, segundo o manual, o dado mais rico do TAAV. Curva ascendente indica aprendizagem preservada; curva achatada (pouco ganho de T1 para T5) sugere dificuldade de se beneficiar da repeti\u00e7\u00e3o.',
        'O ganho de aprendizagem \u00e9 T5 menos T1.']),
@@ -3227,7 +3261,7 @@
   P('corsi', 'memoria', 'corsi', ['O que \u00e9 o Corsi?', 'Como funciona o Corsi?', 'O que \u00e9 span direto e inverso?', 'Como interpreto o Corsi?'], [
     Q('Como funciona o Corsi?', ['como funciona o teste', 'cubos', 'blocos', 'sequencia', 'o que faz', 'paciente faz', 'tarefa', 'niveis', 'tentativas'],
       ['O paciente v\u00ea cubos acendendo em sequ\u00eancia, em perspectiva 3D, e reproduz a ordem. Primeiro na ordem direta (a mesma em que acenderam) e depois na ordem inversa (de tr\u00e1s para frente).',
-       'Cada cubo fica aceso cerca de 1 segundo, com cerca de 1 segundo de intervalo, e h\u00e1 2 tentativas por n\u00edvel. A sequ\u00eancia vai aumentando at\u00e9 a pessoa n\u00e3o conseguir mais acompanhar.']),
+       'Cada cubo fica aceso cerca de 1 segundo, com cerca de 1 segundo de intervalo, e h\u00e1 2 tentativas por n\u00edvel. A sequ\u00eancia come\u00e7a com 2 cubos e vai aumentando; o teste termina quando a pessoa erra 2 vezes no mesmo n\u00edvel.']),
     Q('O que \u00e9 span direto e inverso?', ['span', 'span direto', 'span inverso', 'direto', 'inverso', 'pontuacao total', 'metricas', 'resultado'],
       ['Span Direto \u00e9 a maior sequ\u00eancia reproduzida na ordem correta (capacidade de armazenamento visuoespacial). Span Inverso \u00e9 a maior na ordem inversa, que exige mais manipula\u00e7\u00e3o mental. Pontua\u00e7\u00e3o Total \u00e9 o desempenho global, combinando os n\u00edveis alcan\u00e7ados.']),
     Q('Como interpreto o Corsi?', ['interpretar', 'interpretacao', 'interpreto', 'resultado significa', 'resultado quer dizer', 'span baixo', 'span baixos', 'executivo'],
@@ -3256,7 +3290,7 @@
   P('tref', 'percepcao', 'tref', ['O que \u00e9 o TREF?', 'Como funciona o TREF?', 'Como interpreto o TREF?', 'Quanto custa o TREF?'], [
     Q('Como funciona o TREF?', ['como funciona o teste', 'o que faz', 'paciente faz', 'tarefa', 'reconstruir', 'reconstroi', 'clicar nas regioes', 'rosto', 'codificacao'],
       ['A pessoa observa um rosto por 30 segundos e depois o reconstr\u00f3i de mem\u00f3ria, clicando nas regi\u00f5es de que se lembra (olhos, boca, nariz e outras \u00e1reas). A ordem dos cliques \u00e9 registrada e mostra por onde a aten\u00e7\u00e3o dela "come\u00e7a" ao olhar um rosto.',
-       'Crian\u00e7as de 6 a 12 anos veem 1 rosto (do mesmo sexo); a partir de 13 anos, 2 rostos, o que permite comparar. Dura cerca de 5 minutos.']),
+       'Crian\u00e7as de 6 a 12 anos veem 1 rosto (do mesmo sexo); a partir de 13 anos, 2 rostos, o que permite comparar. Depois da exposi\u00e7\u00e3o h\u00e1 uma tela preta de 30 segundos (reten\u00e7\u00e3o) antes da reconstru\u00e7\u00e3o. O teste entra em tela cheia e pede o aparelho na horizontal. A orienta\u00e7\u00e3o ao paciente \u00e9 que n\u00e3o h\u00e1 certo nem errado: clicar onde lembrar primeiro. Dura cerca de 5 minutos.']),
     Q('O que \u00e9 o ziguezague do TREF?', ['ziguezague', 'ziguezagues', 'zig zag', 'trajetoria', 'indice de ziguezague'],
       ['\u00c9 a dist\u00e2ncia m\u00e9dia entre cliques consecutivos ao longo de toda a reconstru\u00e7\u00e3o do rosto, numa escala de 0 a 100. Valores baixos indicam que a pessoa reconstr\u00f3i regi\u00f5es vizinhas em sequ\u00eancia (caminho organizado); valores altos, que ela salta entre regi\u00f5es distantes.',
        '\u00c9 o \u00edndice que define a classifica\u00e7\u00e3o na vers\u00e3o atual (v3.2).']),
@@ -3304,7 +3338,10 @@
   P('tflod', 'linguagem', 'tflod', ['O que \u00e9 o TFLOD?', 'Como aplico o TFLOD?', 'O que \u00e9 o PCPM?', 'Quanto custa o TFLOD?'], [
     Q('Como aplico o TFLOD?', ['aplicar', 'aplicacao', 'como aplico', 'passo a passo', 'microfone', 'volume', 'barra de volume', 'captacao', 'ambiente silencioso'],
       ['No painel, aba Linguagem > TFLOD: "Nova Aplica\u00e7\u00e3o", preencha nome, nascimento, escolaridade e sexo, e gere o link do paciente ou use "Aplicar Localmente". O paciente confere o microfone (o bot\u00e3o s\u00f3 libera depois que a voz \u00e9 detectada), l\u00ea as instru\u00e7\u00f5es e, ao iniciar, l\u00ea o texto em voz alta por 1 minuto, com uma barra de volume ao vivo.',
-       'Boa capta\u00e7\u00e3o \u00e9 essencial: pe\u00e7a leitura em bom volume, perto do microfone e em ambiente silencioso.']),
+       'Boa capta\u00e7\u00e3o \u00e9 essencial: pe\u00e7a leitura em bom volume, perto do microfone e em ambiente silencioso. Se a pessoa terminar antes do tempo, ela pode clicar em "Terminei a leitura"; ao fim do minuto, o teste para sozinho. Nome, nascimento, escolaridade e o uso de \u00f3culos ou lentes s\u00e3o obrigat\u00f3rios.']),
+    Q('O que o paciente faz no TFLOD?', ['paciente faz', 'o que faz', 'tarefa', 'como e o teste', 'como funciona o teste', 'terminei a leitura', 'terminar antes', 'acabar antes', 'iniciar leitura'],
+      ['O paciente confere o microfone (o bot\u00e3o s\u00f3 libera quando detecta a voz), l\u00ea as instru\u00e7\u00f5es e clica em "Iniciar Leitura". O texto aparece na tela e a grava\u00e7\u00e3o corre por 1 minuto, com uma barrinha verde mostrando a voz sendo captada. Se ele terminar antes, pode clicar em "Terminei a leitura"; ao fim do minuto, o teste para sozinho.',
+       'Antes de come\u00e7ar, s\u00e3o obrigat\u00f3rios nome, nascimento, escolaridade e informar se usa \u00f3culos ou lentes.'], true),
     Q('O que \u00e9 o PCPM?', ['pcpm', 'palavras corretas por minuto', 'fluencia', 'metricas', 'metrica', 'acertos', 'erros', 'palavras alcancadas', 'lcs', 'o que mede'],
       ['PCPM \u00e9 Palavras Corretas Por Minuto: junta velocidade e precis\u00e3o numa s\u00f3 m\u00e9trica (palavras lidas corretamente x 60 / tempo em segundos). Junto v\u00eam acertos, erros (omiss\u00f5es, substitui\u00e7\u00f5es e trocas fonol\u00f3gicas) e as palavras alcan\u00e7adas no texto.',
        'O alinhamento entre o que foi lido e o texto usa o algoritmo LCS (maior subsequ\u00eancia comum), que acha as palavras corretas mesmo com inser\u00e7\u00f5es, omiss\u00f5es ou repeti\u00e7\u00f5es no meio.']),
@@ -3319,17 +3356,17 @@
        'O teste s\u00f3 trata como falha t\u00e9cnica (pedindo para refazer) quando o \u00e1udio realmente n\u00e3o traz leitura reconhec\u00edvel: transcri\u00e7\u00e3o vazia, som sem fala articulada ou padr\u00e3o de repeti\u00e7\u00e3o an\u00f4malo.']),
     Q('Como interpreto o TFLOD?', ['interpretar', 'interpretacao', 'interpreto', 'resultado significa', 'resultado quer dizer', 'abaixo do esperado', 'fluencia fragilizada'],
       ['Um PCPM abaixo do esperado para a escolaridade sugere flu\u00eancia fragilizada e indica aprofundar a avalia\u00e7\u00e3o; n\u00e3o \u00e9 conclus\u00e3o diagn\u00f3stica isolada. O TFLOD \u00e9 um rastreio sem valida\u00e7\u00e3o normativa brasileira formal.']),
-    Q('Que textos o TFLOD usa?', ['texto', 'textos', 'palavras', '148', '247', 'crianca adulto', 'qual texto'],
-      ['Crian\u00e7as de 6 a 12 anos leem um texto infantil de 148 palavras; a partir de 13 anos, um texto adulto de 247 palavras. A leitura dura 1 minuto.'])
+    Q('Que textos o TFLOD usa?', ['texto', 'textos', 'palavras', 'quantas palavras', 'crianca adulto', 'qual texto', 'escolaridade'],
+      ['O texto depende da escolaridade: quem tem at\u00e9 12 anos ou escolaridade at\u00e9 o 7\u00ba ano (ou \u00e9 analfabeto) l\u00ea um texto infantil, de cerca de 125 palavras; os demais leem um texto adulto, de cerca de 200 palavras. S\u00e3o 5 textos de cada tipo, sorteados, e o sistema evita repetir o \u00faltimo texto lido pelo mesmo paciente. A leitura dura 1 minuto.'])
   ]);
 
   // ---------- TETaylor ----------
   P('tetaylor', 'visuoconstrutivo', 'tetaylor', ['O que \u00e9 o TETaylor?', 'O paciente desenha na tela?', 'Como \u00e9 o resultado do TETaylor?', 'Qual a diferen\u00e7a para a vers\u00e3o simplificada?'], [
     Q('O paciente desenha na tela?', ['desenha', 'desenho', 'tela', 'papel', 'folha', 'lapis', 'copia', 'copiar', 'como funciona o teste', 'o que faz', 'material'],
       ['N\u00e3o. O avaliador mostra a figura na tela e o paciente desenha em uma folha de papel separada; a pontua\u00e7\u00e3o dos elementos \u00e9 registrada no sistema. Tenha papel em branco e l\u00e1pis ou caneta \u00e0 m\u00e3o antes de come\u00e7ar.',
-       'Use uma folha para a c\u00f3pia e outra para a reprodu\u00e7\u00e3o de mem\u00f3ria, porque a pessoa n\u00e3o pode ver a c\u00f3pia enquanto reproduz de mem\u00f3ria. A aplica\u00e7\u00e3o \u00e9 local (n\u00e3o h\u00e1 link para o paciente).']),
+       'Use uma folha para a c\u00f3pia e outra para a reprodu\u00e7\u00e3o de mem\u00f3ria, porque a pessoa n\u00e3o pode ver a c\u00f3pia enquanto reproduz de mem\u00f3ria. A aplica\u00e7\u00e3o \u00e9 local (n\u00e3o h\u00e1 link para o paciente). O material \u00e9 de 2 a 3 folhas A4, l\u00e1pis (leve mais de um) e borracha, que \u00e9 opcional. Na c\u00f3pia n\u00e3o h\u00e1 limite de tempo, mas o tempo \u00e9 cronometrado. Voc\u00ea escolhe o protocolo de mem\u00f3ria: apenas imediata (logo ap\u00f3s a c\u00f3pia), apenas tardia (ap\u00f3s 15 a 20 minutos) ou ambas, e no intervalo aplica tarefas verbais.']),
     Q('Como \u00e9 o resultado do TETaylor?', ['resultado', 'pontuacao', 'escore', 'score', 'elementos', 'bruto', 'ajustado', 'escore equivalente', 'normas', 'casarotti'],
-      ['S\u00e3o 18 elementos, cada um de 0 a 2 pontos (total de 0 a 36), pontuados por precis\u00e3o e posi\u00e7\u00e3o. O resultado traz: score bruto, score ajustado por idade e escolaridade, escore equivalente (0 a 4) e classifica\u00e7\u00e3o. As normas seguem Casarotti et al. (2014).']),
+      ['S\u00e3o 18 elementos, cada um de 0 a 2 pontos (total de 0 a 36), pontuados por precis\u00e3o e posi\u00e7\u00e3o. O resultado traz: score bruto, score ajustado por idade e escolaridade, escore equivalente (0 a 4) e classifica\u00e7\u00e3o. As normas seguem Casarotti et al. (2014). Na ficha de corre\u00e7\u00e3o, cada elemento recebe 2 (precis\u00e3o boa e localiza\u00e7\u00e3o boa), 1 (boa e ruim, ou ruim e boa), 0,5 (ruim reconhec\u00edvel e ruim) ou 0 (irreconhec\u00edvel ou ausente).']),
     Q('Como interpreto o TETaylor?', ['interpretar', 'interpretacao', 'interpreto', 'copia x memoria', 'resultado significa', 'resultado quer dizer', 'copia preservada'],
       ['Compare as duas etapas: boa c\u00f3pia com m\u00e1 reprodu\u00e7\u00e3o aponta para mem\u00f3ria visual; c\u00f3pia j\u00e1 ruim aponta para constru\u00e7\u00e3o visuoespacial ou planejamento. A pontua\u00e7\u00e3o depende do seu julgamento sobre cada elemento, ent\u00e3o siga os crit\u00e9rios padronizados. Idade, escolaridade e corre\u00e7\u00e3o visual influenciam.']),
     Q('Qual a diferen\u00e7a para a vers\u00e3o simplificada?', ['simplificada', 'simplificado', 'qual usar', 'qual versao', 'baixa escolaridade', 'diferenca'],
@@ -3406,6 +3443,9 @@
     Q('O que traz o relat\u00f3rio da BRPI?', ['relatorio', 'laudo', 'pdf', 'resultado', 'teto', 'span', 'grafico', 'escorregadas', 'exportar', 'planilha', 'analise integrada', 'inteligencia artificial'],
       ['Cada m\u00f3dulo gera seu relat\u00f3rio, com o resumo, o teto (ou span) em cada trilha, um gr\u00e1fico comparativo (por exemplo n\u00fameros x letras, auditivo x visual, direta x inversa), uma an\u00e1lise textual e o detalhamento tentativa a tentativa. L\u00e1 se distinguem as "escorregadas" (errar e acertar no mesmo n\u00edvel, que sugerem falha de aten\u00e7\u00e3o) dos erros repetidos perto do teto (limite da capacidade).',
        'A IA reune todos os m\u00f3dulos aplicados numa leitura integrada, que \u00e9 um apoio e n\u00e3o substitui seu julgamento. Os dados tamb\u00e9m podem ser exportados em planilha para pesquisa.']),
+    Q('O que o bot\u00e3o SAIR faz na BRPI?', ['botao sair', 'sair', 'pular modulo', 'pular', 'sair de tudo', 'encerrar', 'link nao pode ser usado de novo', 'fechar o programa'],
+      ['O bot\u00e3o SAIR abre o aviso "Deseja mesmo sair? Se sair agora, a aplica\u00e7\u00e3o ser\u00e1 encerrada e este link n\u00e3o poder\u00e1 ser usado de novo", com tr\u00eas op\u00e7\u00f5es: continuar o teste, pular este m\u00f3dulo (a bateria segue para o pr\u00f3ximo) ou sair de tudo. Escolhendo "Sair de tudo", o programa fecha: a tela mostra "Aplica\u00e7\u00e3o encerrada" e o paciente j\u00e1 pode fechar a janela.',
+       'O cr\u00e9dito sai por m\u00f3dulo, quando cada um come\u00e7a: os m\u00f3dulos j\u00e1 feitos foram cobrados e n\u00e3o voltam; os que n\u00e3o foram iniciados n\u00e3o custam nada.']),
     Q('Que cuidados tenho ao aplicar a BRPI?', ['cuidados', 'aplicar', 'aplicacao', 'audio', 'som', 'ambiente silencioso', 'observacao direta', 'fones'],
       ['Use ambiente silencioso (principalmente nas tarefas auditivas), confirme que o \u00e1udio do dispositivo funciona e, sempre que poss\u00edvel, observe a pessoa durante a aplica\u00e7\u00e3o: hesita\u00e7\u00f5es, autocorre\u00e7\u00f5es e coment\u00e1rios espont\u00e2neos s\u00f3 o olhar cl\u00ednico presencial capta. A BRPI vale a partir de 6 anos e exige alfabetiza\u00e7\u00e3o inicial.'])
   ]);
@@ -3426,7 +3466,7 @@
       ['No painel, aba Intelig\u00eancia > BAFC: "Nova Aplica\u00e7\u00e3o", preencha os dados do paciente e marque as \u00e1reas. Voc\u00ea pode gerar o link (uso \u00fanico) ou aplicar no pr\u00f3prio aparelho. Funciona em celular, tablet e computador.',
        'Como instru\u00e7\u00f5es e tarefas s\u00e3o faladas, use fones ou caixa de som em ambiente silencioso. A corre\u00e7\u00e3o visual (\u00f3culos ou lentes) deve estar em uso. H\u00e1 tarefa de treino antes de cada \u00e1rea. A estimativa preliminar \u00e9 de 30 a 45 minutos para as quatro \u00e1reas.']),
     Q('O que o bot\u00e3o SAIR faz na BAFC?', ['botao sair', 'sair', 'pular area', 'pular', 'abandonado', 'nao realizado', 'concluido', 'status da area'],
-      ['Durante a bateria, o bot\u00e3o SAIR (canto inferior esquerdo) oferece tr\u00eas op\u00e7\u00f5es: continuar, pular esta \u00e1rea (a bateria segue para a pr\u00f3xima) ou sair de tudo. Cada \u00e1rea fica com um status: Conclu\u00eddo, Abandonado (come\u00e7ou e foi pulada, ou a pessoa saiu ou fechou a p\u00e1gina), N\u00e3o realizado (prevista, mas a aplica\u00e7\u00e3o acabou antes) ou N\u00e3o selecionado. \u00c1reas abandonadas n\u00e3o entram nos \u00edndices.']),
+      ['O bot\u00e3o SAIR (canto inferior esquerdo) abre o aviso "Deseja mesmo sair? Se sair agora, a aplica\u00e7\u00e3o ser\u00e1 encerrada e este link n\u00e3o poder\u00e1 ser usado de novo", com tr\u00eas op\u00e7\u00f5es: continuar o teste, pular esta \u00e1rea (a bateria segue para a pr\u00f3xima) ou sair de tudo. Escolhendo "Sair de tudo", o programa fecha: a tela mostra "Aplica\u00e7\u00e3o encerrada" e o paciente j\u00e1 pode fechar a janela. Cada \u00e1rea fica com um status: Conclu\u00eddo, Abandonado (come\u00e7ou e foi pulada, ou a pessoa saiu ou fechou a p\u00e1gina), N\u00e3o realizado (prevista, mas a aplica\u00e7\u00e3o acabou antes) ou N\u00e3o selecionado. \u00c1reas abandonadas n\u00e3o entram nos \u00edndices.']),
     Q('Como funciona a \u00e1rea Verbal da BAFC?', ['area verbal', 'verbal', 'audio', 'ouvir', 'ponto de partida', 'itens', 'fases de audio', '13 anos'],
       ['S\u00e3o 30 itens com tr\u00eas fases: itens 1 a 8 tocam a pergunta e as respostas sozinhos (d\u00e1 para ouvir de novo at\u00e9 3 vezes); itens 9 a 22 t\u00eam o bot\u00e3o "Ouvir a pergunta", e a pessoa escolhe entre ouvir e ler; itens 23 a 30 s\u00e3o s\u00f3 leitura. A interrup\u00e7\u00e3o acontece com 4 erros seguidos.',
        'O ponto de partida depende da idade: de 8 a 12 anos come\u00e7a no item 1; a partir de 13 anos come\u00e7a no item 13, e os itens 1 a 12 contam como acertos se os itens 13 e 14 forem acertados. Errando o 13 ou o 14, o teste volta ao 12, 11, 10... at\u00e9 haver 2 acertos seguidos.']),
@@ -3461,7 +3501,7 @@
       ['Pode. Clique em "Configurar Perguntas" e edite a pergunta de acompanhamento de cada situa\u00e7\u00e3o, para estimular diferentes \u00e2ngulos de racioc\u00ednio conforme o objetivo terap\u00eautico. O cen\u00e1rio de cada situa\u00e7\u00e3o (em negrito) \u00e9 fixo; s\u00f3 a pergunta muda. Depois, "Salvar Perguntas", ou "Restaurar Padr\u00e3o" para voltar ao original.']),
     Q('O que o REOCUPA registra?', ['registra', 'registro', 'metricas', 'resultado', 'tempo de leitura', 'classificacao', 'evolucao', 'evolucao acumulativa', 'o que mede'],
       ['Tr\u00eas coisas: o tempo de leitura (quanto o paciente levou para ler a situa\u00e7\u00e3o em voz alta), a classifica\u00e7\u00e3o da resposta (uma leitura qualitativa da resposta adaptativa dada) e a evolu\u00e7\u00e3o acumulativa (o hist\u00f3rico ao longo das sess\u00f5es).',
-       'N\u00e3o h\u00e1 escore normativo: a leitura mais rica \u00e9 a da evolu\u00e7\u00e3o entre sess\u00f5es, n\u00e3o a de uma sess\u00e3o isolada. ' + NAO_TESTE]),
+       'N\u00e3o h\u00e1 escore normativo: a leitura mais rica \u00e9 a da evolu\u00e7\u00e3o entre sess\u00f5es, n\u00e3o a de uma sess\u00e3o isolada. A classifica\u00e7\u00e3o de cada resposta tem 4 n\u00edveis (Funcional, Em desenvolvimento, Emergente e Ausente): o programa sugere e voc\u00ea confirma ou corrige. ' + NAO_TESTE]),
     Q('E se o microfone falhar no REOCUPA?', ['microfone', 'microfone falhar', 'voz nao detectada', 'nao capta', 'mic mudo', 'permissao', 'cronometro', 'cronometrar manualmente', 'reconhecimento de voz'],
       ['Uma falha de microfone nunca interrompe o atendimento. Antes de iniciar, o programa faz um teste r\u00e1pido de microfone que n\u00e3o trava a sess\u00e3o, e o cron\u00f4metro \u00e9 sempre autom\u00e1tico: mesmo sem captar a voz (mic mudo, permiss\u00e3o negada, ambiente ruidoso), o tempo continua sendo registrado. Se preferir, voc\u00ea pode cronometrar manualmente.',
        'Se aparecer o aviso de que a voz n\u00e3o foi detectada, reposicione o microfone. Para o reconhecimento funcionar melhor, use ambiente silencioso e pe\u00e7a leitura em bom volume, perto do microfone.']),
@@ -3479,12 +3519,14 @@
        'Funcionam como uma escada: comece no 3 e avance at\u00e9 o 1. Quando a leitura estiver consolidada, use "Sem indica\u00e7\u00e3o", que entrega o texto completo pela idade (6 a 12 anos, textos simples; 13 anos ou mais, textos reflexivos). \u00c9 \u00fatil em alfabetiza\u00e7\u00e3o inicial ou em reabilita\u00e7\u00e3o ap\u00f3s les\u00e3o neurol\u00f3gica.']),
     Q('O que s\u00e3o as m\u00e9tricas do LERMAIS?', ['metricas', 'metrica', 'ppm', 'precisao', 'fluencia', 'completude', 'indice lermais', 'como e calculado', 'o que mede', 'peso'],
       ['PPM \u00e9 a velocidade (palavras por minuto). Precis\u00e3o \u00e9 o percentual de palavras reconhecidas corretamente. Flu\u00eancia (de 0 a 10) mede a continuidade: cada pausa longa, de mais de 3 segundos, tira 1 ponto. Completude \u00e9 quanto do texto foi lido at\u00e9 finalizar.',
-       'O \u00cdndice LERMAIS \u00e9 a m\u00e9dia ponderada de velocidade (30%), precis\u00e3o (40%) e flu\u00eancia (30%), com 150 PPM como refer\u00eancia de 100% de velocidade. A precis\u00e3o pesa mais: ler certo importa mais do que ler r\u00e1pido.']),
+       'O \u00cdndice LERMAIS \u00e9 a m\u00e9dia ponderada de velocidade (30%), precis\u00e3o (40%) e flu\u00eancia (30%), com 150 PPM como refer\u00eancia de 100% de velocidade. A precis\u00e3o pesa mais: ler certo importa mais do que ler r\u00e1pido. O \u00cdndice vai de 0 a 100: 80 ou mais \u00e9 Excelente, 65 a 79 \u00e9 Bom (a meta), 50 a 64 \u00e9 Regular, 35 a 49 \u00e9 Abaixo do esperado e menos de 35 indica que necessita interven\u00e7\u00e3o. No gr\u00e1fico em tempo real, cada ponto \u00e9 um bloco de 10 palavras lidas.']),
     Q('Como leio o gr\u00e1fico do LERMAIS?', ['grafico', 'scatter', 'como leio o grafico', 'interpretar', 'interpretacao', 'leitura apressada', 'leitura cuidadosa', 'evolucao'],
       ['No gr\u00e1fico, o ideal \u00e9 a pessoa caminhar, ao longo das sess\u00f5es, para o canto de alta velocidade e alta precis\u00e3o. Precis\u00e3o baixa com velocidade alta sugere leitura apressada; velocidade baixa com precis\u00e3o alta sugere leitura cuidadosa, mas lenta.',
        'Compare sess\u00f5es dentro do mesmo n\u00edvel (a coluna N\u00edvel do hist\u00f3rico ajuda): passar de um n\u00edvel mais curto para um mais longo j\u00e1 \u00e9 sinal de evolu\u00e7\u00e3o. ' + NAO_TESTE]),
     Q('PPM e precis\u00e3o apareceram como zero, o que fazer?', ['zero', 'ppm zero', 'precisao zero', 'nao captou', 'microfone', 'permissao do microfone', 'voz nao detectada', 'reconhecimento de voz'],
       ['Se PPM e Precis\u00e3o aparecerem como 0, o microfone n\u00e3o captou a voz. Repita a sess\u00e3o verificando a permiss\u00e3o do microfone no navegador (o \u00edcone de cadeado na barra de endere\u00e7o). O LERMAIS usa o reconhecimento de voz ao vivo do navegador, ent\u00e3o o microfone deve ficar perto da boca, em ambiente silencioso e com volume normal de fala.']),
+    Q('Em que navegador funciona o LERMAIS?', ['navegador', 'chrome', 'edge', 'firefox', 'safari', 'nao suporta', 'reconhecimento de voz suportado', 'qual navegador'],
+      ['O LERMAIS usa o reconhecimento de voz do navegador e precisa do Google Chrome ou do Microsoft Edge. Em outro navegador aparece o aviso "Seu navegador n\u00e3o suporta reconhecimento de voz".']),
     Q('Que textos o LERMAIS usa?', ['textos', 'texto', 'temas', 'tema', 'motivacionais', 'azul', 'rosa', 'amizade', 'familia'],
       ['Os textos s\u00e3o motivacionais e tratam de rela\u00e7\u00f5es sociais (amizade, fam\u00edlia, limites, ansiedade social, coopera\u00e7\u00e3o, autenticidade), o que torna a leitura tamb\u00e9m um est\u00edmulo socioemocional, \u00fatil para crian\u00e7as e adolescentes com dificuldades relacionais. Nos n\u00edveis 1 a 3 aparecem situa\u00e7\u00f5es reais, como bullying, mudan\u00e7a de casa, separa\u00e7\u00e3o dos pais ou conviver com um diagn\u00f3stico.',
        'O visual \u00e9 azul para meninos e rosa para meninas. Serve para quem j\u00e1 \u00e9 alfabetizado em portugu\u00eas, a partir de 6 anos, sem limite superior.'])
@@ -3499,7 +3541,7 @@
        'Al\u00e9m dos n\u00fameros, registra a estrat\u00e9gia de varredura visual e o mapeamento de coordenadas: uma varredura organizada (como linha a linha) costuma indicar melhor controle atencional do que uma busca aleat\u00f3ria.']),
     Q('Onde fica a evolu\u00e7\u00e3o do PRAt?', ['evolucao', 'historico', 'historico local', 'grafico de barras', 'navegador', 'perder historico', 'exportar', 'excel', 'pdf'],
       ['O PRAt guarda um hist\u00f3rico local por participante e mostra a evolu\u00e7\u00e3o em gr\u00e1fico de barras por aplica\u00e7\u00e3o: d\u00e1 para ver se os acertos l\u00edquidos sobem e se erros, omiss\u00f5es e tempo por figura diminuem.',
-       'Aten\u00e7\u00e3o: o hist\u00f3rico fica registrado no navegador usado. Para n\u00e3o perder o acompanhamento, exporte o PDF ou o Excel para o prontu\u00e1rio ao final de cada sess\u00e3o.']),
+       'Aten\u00e7\u00e3o: o hist\u00f3rico fica registrado no navegador usado. Para n\u00e3o perder o acompanhamento, exporte o PDF ou o Excel para o prontu\u00e1rio ao final de cada sess\u00e3o. O bot\u00e3o "Limpar Hist\u00f3rico" apaga TODO o hist\u00f3rico do participante e n\u00e3o d\u00e1 para desfazer.']),
     Q('Como interpreto o PRAt?', ['interpretar', 'interpretacao', 'interpreto', 'muitas omissoes', 'muitas trocas', 'boas praticas', 'resultado significa'],
       ['Muitas omiss\u00f5es apontam desaten\u00e7\u00e3o; muitas trocas apontam dificuldade de discrimina\u00e7\u00e3o ou monitoramento. Observe a estrat\u00e9gia de varredura, porque incentivar uma busca sistem\u00e1tica faz parte do treino. Compare aplica\u00e7\u00f5es: a leitura mais rica \u00e9 a da evolu\u00e7\u00e3o. Antes de come\u00e7ar, garanta corre\u00e7\u00e3o visual adequada e boa condi\u00e7\u00e3o de tela. ' + NAO_TESTE]),
     Q('Para quem \u00e9 o PRAt?', ['para quem', 'publico', 'populacao', 'idade', 'criancas', 'adultos', 'indicacao'],
