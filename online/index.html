@@ -18879,6 +18879,275 @@ function _trmvIR(d){var r1=(d.reconhecimento1||{}).acertos,r2=(d.reconhecimento2
       doc.save('SRS2_' + _nomeArq + '_' + (((d && d.paciente) || '').replace(/\s+/g, '_')) + '_' + tsStr + '.pdf');
     }
 
+    // === BRIEF-2 MULTI-INFORMANTE (inicio) ===
+    // Quando o mesmo paciente (mesmo idPaciente) tem mais de um resultado BRIEF-2 no cache do painel
+    // (Pais, Professores, Autorrelato), o PDF de qualquer um deles ganha uma secao comparativa por escore T.
+    // Com um unico informante nada muda (_b2miPreparar chama cont(undefined) na hora).
+    var _B2MI_FORMS = {
+      'BRIEF-2-PAIS': {rot: 'Pais', global: 'SYM_BRIEF2P', src: '../escalas/brief2pais-visual.js', ord: 0},
+      'BRIEF-2-PROFESSORES': {rot: 'Professores', global: 'SYM_BRIEF2T', src: '../escalas/brief2prof-visual.js', ord: 1},
+      'BRIEF-2-AUTORRELATO': {rot: 'Autorrelato', global: 'SYM_BRIEF2A', src: '../escalas/brief2auto-visual.js', ord: 2}
+    };
+    // n = nome da chave em d.dominios (igual ao salvo por dadosPainel); c = rotulo curto do eixo X (\n separa linhas)
+    var _B2MI_ESC = [
+      {n: 'Inibi\u00e7\u00e3o', c: 'Inibicao'},
+      {n: 'Automonitoramento', c: 'Auto-\nmonitor.'},
+      {n: 'Flexibilidade', c: 'Flexibili-\ndade'},
+      {n: 'Controle Emocional', c: 'Controle\nEmocional'},
+      {n: 'Iniciativa', c: 'Iniciativa'},
+      {n: 'Conclus\u00e3o de Tarefas', c: 'Conclusao\nTarefas'},
+      {n: 'Mem\u00f3ria Operacional', c: 'Memoria\nOperac.'},
+      {n: 'Planejamento/Organiza\u00e7\u00e3o', c: 'Planej./\nOrganiz.'},
+      {n: 'Monitoramento da Tarefa', c: 'Monitor.\nTarefa'},
+      {n: 'Organiza\u00e7\u00e3o de Materiais', c: 'Organiz.\nMateriais'}
+    ];
+    var _B2MI_IDX = [{n: 'IRC', c: 'IRC'}, {n: 'IRE', c: 'IRE'}, {n: 'IRCog', c: 'IRCog'}, {n: 'IGFE', c: 'Geral\n(IGFE)'}];
+    var _B2MI_CORES = [[21,101,192],[211,47,47],[56,142,60],[156,39,176],[255,111,0],[0,151,167]];
+    var _B2MI_MAX = 6;
+    function _b2miSan(s){if(!s)return '';s=String(s);return s.replace(/[\u2600-\u27BF\uD800-\uDFFF\uFE00-\uFE0F\u200D]/g,'').replace(/[^\x20-\x7E\xA0-\xFF\u0100-\u024F]/g,'').trim();}
+    function _b2miForm(escala) {
+      var k = String(escala || '').toUpperCase().replace(/\s+/g, '-');
+      return _B2MI_FORMS[k] ? k : '';
+    }
+    function _b2miNum(v) {
+      if (v === null || v === undefined || v === '') return null;
+      var m = /^\s*[<>]?\s*(\d+(?:\.\d+)?)\s*$/.exec(String(v));
+      return m ? parseFloat(m[1]) : null;
+    }
+    function _b2miResp(rd) {
+      return String(rd.nomeRespondente || rd.respondente || rd.informante || '').replace(/^\s+|\s+$/g, '');
+    }
+    function _b2miData(rc, rd) {
+      var dt = new Date(rc.date || rd.data || '');
+      return isNaN(dt.getTime()) ? null : dt;
+    }
+    // Casa os resultados do mesmo paciente: mesma regra do CBCL (rd.idPaciente igual e nao vazio). Sem idPaciente nao ha vinculo.
+    function _b2miAchar(d, r) {
+      var idp = d.idPaciente ? String(d.idPaciente) : '';
+      if (!idp || typeof _escalasResultCache === 'undefined' || !_escalasResultCache) return null;
+      var lista = [], achouAtual = false;
+      _escalasResultCache.forEach(function (rc) {
+        var rd = rc && rc.data;
+        if (!rd) return;
+        var fk = _b2miForm(rd.escala);
+        if (!fk) return;
+        if (String(rd.idPaciente || '') !== idp) return;
+        var ver = (fk === 'BRIEF-2-AUTORRELATO') ? 1 : 2;
+        if (rd.versaoEscala !== ver || !rd.respostas || !rd.dominios || typeof rd.dominios !== 'object') return;
+        if (rc === r) achouAtual = true;
+        lista.push({rc: rc, rd: rd, fk: fk, atual: rc === r, dt: _b2miData(rc, rd)});
+      });
+      if (!achouAtual || lista.length < 2) return null;
+      lista.sort(function (a, b) {
+        var o = _B2MI_FORMS[a.fk].ord - _B2MI_FORMS[b.fk].ord;
+        if (o !== 0) return o;
+        return (a.dt ? a.dt.getTime() : 0) - (b.dt ? b.dt.getTime() : 0);
+      });
+      lista.omitidos = 0;
+      while (lista.length > _B2MI_MAX) {
+        // descarta o mais antigo que nao seja o resultado do PDF
+        var pior = -1, i;
+        for (i = 0; i < lista.length; i++) {
+          if (lista[i].atual) continue;
+          if (pior < 0 || (lista[i].dt ? lista[i].dt.getTime() : 0) < (lista[pior].dt ? lista[pior].dt.getTime() : 0)) pior = i;
+        }
+        lista.splice(pior, 1);
+        lista.omitidos++;
+      }
+      return lista;
+    }
+    // Monta os informantes (rotulo, T e bruto por escala, validade) e devolve a funcao que desenha a secao no PDF.
+    function _b2miMontarExtra(d, r, lista) {
+      var infs = lista.map(function (f, ix) {
+        var fm = _B2MI_FORMS[f.fk], rd = f.rd, val = null, g = window[fm.global];
+        if (g && g.calcular) {
+          try {
+            var rr = g.calcular(rd.respostas, {informante: rd.informante || '', convivio: rd.convivio || '', sexo: rd.sexo || '', idade: rd.idade || ''});
+            val = rr ? rr.val : null;
+          } catch (eV) { val = null; }
+        }
+        var resp = _b2miResp(rd);
+        return {
+          fk: f.fk, forma: fm.rot, resp: resp, atual: f.atual, dom: rd.dominios, val: val,
+          conv: String(rd.convivio || ''), dataTxt: f.dt ? f.dt.toLocaleDateString('pt-BR') : '',
+          label: fm.rot + (resp ? ' - ' + resp : ''), cor: _B2MI_CORES[ix % _B2MI_CORES.length]
+        };
+      });
+      var cats = [], fora = [], nIdx = 0;
+      function temTodos(n) { return infs.every(function (i) { var x = i.dom[n]; return x && typeof x === 'object' && x.pontuacao != null; }); }
+      function temAlgum(n) { return infs.some(function (i) { var x = i.dom[n]; return x && typeof x === 'object' && x.pontuacao != null; }); }
+      _B2MI_ESC.forEach(function (e) { if (temTodos(e.n)) cats.push(e); else if (temAlgum(e.n)) fora.push(e.n); });
+      var nEsc = cats.length;
+      _B2MI_IDX.forEach(function (e) { if (temTodos(e.n)) { cats.push(e); nIdx++; } });
+      if (!cats.length) return undefined;
+      var semTTodos = [];
+      infs.forEach(function (i) {
+        i.valores = cats.map(function (c) {
+          var x = i.dom[c.n];
+          return {bruto: x.pontuacao, tRaw: (x.t === undefined || x.t === null) ? null : x.t, t: _b2miNum(x.t)};
+        });
+        i.semT = i.valores.filter(function (v) { return v.t === null; }).length;
+        if (i.semT) semTTodos.push(i);
+      });
+      var temAuto = infs.some(function (i) { return i.fk === 'BRIEF-2-AUTORRELATO'; });
+      return function (doc, c) {
+        _b2miDesenhar(doc, c, d, infs, cats, nEsc, fora, semTTodos, temAuto, lista.omitidos || 0);
+      };
+    }
+    function _b2miDesenhar(doc, c, d, infs, cats, nEsc, fora, semTTodos, temAuto, omitidos) {
+      var n = infs.length, ci, ii, k;
+      doc.addPage(); c.y = 20;
+      doc.setFillColor(69, 39, 160); doc.rect(0, 0, 210, 20, 'F');
+      doc.setTextColor(255, 255, 255); doc.setFontSize(12); doc.setFont(undefined, 'bold');
+      doc.text('BRIEF-2 - Comparativo entre informantes (escore T)', 105, 13, {align: 'center'});
+      var gy = 28;
+      doc.setTextColor(100, 100, 100); doc.setFontSize(7); doc.setFont(undefined, 'normal');
+      doc.text('Paciente: ' + _b2miSan(d.paciente || '') + '   |   ' + n + ' informante(s)', 105, gy, {align: 'center'});
+      gy += 10;
+      // Grafico: barras de T lado a lado por escala/indice
+      var gX = 32, gW = 150, gH = 70, yBase = gy + gH, TMIN = 30, TMAX = 100;
+      var yOf = function (t) { var v = Math.max(TMIN, Math.min(TMAX, t)); return yBase - ((v - TMIN) / (TMAX - TMIN)) * gH; };
+      doc.setFillColor(232, 245, 233); doc.rect(gX, yOf(60), gW, yBase - yOf(60), 'F');
+      doc.setFillColor(255, 248, 225); doc.rect(gX, yOf(65), gW, yOf(60) - yOf(65), 'F');
+      doc.setFillColor(255, 236, 214); doc.rect(gX, yOf(70), gW, yOf(65) - yOf(70), 'F');
+      doc.setFillColor(255, 235, 238); doc.rect(gX, yOf(TMAX), gW, yOf(70) - yOf(TMAX), 'F');
+      // grade e escala Y
+      doc.setFontSize(6); doc.setFont(undefined, 'normal'); doc.setTextColor(100, 100, 100);
+      for (var tv = 30; tv <= 100; tv += 10) {
+        var yv = yOf(tv);
+        doc.text(String(tv), gX - 3, yv + 1, {align: 'right'});
+        if (tv > 30 && tv < 100 && tv !== 60 && tv !== 70) { doc.setDrawColor(220, 220, 220); doc.setLineWidth(0.15); doc.line(gX, yv, gX + gW, yv); }
+      }
+      // barras
+      var gw = gW / cats.length, bw = Math.min(7, (gw * 0.8) / n);
+      for (ci = 0; ci < cats.length; ci++) {
+        var x0 = gX + ci * gw + (gw - bw * n) / 2;
+        for (ii = 0; ii < n; ii++) {
+          var v = infs[ii].valores[ci], cor = infs[ii].cor;
+          if (v.t === null) continue;
+          var yt = yOf(v.t);
+          doc.setFillColor(cor[0], cor[1], cor[2]); doc.rect(x0 + ii * bw, yt, bw, yBase - yt, 'F');
+          if (bw >= 3.2) {
+            doc.setFontSize(5); doc.setFont(undefined, 'bold'); doc.setTextColor(40, 40, 40);
+            doc.text(_b2miSan(String(v.tRaw)), x0 + ii * bw + bw / 2, yt - 0.8, {align: 'center'});
+          }
+        }
+      }
+      // linhas de referencia T 60, 65, 70 (tracejadas, por cima das barras)
+      var refs = [[60, [67, 160, 71]], [65, [255, 152, 0]], [70, [244, 67, 54]]];
+      refs.forEach(function (rf) {
+        var yr = yOf(rf[0]);
+        doc.setDrawColor(rf[1][0], rf[1][1], rf[1][2]); doc.setLineWidth(0.3);
+        for (var lx = gX; lx < gX + gW; lx += 4) { doc.line(lx, yr, Math.min(lx + 2, gX + gW), yr); }
+        doc.setFontSize(6); doc.setFont(undefined, 'bold'); doc.setTextColor(rf[1][0], rf[1][1], rf[1][2]);
+        doc.text('T ' + rf[0], gX + gW + 1.5, yr + 1, {align: 'left'});
+      });
+      // eixos
+      doc.setDrawColor(150, 150, 150); doc.setLineWidth(0.2);
+      doc.line(gX, gy, gX, yBase); doc.line(gX, yBase, gX + gW, yBase);
+      // separador escalas / indices
+      if (nEsc > 0 && cats.length > nEsc) {
+        var sx = gX + nEsc * gw;
+        doc.setDrawColor(180, 180, 180); doc.setLineWidth(0.15); doc.line(sx, gy, sx, yBase);
+        doc.setFontSize(6.5); doc.setFont(undefined, 'italic'); doc.setTextColor(120, 120, 120);
+        doc.text('Escalas clinicas', gX + (sx - gX) / 2, gy - 2, {align: 'center'});
+        doc.text('Indices e geral', sx + (gX + gW - sx) / 2, gy - 2, {align: 'center'});
+      }
+      // rotulos do eixo X
+      for (ci = 0; ci < cats.length; ci++) {
+        var partes = cats[ci].c.split('\n');
+        doc.setFontSize(5.5); doc.setFont(undefined, 'normal'); doc.setTextColor(50, 50, 50);
+        for (k = 0; k < partes.length; k++) { doc.text(partes[k], gX + ci * gw + gw / 2, yBase + 4 + k * 3.2, {align: 'center'}); }
+      }
+      // Legenda: cor, formulario/respondente, data e, abaixo, convivio e validade (compacto)
+      var ly = yBase + 16;
+      doc.setFontSize(7); doc.setFont(undefined, 'bold'); doc.setTextColor(50, 50, 50);
+      doc.text('Informantes:', gX, ly); ly += 5;
+      infs.forEach(function (inf) {
+        if (ly + 10 > 276) { doc.addPage(); ly = 20; }
+        doc.setFillColor(inf.cor[0], inf.cor[1], inf.cor[2]); doc.rect(gX, ly - 1.8, 6, 2.6, 'F');
+        doc.setFontSize(7); doc.setFont(undefined, 'bold'); doc.setTextColor(50, 50, 50);
+        var tl = _b2miSan(inf.label) + (inf.dataTxt ? ' (' + inf.dataTxt + ')' : '') + (inf.atual ? ' [relatorio principal]' : '');
+        doc.text(tl, gX + 8, ly);
+        var partesV = [];
+        if (inf.conv) partesV.push('Convivio: ' + inf.conv);
+        if (inf.val) {
+          partesV.push('Infrequencia: ' + inf.val.inf);
+          partesV.push('Negatividade: ' + inf.val.neg + ' (' + (inf.val.negRotulo || '') + ')');
+          partesV.push('Inconsistencia: ' + inf.val.inc + ' (' + (inf.val.incRotulo || '') + ')');
+        } else { partesV.push('Validade: nao calculada'); }
+        if (inf.semT) partesV.push(inf.semT >= inf.valores.length ? 'sem T (so bruto)' : 'sem T em ' + inf.semT + ' de ' + inf.valores.length);
+        doc.setFontSize(6.3); doc.setFont(undefined, 'normal'); doc.setTextColor(90, 90, 90);
+        doc.text(_b2miSan(partesV.join('  |  ')), gX + 8, ly + 3.6);
+        ly += 9;
+      });
+      // Tabela de valores: T (bruto) por informante
+      var nl = cats.length + 1, rh = 5.2, cw0 = 50, cwi = (180 - cw0) / n, tx = 15;
+      if (ly + 8 + nl * rh > 276) { doc.addPage(); ly = 20; }
+      ly += 2;
+      doc.setFillColor(69, 39, 160); doc.rect(tx, ly, 180, 7, 'F');
+      doc.setTextColor(255, 255, 255); doc.setFontSize(7); doc.setFont(undefined, 'bold');
+      doc.text('Escala / indice', tx + 2, ly + 4.7);
+      infs.forEach(function (inf, ix) { doc.text(_b2miSan(inf.label), tx + cw0 + ix * cwi + cwi / 2, ly + 4.7, {align: 'center'}); });
+      ly += 7;
+      cats.forEach(function (ct, ri) {
+        if (ly + rh > 276) { doc.addPage(); ly = 20; }
+        if (ri % 2 === 0) { doc.setFillColor(246, 247, 251); doc.rect(tx, ly, 180, rh, 'F'); }
+        doc.setFontSize(7); doc.setFont(undefined, 'bold'); doc.setTextColor(0, 0, 0);
+        doc.text(_b2miSan(ct.n === 'IGFE' ? 'Geral (IGFE)' : ct.n), tx + 2, ly + 3.7);
+        infs.forEach(function (inf, ix) {
+          var vv = inf.valores[ri], txt, cx = tx + cw0 + ix * cwi + cwi / 2;
+          if (vv.t !== null) {
+            txt = 'T ' + vv.tRaw + ' (bruto ' + vv.bruto + ')';
+            doc.setFont(undefined, 'bold'); doc.setTextColor(inf.cor[0], inf.cor[1], inf.cor[2]);
+          } else {
+            txt = 'bruto ' + vv.bruto + ' (sem T)';
+            doc.setFont(undefined, 'normal'); doc.setTextColor(120, 120, 120);
+          }
+          doc.text(_b2miSan(txt), cx, ly + 3.7, {align: 'center'});
+        });
+        ly += rh;
+      });
+      // Notas
+      ly += 4;
+      var notas = [
+        'O escore T (media 50, desvio-padrao 10, tabelas do manual americano) permite comparar formularios com numero de itens diferente; a pontuacao bruta nao e comparavel entre Pais, Professores e Autorrelato. Linhas de referencia em T 60, 65 e 70: 60 a 64 levemente elevado, 65 a 69 potencialmente clinicamente elevado, 70 ou mais clinicamente elevado (faixas descritivas, nao diagnosticas).',
+        'Sao comparadas apenas as escalas presentes em todos os formularios deste comparativo e os indices IRC, IRE, IRCog e Geral (IGFE).' + (fora.length ? ' Fora do comparativo (nao existem em todos os formularios): ' + fora.join(', ') + '.' : '')
+      ];
+      if (semTTodos.length) notas.push('Sem escore T (idade ou sexo fora da tabela, ou valor nao impresso no manual) para: ' + semTTodos.map(function (i) { return i.label; }).join('; ') + '. Para esses informantes aparece so a pontuacao bruta, sem estimativa, e ela nao entra no grafico.');
+      if (temAuto) notas.push('A composicao de itens de uma mesma escala pode diferir entre formularios (por exemplo, Planejamento/Organizacao no Autorrelato). Por isso a comparacao e feita por T.');
+      if (omitidos) notas.push('Foram omitidos ' + omitidos + ' resultado(s) mais antigo(s) do mesmo paciente para caber no grafico (maximo de ' + _B2MI_MAX + ' informantes).');
+      notas.push('Cada informante descreve o paciente em um contexto e por um ponto de vista diferentes; diferencas entre fontes sao esperadas. Pondere cada fonte pelo convivio e pelos indicadores de validade. Nao e diagnostico.');
+      doc.setFontSize(6.5); doc.setFont(undefined, 'italic'); doc.setTextColor(110, 110, 110);
+      notas.forEach(function (nt) {
+        var ln = doc.splitTextToSize(_b2miSan(nt), 180);
+        if (ly + ln.length * 3.2 + 2 > 276) { doc.addPage(); ly = 20; }
+        doc.text(ln, 15, ly); ly += ln.length * 3.2 + 2;
+      });
+      c.y = ly;
+    }
+    // Prepara o complemento multi-informante. Sem outros informantes: cont(undefined) imediato (PDF identico ao de hoje).
+    function _b2miPreparar(d, r, cont) {
+      var lista = null;
+      try { lista = _b2miAchar(d, r); } catch (eA) { lista = null; }
+      if (!lista) { cont(undefined); return; }
+      var pend = [];
+      lista.forEach(function (f) { var g = _B2MI_FORMS[f.fk]; if (!window[g.global] && pend.indexOf(g) < 0) pend.push(g); });
+      var seguir = function () {
+        var x;
+        try { x = _b2miMontarExtra(d, r, lista); } catch (eM) { x = undefined; }
+        cont(x);
+      };
+      var prox = function () {
+        if (!pend.length) { seguir(); return; }
+        var g = pend.shift(), s = document.createElement('script');
+        s.src = g.src + '?v=' + Date.now();
+        s.onload = prox; s.onerror = prox;
+        document.body.appendChild(s);
+      };
+      prox();
+    }
+    // === BRIEF-2 MULTI-INFORMANTE (fim) ===
     function gerarPDFEscala(idx) {
       function sanitize(s){if(!s)return '';s=String(s);return s.replace(/[\u2600-\u27BF\uD800-\uDFFF\uFE00-\uFE0F\u200D]/g,'').replace(/[^\x20-\x7E\xA0-\xFF\u0100-\u024F]/g,'').trim();}
       try {
@@ -19247,11 +19516,13 @@ function _trmvIR(d){var r1=(d.reconhecimento1||{}).acertos,r2=(d.reconhecimento2
       // BRIEF-2-PAIS: desenho sob medida (escalas/brief2pais-visual.js), refeito pelas respostas salvas (d.respostas). Tela e PDF vem dos mesmos blocos.
       if (String(d.escala || '').toUpperCase() === 'BRIEF-2-PAIS' && d.respostas && !r._semPdfNovo) {
         var _gerB2P = function () {
+          _b2miPreparar(d, r, function (_xB2P) {
           var _okB2P = false;
-          try { _okB2P = window.SYM_BRIEF2P.pdfPainel(d, r); } catch (eB2P) {
+          try { _okB2P = window.SYM_BRIEF2P.pdfPainel(d, r, _xB2P); } catch (eB2P) {
             if (typeof window._registrarFalhaPDF === 'function') { try { window._registrarFalhaPDF('gerarPDFEscala(BRIEF-2-PAIS)', (eB2P && eB2P.message) || String(eB2P), d.paciente || ''); } catch (xB2P) {} }
           }
           if (!_okB2P) { r._semPdfNovo = true; gerarPDFEscala(idx); }
+          });
         };
         if (window.SYM_BRIEF2P && window.SYM_BRIEF2P.pdfPainel) { _gerB2P(); }
         else {
@@ -19273,11 +19544,13 @@ function _trmvIR(d){var r1=(d.reconhecimento1||{}).acertos,r2=(d.reconhecimento2
       // BRIEF-2-PROFESSORES: desenho sob medida (escalas/brief2prof-visual.js), refeito pelas respostas salvas (d.respostas). Tela e PDF vem dos mesmos blocos.
       if (String(d.escala || '').toUpperCase() === 'BRIEF-2-PROFESSORES' && d.respostas && !r._semPdfNovo) {
         var _gerB2T = function () {
+          _b2miPreparar(d, r, function (_xB2T) {
           var _okB2T = false;
-          try { _okB2T = window.SYM_BRIEF2T.pdfPainel(d, r); } catch (eB2T) {
+          try { _okB2T = window.SYM_BRIEF2T.pdfPainel(d, r, _xB2T); } catch (eB2T) {
             if (typeof window._registrarFalhaPDF === 'function') { try { window._registrarFalhaPDF('gerarPDFEscala(BRIEF-2-PROFESSORES)', (eB2T && eB2T.message) || String(eB2T), d.paciente || ''); } catch (xB2T) {} }
           }
           if (!_okB2T) { r._semPdfNovo = true; gerarPDFEscala(idx); }
+          });
         };
         if (window.SYM_BRIEF2T && window.SYM_BRIEF2T.pdfPainel) { _gerB2T(); }
         else {
@@ -19298,11 +19571,13 @@ function _trmvIR(d){var r1=(d.reconhecimento1||{}).acertos,r2=(d.reconhecimento2
       // BRIEF-2-AUTORRELATO: desenho sob medida (escalas/brief2auto-visual.js), refeito pelas respostas salvas (d.respostas). Tela e PDF vem dos mesmos blocos.
       if (String(d.escala || '').toUpperCase() === 'BRIEF-2-AUTORRELATO' && d.respostas && !r._semPdfNovo) {
         var _gerB2A = function () {
+          _b2miPreparar(d, r, function (_xB2A) {
           var _okB2A = false;
-          try { _okB2A = window.SYM_BRIEF2A.pdfPainel(d, r); } catch (eB2A) {
+          try { _okB2A = window.SYM_BRIEF2A.pdfPainel(d, r, _xB2A); } catch (eB2A) {
             if (typeof window._registrarFalhaPDF === 'function') { try { window._registrarFalhaPDF('gerarPDFEscala(BRIEF-2-AUTORRELATO)', (eB2A && eB2A.message) || String(eB2A), d.paciente || ''); } catch (xB2A) {} }
           }
           if (!_okB2A) { r._semPdfNovo = true; gerarPDFEscala(idx); }
+          });
         };
         if (window.SYM_BRIEF2A && window.SYM_BRIEF2A.pdfPainel) { _gerB2A(); }
         else {

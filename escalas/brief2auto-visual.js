@@ -269,6 +269,7 @@ function symMake(cfg) {
         c.y = y + hd + 6;
         cfg.blocks(r).forEach(function (b) { pdfBloco(c, b); });
         if (cfg.refs && cfg.refs.length) pdfBloco(c, {t: 'refs', itens: cfg.refs});
+        if (typeof info.extra === 'function') { try { info.extra(doc, c); } catch (eExtra) {} }
         var tot = doc.getNumberOfPages();
         for (var pg = 1; pg <= tot; pg++) {
             doc.setPage(pg); doc.setFillColor(80, 80, 80); doc.rect(0, 285, 210, 12, 'F');
@@ -279,7 +280,7 @@ function symMake(cfg) {
         var tsStr = ts.getFullYear() + String(ts.getMonth() + 1).padStart(2, '0') + String(ts.getDate()).padStart(2, '0') + String(ts.getHours()).padStart(2, '0') + String(ts.getMinutes()).padStart(2, '0');
         doc.save(pt(cfg.nome).replace(/\s+/g, '') + '_' + pt(info.nome || 'Paciente').replace(/\s+/g, '_') + '_' + tsStr + '.pdf');
     }
-    function pdfPainel(d, rec) {
+    function pdfPainel(d, rec, extra) {
         if (!d || !d.respostas) return false;
         var nm = String(d.escala || '').toUpperCase();
         if ((cfg.escalaPainel || [cfg.nome.toUpperCase()]).indexOf(nm) < 0) return false;
@@ -287,7 +288,7 @@ function symMake(cfg) {
         try { r = cfg.fromPainel(d); } catch (e) { return false; }
         if (!r) return false;
         pdf(r, {nome: d.paciente || '', sexo: d.sexo || '', idade: d.idade || '', idPaciente: d.idPaciente || '',
-            dataAval: (rec && rec.date) ? new Date(rec.date).toLocaleDateString('pt-BR') : ''});
+            dataAval: (rec && rec.date) ? new Date(rec.date).toLocaleDateString('pt-BR') : '', extra: extra});
         return true;
     }
     return {htmlTela: htmlTela, pdf: pdf, pdfPainel: pdfPainel};
