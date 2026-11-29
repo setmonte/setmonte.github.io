@@ -1098,6 +1098,8 @@ function initSpeechRecognition() {
     recognition.lang = 'pt-BR';
     recognition.maxAlternatives = 3;
 
+    // Anti-loop (padrao do Prontuario): se o reconhecimento cair mais de 5 vezes em 10 segundos, para de religar sozinho.
+    var _reiniN = 0, _reiniIni = 0;
     recognition.onstart = function() {
         isListening = true;
         _diag.reconheceuIniciou = true;   // caixa-preta: o reconhecimento ligou de fato
@@ -1108,6 +1110,7 @@ function initSpeechRecognition() {
 
     recognition.onresult = function(event) {
         if (leituraFinalizada) return;
+        _reiniN = 0;   // chegou resultado: o reconhecimento esta saudavel, zera a contagem de reinicios
         for (var i = event.resultIndex; i < event.results.length; i++) {
             var result = event.results[i];
             if (result.isFinal) {
@@ -1144,6 +1147,15 @@ function initSpeechRecognition() {
 
     recognition.onend = function() {
         if (isListening && !leituraFinalizada) {
+            var _agoraR = Date.now();
+            if (_agoraR - _reiniIni > 10000) { _reiniN = 0; _reiniIni = _agoraR; }
+            _reiniN++;
+            if (_reiniN > 5) {
+                _diagEvento('reconhecimento: muitos reinicios seguidos, parou de religar sozinho');
+                document.getElementById('micIndicator').className = 'mic-indicator parado';
+                document.getElementById('micTexto').textContent = 'O reconhecimento de voz reiniciou muitas vezes e foi pausado. Finalize a leitura manualmente.';
+                return;
+            }
             _diag.reconheceuReinicios++;   // caixa-preta: reinicio automatico (engasgo tipico no Android)
             _diagEvento('reconhecimento religou (auto)');
             try { recognition.start(); } catch(e) {}

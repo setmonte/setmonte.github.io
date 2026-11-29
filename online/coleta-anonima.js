@@ -1,4 +1,4 @@
-// ============================================================
+﻿// ============================================================
 // COLETA ANONIMA DE DADOS NORMATIVOS - v4 (UNIVERSAL)
 // ============================================================
 // Funciona em ESCALAS e TESTES ONLINE
@@ -479,3 +479,25 @@
 
 // Lauana (atendente virtual): so o rostinho, nas paginas de paciente (testes). Quem decide se aparece e /lauana/paciente.js (nao grava nem envia nada).
 (function(){try{var s=document.createElement('script');s.src='/lauana/paciente.js?v=3';(document.body||document.documentElement).appendChild(s);}catch(e){}})();
+// ============================================================
+// AVISO NO RODAPE (27/11/2026): informa que o e-mail do profissional vai junto com os dados anonimos.
+// Troca o texto do rodape padrao ("Dados anonimos ... pesquisa e normatizacao") pelo texto completo.
+// Nao mexe em nenhuma pagina: atua so se o rodape padrao existir.
+// ============================================================
+(function () {
+    var NOVO = 'Dados an\u00f4nimos e n\u00e3o identific\u00e1veis (idade, sexo, escolaridade e resultados) podem ser utilizados para fins de pesquisa e normatiza\u00e7\u00e3o. Junto com eles \u00e9 registrado o e-mail do profissional que aplicou, para eventual diverg\u00eancia de controle: confirmar quem aplicou e validar os resultados. Nome, data de nascimento e CPF do paciente n\u00e3o s\u00e3o enviados.';
+    function _avisoRodape() {
+        try {
+            var ds = document.getElementsByTagName('div');
+            for (var i = ds.length - 1; i >= 0; i--) {
+                var el = ds[i];
+                if (el.children.length === 0 && !el.getAttribute('data-aviso-email') && (el.textContent || '').indexOf('podem ser utilizados para fins de pesquisa') >= 0) {
+                    el.setAttribute('data-aviso-email', '1');
+                    el.textContent = NOVO;
+                }
+            }
+        } catch (e) {}
+    }
+    if (document.readyState === 'complete') { _avisoRodape(); }
+    else { window.addEventListener('load', _avisoRodape); setTimeout(_avisoRodape, 1500); }
+})();
