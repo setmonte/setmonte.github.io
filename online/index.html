@@ -274,6 +274,7 @@
               <option value="ernd-professores">ERND-Professores (Neurodesenvolvimento - Professor) — 6-18 anos</option>
               <option value="brief-2-pais">BRIEF-2 Pais (Funcoes Executivas - Pais) — 5-18 anos</option>
               <option value="brief-2-professores">BRIEF-2 Professores (Funcoes Executivas - Professor) — 5-18 anos</option>
+              <option value="brief-2-autorrelato">BRIEF-2 Autorrelato (Funcoes Executivas - Autorrelato) — 11-18 anos</option>
               <option value="sdq" data-admin-only="1">SDQ (Dificuldades Infantil) — 4-17 anos (admin)</option>
               <option value="mchat-r">M-CHAT-R (Autismo Bebes) — 16-30 meses</option>
               </optgroup>
@@ -19290,6 +19291,31 @@ function _trmvIR(d){var r1=(d.reconhecimento1||{}).acertos,r2=(d.reconhecimento2
             _nB2T.src = '../escalas/brief2-normas-prof.js?v=' + Date.now();
             _nB2T.onload = _nB2T.onerror = function () { document.body.appendChild(_sB2T); };
             document.body.appendChild(_nB2T);
+          }
+        }
+        return;
+      }
+      // BRIEF-2-AUTORRELATO: desenho sob medida (escalas/brief2auto-visual.js), refeito pelas respostas salvas (d.respostas). Tela e PDF vem dos mesmos blocos.
+      if (String(d.escala || '').toUpperCase() === 'BRIEF-2-AUTORRELATO' && d.respostas && !r._semPdfNovo) {
+        var _gerB2A = function () {
+          var _okB2A = false;
+          try { _okB2A = window.SYM_BRIEF2A.pdfPainel(d, r); } catch (eB2A) {
+            if (typeof window._registrarFalhaPDF === 'function') { try { window._registrarFalhaPDF('gerarPDFEscala(BRIEF-2-AUTORRELATO)', (eB2A && eB2A.message) || String(eB2A), d.paciente || ''); } catch (xB2A) {} }
+          }
+          if (!_okB2A) { r._semPdfNovo = true; gerarPDFEscala(idx); }
+        };
+        if (window.SYM_BRIEF2A && window.SYM_BRIEF2A.pdfPainel) { _gerB2A(); }
+        else {
+          var _sB2A = document.createElement('script');
+          _sB2A.src = '../escalas/brief2auto-visual.js?v=' + Date.now();
+          _sB2A.onload = _gerB2A;
+          _sB2A.onerror = function () { r._semPdfNovo = true; gerarPDFEscala(idx); };
+          if (window.BRIEF2_NORMAS_A) { document.body.appendChild(_sB2A); }
+          else {
+            var _nB2A = document.createElement('script');
+            _nB2A.src = '../escalas/brief2-normas-auto.js?v=' + Date.now();
+            _nB2A.onload = _nB2A.onerror = function () { document.body.appendChild(_sB2A); };
+            document.body.appendChild(_nB2A);
           }
         }
         return;
