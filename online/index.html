@@ -18275,6 +18275,12 @@ function _trmvIR(d){var r1=(d.reconhecimento1||{}).acertos,r2=(d.reconhecimento2
       window.open('https://wa.me/?text=' + encodeURIComponent('Por favor, preencha esta escala: ' + nomeEscala + '\n\n' + link), '_blank');
     }
 
+    // Chave de agrupamento da aba Escalas: maiusculas, espacos/sublinhados viram hifen.
+    // 'brief-2-pais', 'BRIEF-2-Pais' e 'BRIEF-2 Pais' dao a mesma chave. So afeta o agrupamento visual.
+    function _chaveGrupoEscala(nome) {
+      return String(nome || '').trim().toUpperCase().replace(/[\s_]+/g, '-');
+    }
+
     async function loadEscalasResults() {
       try {
         var resp = await fetch(API_URL + '/get-results?email=' + encodeURIComponent(currentUser) + '&tipo=escala');
@@ -18295,6 +18301,7 @@ function _trmvIR(d){var r1=(d.reconhecimento1||{}).acertos,r2=(d.reconhecimento2
         //      falhar, a lista de resultados continua normal. Guardamos os pendentes por nome
         //      de escala em _escalasPendentesPorNome para o acordeao usar sem nova requisicao.
         window._escalasPendentesPorNome = {};
+        var _pendPorChave = {};
         try {
           var _respPend = await fetch(API_URL + '/list-pendentes-escalas', {
             method: 'POST', headers: { 'Content-Type': 'application/json' },
@@ -18309,6 +18316,12 @@ function _trmvIR(d){var r1=(d.reconhecimento1||{}).acertos,r2=(d.reconhecimento2
               if (!window._escalasPendentesPorNome[nomeP]) window._escalasPendentesPorNome[nomeP] = [];
               window._escalasPendentesPorNome[nomeP].push(ps);
             });
+            // Agrupa tambem pela chave normalizada (sem diferenciar maiusculas/hifen/espaco).
+            Object.keys(window._escalasPendentesPorNome).forEach(function(nomeP) {
+              var ch = _chaveGrupoEscala(nomeP);
+              if (!_pendPorChave[ch]) _pendPorChave[ch] = { nomeCru: nomeP, qtd: 0 };
+              _pendPorChave[ch].qtd += window._escalasPendentesPorNome[nomeP].length;
+            });
           }
         } catch (ePend) { console.warn('Falha ao buscar pendentes de escala (lista segue normal):', ePend); }
         var _nomesComPendente = Object.keys(window._escalasPendentesPorNome);
@@ -18316,22 +18329,28 @@ function _trmvIR(d){var r1=(d.reconhecimento1||{}).acertos,r2=(d.reconhecimento2
         if (resultadosEscala.length > 0 || _nomesComPendente.length > 0) {
           // 1) Agrupa os resultados por nome da escala (d.escala).
           //    A chave "grupos" guarda, para cada escala, a lista de resultados dela.
+          //    A chave do grupo e normalizada (maiusculas, hifen/espaco iguais), para o pendente
+          //    'brief-2-pais' e o resultado 'BRIEF-2-Pais' cairem no MESMO grupo. O nome exibido
+          //    e o gravado pelo resultado (se houver); senao o do pendente.
           var grupos = {};
+          var _nomeExibido = {};
           resultadosEscala.forEach(function(r) {
             var d = r.data || {};
             var nomeEscala = d.escala || 'Sem nome';
-            if (!grupos[nomeEscala]) grupos[nomeEscala] = [];
-            grupos[nomeEscala].push(r);
+            var ch = _chaveGrupoEscala(nomeEscala);
+            if (!grupos[ch]) { grupos[ch] = []; _nomeExibido[ch] = nomeEscala; }
+            grupos[ch].push(r);
           });
           // 1.1) Garante que escalas que tem SO pendente (nenhum resultado) tambem entrem
           //      na lista, com grupo de resultados vazio.
           _nomesComPendente.forEach(function(nomeP) {
-            if (!grupos[nomeP]) grupos[nomeP] = [];
+            var ch = _chaveGrupoEscala(nomeP);
+            if (!grupos[ch]) { grupos[ch] = []; _nomeExibido[ch] = nomeP; }
           });
 
-          // 2) Ordena os nomes das escalas em ordem alfabetica (para a lista ficar previsivel).
+          // 2) Ordena os grupos pelo nome exibido em ordem alfabetica (lista previsivel).
           var nomesEscalas = Object.keys(grupos).sort(function(a, b) {
-            return a.localeCompare(b, 'pt-BR');
+            return _nomeExibido[a].localeCompare(_nomeExibido[b], 'pt-BR');
           });
 
           // 3) Botao "selecionar todos" no topo (marca todos os resultados de todas as escalas).
@@ -18339,8 +18358,13 @@ function _trmvIR(d){var r1=(d.reconhecimento1||{}).acertos,r2=(d.reconhecimento2
           html += '<input type="checkbox" onclick="toggleEscalasSelectAll(this)"> Selecionar todos</label>';
 
           // 4) Para cada escala, cria um cabecalho clicavel (accordion) e a tabela dela (comeca fechada).
-          nomesEscalas.forEach(function(nomeEscala, gi) {
-            var resultados = grupos[nomeEscala];
+          nomesEscalas.forEach(function(chaveGrupo, gi) {
+            var nomeEscala = _nomeExibido[chaveGrupo];
+            var resultados = grupos[chaveGrupo];
+            // Nome usado na busca de pendentes (value cru do select, o mesmo gravado na sessao).
+            var _pendInfo = _pendPorChave[chaveGrupo];
+            var _nomeBuscaPend = _pendInfo ? _pendInfo.nomeCru : nomeEscala;
+            var _qtdPend = _pendInfo ? _pendInfo.qtd : 0;
             // Ordena os resultados da escala por data, do mais recente para o mais antigo.
             resultados.sort(function(a, b) {
               var da = new Date(a.date || (a.data && a.data.data) || 0).getTime();
@@ -18351,15 +18375,19 @@ function _trmvIR(d){var r1=(d.reconhecimento1||{}).acertos,r2=(d.reconhecimento2
             var corpoId = 'grupoEscala_' + gi;
             var pendId = 'pendEscala_' + gi;
             // Nome da escala seguro para passar como argumento em string (sem aspas/barras).
-            var _nomeEscalaArg = String(nomeEscala).replace(/\\/g, '').replace(/'/g, '');
+            var _nomeEscalaArg = String(_nomeBuscaPend).replace(/\\/g, '').replace(/'/g, '');
+            var _chaveArg = String(chaveGrupo).replace(/\\/g, '').replace(/'/g, '').replace(/"/g, '');
 
             // Cabecalho clicavel: mostra o nome da escala e a quantidade de resultados.
-            html += '<div class="grupo-escala" style="margin-bottom:8px;border:1px solid #e0e0e0;border-radius:8px;overflow:hidden;">';
+            html += '<div class="grupo-escala" data-chave="' + _chaveArg + '" style="margin-bottom:8px;border:1px solid #e0e0e0;border-radius:8px;overflow:hidden;">';
             html += '<div onclick="toggleGrupoEscala(\'' + corpoId + '\', this, \'' + _nomeEscalaArg + '\', \'' + pendId + '\')" ';
             html += 'style="cursor:pointer;background:#f1f8e9;padding:10px 14px;font-weight:bold;color:#2e7d32;display:flex;align-items:center;gap:8px;">';
             html += '<span class="grupo-seta" style="transition:transform .15s;">&#9654;</span>'; // triangulo ▶
             html += '<span>' + nomeEscala + '</span>';
             html += '<span style="background:#2e7d32;color:#fff;border-radius:12px;padding:1px 9px;font-size:12px;font-weight:normal;">' + resultados.length + '</span>';
+            if (_qtdPend > 0) {
+              html += '<span title="Links aguardando resposta" style="background:#e65100;color:#fff;border-radius:12px;padding:1px 9px;font-size:12px;font-weight:normal;">' + _qtdPend + ' pendente' + (_qtdPend === 1 ? '' : 's') + '</span>';
+            }
             html += '</div>';
 
             // Corpo do grupo: quadro de links pendentes (carregado ao abrir) + tabela de resultados. Comeca escondido.
