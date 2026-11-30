@@ -256,6 +256,7 @@
           </div>
           <div class="btn-row" style="justify-content:center;flex-wrap:wrap;">
             <button class="btn btn-green" id="btnEnviarEscala" style="padding:10px 20px;font-size:13px;" onclick="toggleEnviarEscala()">📋 Aplicar Escala</button>
+            <button class="btn btn-blue" id="btnAtualizarEscalas" style="padding:10px 20px;font-size:13px;" onclick="atualizarEscalas(true)">&#128260; Atualizar</button>
             <button class="btn btn-blue" style="padding:10px 20px;font-size:13px;" onclick="exportarExcelEscalas()">📊 Exportar Excel</button>
             <button class="btn btn-red" style="padding:10px 20px;font-size:13px;" onclick="deleteEscalasSelected()">🗑 Apagar Selecionados</button>
           </div>
@@ -18281,7 +18282,13 @@ function _trmvIR(d){var r1=(d.reconhecimento1||{}).acertos,r2=(d.reconhecimento2
       return String(nome || '').trim().toUpperCase().replace(/[\s_]+/g, '-');
     }
 
-    async function loadEscalasResults() {
+    // abrirChaves (opcional): objeto {chave:true} com os grupos que devem sair ABERTOS (usado na
+    // atualizacao automatica/manual para nao fechar o que o usuario esta vendo). Sem ele, tudo fechado.
+    var _escalasUltimaRecarga = 0;
+    var _escalasRecarregando = false;
+    async function loadEscalasResults(abrirChaves) {
+      _escalasUltimaRecarga = Date.now();
+      var _paraCarregarPend = [];
       try {
         var resp = await fetch(API_URL + '/get-results?email=' + encodeURIComponent(currentUser) + '&tipo=escala');
         var data = await resp.json();
@@ -18382,7 +18389,9 @@ function _trmvIR(d){var r1=(d.reconhecimento1||{}).acertos,r2=(d.reconhecimento2
             html += '<div class="grupo-escala" data-chave="' + _chaveArg + '" style="margin-bottom:8px;border:1px solid #e0e0e0;border-radius:8px;overflow:hidden;">';
             html += '<div onclick="toggleGrupoEscala(\'' + corpoId + '\', this, \'' + _nomeEscalaArg + '\', \'' + pendId + '\')" ';
             html += 'style="cursor:pointer;background:#f1f8e9;padding:10px 14px;font-weight:bold;color:#2e7d32;display:flex;align-items:center;gap:8px;">';
-            html += '<span class="grupo-seta" style="transition:transform .15s;">&#9654;</span>'; // triangulo ▶
+            var _grupoAberto = !!(abrirChaves && abrirChaves[chaveGrupo]);
+            if (_grupoAberto) _paraCarregarPend.push([_nomeBuscaPend, pendId]);
+            html += '<span class="grupo-seta" style="transition:transform .15s;transform:rotate(' + (_grupoAberto ? '90' : '0') + 'deg);">&#9654;</span>'; // triangulo ▶
             html += '<span>' + nomeEscala + '</span>';
             html += '<span style="background:#2e7d32;color:#fff;border-radius:12px;padding:1px 9px;font-size:12px;font-weight:normal;">' + resultados.length + '</span>';
             if (_qtdPend > 0) {
@@ -18391,8 +18400,8 @@ function _trmvIR(d){var r1=(d.reconhecimento1||{}).acertos,r2=(d.reconhecimento2
             html += '</div>';
 
             // Corpo do grupo: quadro de links pendentes (carregado ao abrir) + tabela de resultados. Comeca escondido.
-            html += '<div id="' + corpoId + '" style="display:none;padding:8px;">';
-            html += '<div id="' + pendId + '"></div>';
+            html += '<div id="' + corpoId + '" style="display:' + (_grupoAberto ? 'block' : 'none') + ';padding:8px;">';
+            html += '<div id="' + pendId + '"' + (_grupoAberto ? ' data-carregado="1"' : '') + '></div>';
             if (resultados.length > 0) {
               html += '<table class="results-table"><tr><th></th><th>Data</th><th>Paciente</th><th>ID</th><th>Escore</th><th>Classificacao</th><th>PDF</th></tr>';
               resultados.forEach(function(r) {
@@ -18420,13 +18429,63 @@ function _trmvIR(d){var r1=(d.reconhecimento1||{}).acertos,r2=(d.reconhecimento2
           });
 
           document.getElementById('escalasResultsList').innerHTML = html;
+          // Grupos que ficaram abertos na atualizacao: recarrega a caixa de pendentes deles.
+          _paraCarregarPend.forEach(function(p) {
+            if (typeof _carregarPendentesTeste === 'function') _carregarPendentesTeste(p[0], p[1]);
+          });
         } else {
           document.getElementById('escalasResultsList').innerHTML = '<p style="color:#777;">Nenhuma escala recebida ainda. Envie uma escala ao paciente usando o botao acima.</p>';
         }
       } catch(e) {
-        document.getElementById('escalasResultsList').innerHTML = '<p style="color:#777;">Erro ao carregar.</p>';
+        // Na atualizacao (abrirChaves informado) uma falha de rede nao apaga a lista que ja esta na tela.
+        if (!abrirChaves) {
+          document.getElementById('escalasResultsList').innerHTML = '<p style="color:#777;">Erro ao carregar.</p>';
+        } else {
+          console.warn('Falha ao atualizar a lista de escalas (lista anterior mantida):', e);
+        }
       }
     }
+
+    // Atualiza a lista da aba Escalas preservando grupos abertos, caixas marcadas e rolagem.
+    // forcar=true (botao Atualizar) ignora o limite de frequencia; a atualizacao automatica
+    // (volta de foco) so roda se passaram 15s desde a ultima carga e nao ha outra em andamento.
+    async function atualizarEscalas(forcar) {
+      if (_escalasRecarregando) return;
+      if (!forcar && (Date.now() - _escalasUltimaRecarga) < 15000) return;
+      _escalasRecarregando = true;
+      try {
+        var abertas = {};
+        var marcados = {};
+        var grupos = document.querySelectorAll('#escalasResultsList .grupo-escala');
+        for (var i = 0; i < grupos.length; i++) {
+          var corpo = grupos[i].children && grupos[i].children[1];
+          if (corpo && corpo.style && corpo.style.display === 'block') abertas[grupos[i].getAttribute('data-chave')] = true;
+        }
+        var checks = document.querySelectorAll('#escalasResultsList .escala-result-check');
+        for (var j = 0; j < checks.length; j++) {
+          if (checks[j].checked) marcados[checks[j].getAttribute('data-sid')] = true;
+        }
+        var _y = (typeof window.scrollY === 'number') ? window.scrollY : 0;
+        await loadEscalasResults(abertas);
+        var checks2 = document.querySelectorAll('#escalasResultsList .escala-result-check');
+        for (var k = 0; k < checks2.length; k++) {
+          if (marcados[checks2[k].getAttribute('data-sid')]) checks2[k].checked = true;
+        }
+        if (typeof window.scrollTo === 'function') window.scrollTo(0, _y);
+      } catch (eAt) {
+        console.warn('Falha ao atualizar escalas:', eAt);
+      } finally {
+        _escalasRecarregando = false;
+      }
+    }
+    // Volta de foco para a aba do navegador estando na aba Escalas: atualiza (com limite de 15s).
+    function _escalasAoVoltarFoco() {
+      if (!currentUser || document.hidden) return;
+      var aba = document.getElementById('escalasTab');
+      if (aba && aba.classList && aba.classList.contains('active')) atualizarEscalas(false);
+    }
+    document.addEventListener('visibilitychange', _escalasAoVoltarFoco);
+    window.addEventListener('focus', _escalasAoVoltarFoco);
 
     // Abre/fecha um grupo de escala (accordion) e gira a setinha. Ao ABRIR pela primeira
     // vez, carrega os links pendentes daquela escala (enviados e nao respondidos) no quadro
