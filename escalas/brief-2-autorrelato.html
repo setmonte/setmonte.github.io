@@ -265,7 +265,13 @@ async function _enviarResultadosPainel() {
     if (idadeEl && !idadeEl.value) { idadeEl.value = 'Nao informado'; }
     var calcFn = window.calcularResultados;
     if (calcFn && !window._escalaDados) { try { calcFn(); } catch(e) {} }
-    var dados = window._escalaDados || {};
+    // Sem resultados calculados (ex.: modulo SYM_BRIEF2x nao carregou) NAO envia dados vazios nem mostra sucesso.
+    if (!window._escalaDados || !window._escalaDados.dominios || typeof window._escalaDados.dominios !== 'object' || Object.keys(window._escalaDados.dominios).length === 0) {
+        console.error('BRIEF-2: _escalaDados ausente ou sem dominios; envio cancelado.');
+        alert('N\u00e3o foi poss\u00edvel calcular os resultados desta escala. Recarregue a p\u00e1gina (F5) e tente novamente.');
+        return;
+    }
+    var dados = window._escalaDados;
     var _escEl=document.getElementById('escolaridade');dados.escolaridade=(_escEl&&_escEl.value)?_escEl.value:((_sessionInfo&&_sessionInfo.education)?_sessionInfo.education:'');
     if (!dados.escala) dados.escala = 'BRIEF-2-Autorrelato';
     dados.idPaciente = document.getElementById('idPaciente') ? document.getElementById('idPaciente').value : '';
@@ -285,10 +291,12 @@ async function _enviarResultadosPainel() {
         if (result.ok || resp.ok) {
             document.body.innerHTML = '<div style="display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:100vh;background:linear-gradient(135deg,#e8f5e9,#c8e6c9);text-align:center;padding:20px;"><div style="font-size:60px;margin-bottom:10px;">\u2705</div><h1 style="color:#2e7d32;font-size:24px;margin-bottom:12px;">Respostas enviadas com sucesso!</h1><p style="font-size:16px;color:#555;margin-bottom:6px;">O profissional j\u00e1 pode visualizar os resultados no painel.</p><p style="font-size:14px;color:#777;">Voc\u00ea pode fechar esta aba.</p></div>';
         } else {
+            console.error('BRIEF-2: save-escala recusado. status=' + resp.status + ' corpo=' + JSON.stringify(result));
             if (btn) { btn.disabled = false; btn.textContent = 'Enviar Resultados ao Profissional'; }
             alert('Erro ao enviar. Tente novamente.');
         }
     } catch(e) {
+        console.error('BRIEF-2: falha no envio:', e);
         if (btn) { btn.disabled = false; btn.textContent = 'Enviar Resultados ao Profissional'; }
         alert('Erro de conexao. Verifique sua internet e tente novamente.');
     }
