@@ -10151,7 +10151,8 @@ function _trmvIR(d){var r1=(d.reconhecimento1||{}).acertos,r2=(d.reconhecimento2
     // 'tref','corsi','bae','brpi'). 'containerId' e o id do <div> onde a lista sera injetada.
     // Para testes MODULARES (BAE, BRPI) o backend devolve modulosFeitos/modulosTotal, e a
     // coluna "Modulos" mostra "X de N" (quantos modulos ja foram feitos naquele link).
-    async function _carregarPendentesTeste(tipo, containerId) {
+    async function _carregarPendentesTeste(tipo, containerId, opcoes) {
+      var _mostrarCodigo = !!(opcoes && opcoes.mostrarCodigo);
       var cont = document.getElementById(containerId);
       if (!cont) return;
       cont.innerHTML = '<p style="color:#777;font-size:12px;">Verificando links pendentes...</p>';
@@ -10176,7 +10177,7 @@ function _trmvIR(d){var r1=(d.reconhecimento1||{}).acertos,r2=(d.reconhecimento2
         // So mostra a coluna "Modulos" quando ao menos um link informa modulosTotal > 1
         // (caso dos testes modulares BAE/BRPI). Nos testes simples, a coluna nem aparece.
         var _temModulos = sessions.some(function(s){ return typeof s.modulosTotal === 'number' && s.modulosTotal > 1; });
-        html += '<table class="results-table"><tr><th>Data</th><th>Paciente</th>' + (_temModulos ? '<th>Modulos</th>' : '') + '<th>Prazo</th><th>Cancelar Link</th></tr>';
+        html += '<table class="results-table"><tr><th>Data</th><th>Paciente</th>' + (_mostrarCodigo ? '<th>Codigo</th>' : '') + (_temModulos ? '<th>Modulos</th>' : '') + '<th>Prazo</th><th>Cancelar Link</th></tr>';
         sessions.forEach(function(ps) {
           try {
             var _dataPs = ps.date ? new Date(ps.date).toLocaleString('pt-BR') : '-';
@@ -10194,10 +10195,15 @@ function _trmvIR(d){var r1=(d.reconhecimento1||{}).acertos,r2=(d.reconhecimento2
               }
             }
             var _sid = String(ps.sessionId || '').replace(/'/g, '');
-            var _cb = "_carregarPendentesTeste('" + tipo + "','" + containerId + "')";
+            var _cb = "_carregarPendentesTeste('" + tipo + "','" + containerId + "'" + (_mostrarCodigo ? ",{mostrarCodigo:true}" : "") + ")";
             html += '<tr>';
             html += '<td>' + _dataPs + '</td>';
             html += '<td>' + _pac + '</td>';
+            if (_mostrarCodigo) {
+              // Codigo curto da sessao (ultimos 6 caracteres) para distinguir links do mesmo paciente.
+              var _cod = String(ps.sessionId || '').replace(/[^A-Za-z0-9-]/g, '').slice(-6);
+              html += '<td style="font-size:11px;font-family:monospace;color:#555;" title="Codigo da sessao">' + (_cod || '-') + '</td>';
+            }
             html += _modCel;
             html += '<td><span style="display:inline-block;background:#ffe082;color:#5d4037;border-radius:10px;padding:2px 8px;font-size:11px;font-weight:bold;">' + _prazo + '</span></td>';
             html += '<td><button class="btn btn-orange" style="padding:4px 10px;font-size:11px;" onclick="_cancelarLinkPendente(\'' + _sid + '\', function(){ ' + _cb + '; })">Cancelar</button></td>';
@@ -18431,7 +18437,7 @@ function _trmvIR(d){var r1=(d.reconhecimento1||{}).acertos,r2=(d.reconhecimento2
           document.getElementById('escalasResultsList').innerHTML = html;
           // Grupos que ficaram abertos na atualizacao: recarrega a caixa de pendentes deles.
           _paraCarregarPend.forEach(function(p) {
-            if (typeof _carregarPendentesTeste === 'function') _carregarPendentesTeste(p[0], p[1]);
+            if (typeof _carregarPendentesTeste === 'function') _carregarPendentesTeste(p[0], p[1], { mostrarCodigo: true });
           });
         } else {
           document.getElementById('escalasResultsList').innerHTML = '<p style="color:#777;">Nenhuma escala recebida ainda. Envie uma escala ao paciente usando o botao acima.</p>';
@@ -18503,7 +18509,7 @@ function _trmvIR(d){var r1=(d.reconhecimento1||{}).acertos,r2=(d.reconhecimento2
         var cont = document.getElementById(pendId);
         if (cont && !cont.getAttribute('data-carregado')) {
           cont.setAttribute('data-carregado', '1');
-          _carregarPendentesTeste(nomeEscala, pendId);
+          _carregarPendentesTeste(nomeEscala, pendId, { mostrarCodigo: true });
         }
       }
     }
