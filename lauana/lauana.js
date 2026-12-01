@@ -1901,7 +1901,7 @@
   Tm('leitura', 'leitura e linguagem', ['leitura', 'ler', 'fluencia', 'linguagem'], 'TFLOD (flu\u00eancia leitora em voz alta) e o programa de treino LERMAIS, al\u00e9m do checklist de dislexia');
   Tm('criatividade', 'criatividade', ['criatividade', 'criativo', 'pensamento divergente'], 'IDEIA (pensamento divergente, em voz alta)');
   Tm('percepcao', 'percep\u00e7\u00e3o visual', ['percepcao', 'visual', 'rosto', 'facial'], 'TPV-SET (percep\u00e7\u00e3o visual r\u00e1pida) e TREF (reconhecimento facial)');
-  Tm('qi', 'intelig\u00eancia', ['qi', 'inteligencia', 'quociente', 'wisc', 'raciocinio'], 'BRPI (processamento da intelig\u00eancia, a partir de 6 anos) e BAFC (a partir de 8 anos, com \u00cdndice Cognitivo Global e faixas como as dos laudos Wechsler)',
+  Tm('qi', 'intelig\u00eancia', ['qi', 'inteligencia', 'quociente', 'raciocinio'], 'BRPI (processamento da intelig\u00eancia, a partir de 6 anos) e BAFC (a partir de 8 anos, com \u00cdndice Cognitivo Global e faixas como as dos laudos Wechsler)',
      'Importante: n\u00e3o s\u00e3o testes de QI cl\u00e1ssicos (como as escalas Wechsler) e n\u00e3o os substituem. S\u00e3o instrumentos de rastreio, em fase de coleta de normas.');
 })(typeof window !== 'undefined' ? window : global);
 
@@ -3026,6 +3026,24 @@
      'Para a corre\u00e7\u00e3o da WAIS, procure este endere\u00e7o (a p\u00e1gina pede login): https://cprogerwin0927.websiteseguro.com/casadopsicologo2/testepsi_new/login.asp',
      'Aqui no site h\u00e1 instrumentos de rastreio de intelig\u00eancia (BRPI e BAFC), que n\u00e3o substituem a WAIS.'],
     { p: 18, m: ['home', 'painel'], c: ['Quais programas de intelig\u00eancia existem?', 'Falar com o S\u00e9rgio'] });
+  // ---------- WISC, WASI e Wechsler em geral (29/11/2026): mesmo modelo da WAIS ----------
+  I('wisc', ['wisc', 'wisc iv', 'wisc 4', 'wisc iii', 'wisc v', 'wechsler criancas', 'wechsler para criancas', 'escala wechsler criancas', 'escala de inteligencia wechsler para criancas'],
+    ['A WISC (Escala de Intelig\u00eancia Wechsler para Crian\u00e7as), na edi\u00e7\u00e3o WISC-IV, \u00e9 um teste de intelig\u00eancia (QI) para crian\u00e7as e adolescentes de 6 anos a 16 anos e 11 meses. Ela d\u00e1 o QI total e quatro \u00edndices: compreens\u00e3o verbal, organiza\u00e7\u00e3o perceptual, mem\u00f3ria operacional e velocidade de processamento.',
+     'A WISC \u00e9 um teste de uso restrito a psic\u00f3logos: s\u00f3 o profissional com CRP ativo pode aplicar e interpretar. Ela n\u00e3o \u00e9 aplicada nem corrigida aqui no site.',
+     'Para a corre\u00e7\u00e3o, procure este endere\u00e7o (a p\u00e1gina pede login): https://cprogerwin0927.websiteseguro.com/casadopsicologo2/testepsi_new/login.asp',
+     'Aqui no site h\u00e1 instrumentos de rastreio de intelig\u00eancia (BRPI e BAFC), que n\u00e3o substituem a WISC.'],
+    { p: 18, m: ['home', 'painel'], c: ['Quais programas de intelig\u00eancia existem?', 'Falar com o S\u00e9rgio'] });
+  I('wasi', ['wasi', 'wasi ii', 'wechsler abreviada', 'escala wechsler abreviada', 'escala wechsler abreviada de inteligencia', 'wechsler abreviado'],
+    ['A WASI (Escala Wechsler Abreviada de Intelig\u00eancia) \u00e9 uma vers\u00e3o breve das escalas Wechsler, para pessoas de 6 a 89 anos. Tem 4 subtestes (Vocabul\u00e1rio, Cubos, Semelhan\u00e7as e Racioc\u00ednio Matricial) e d\u00e1 o QI Verbal, o QI de Execu\u00e7\u00e3o e o QI Total, em cerca de 30 minutos.',
+     'A WASI \u00e9 um teste de uso restrito a psic\u00f3logos: s\u00f3 o profissional com CRP ativo pode aplicar e interpretar. Ela n\u00e3o \u00e9 aplicada nem corrigida aqui no site.',
+     'Para a corre\u00e7\u00e3o, procure este endere\u00e7o (a p\u00e1gina pede login): https://cprogerwin0927.websiteseguro.com/casadopsicologo2/testepsi_new/login.asp',
+     'Aqui no site h\u00e1 instrumentos de rastreio de intelig\u00eancia (BRPI e BAFC), que n\u00e3o substituem a WASI.'],
+    { p: 18, m: ['home', 'painel'], c: ['Quais programas de intelig\u00eancia existem?', 'Falar com o S\u00e9rgio'] });
+  I('wechsler', ['teste wechsler', 'testes wechsler', 'escala wechsler', 'escalas wechsler', 'o que e wechsler', 'testes de wechsler', 'testes da wechsler'],
+    ['As escalas Wechsler s\u00e3o testes de intelig\u00eancia (QI) muito usados em avalia\u00e7\u00e3o psicol\u00f3gica. As principais s\u00e3o a WAIS (adultos), a WISC (crian\u00e7as e adolescentes, de 6 a 16 anos) e a WASI (vers\u00e3o abreviada, de 6 a 89 anos).',
+     'Todas s\u00e3o de uso restrito a psic\u00f3logos (CRP ativo) e n\u00e3o s\u00e3o aplicadas nem corrigidas aqui no site. Para a corre\u00e7\u00e3o, procure este endere\u00e7o (a p\u00e1gina pede login): https://cprogerwin0927.websiteseguro.com/casadopsicologo2/testepsi_new/login.asp',
+     'Aqui no site h\u00e1 instrumentos de rastreio de intelig\u00eancia (BRPI e BAFC), que n\u00e3o substituem as escalas Wechsler.'],
+    { p: 17, m: ['home', 'painel'], c: ['Quais programas de intelig\u00eancia existem?', 'Falar com o S\u00e9rgio'] });
 })(typeof window !== 'undefined' ? window : global);
 
 /* kb-programas.js */
