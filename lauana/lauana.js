@@ -1,4 +1,4 @@
-/* Lauana - atendente virtual do SPM Online. Gerado por empacotar.js em 2026-11-28. Nao edite a mao. Desligar: ?semlauana na URL. */
+/* Lauana - atendente virtual do SPM Online. Gerado por empacotar.js em 2026-12-01. Nao edite a mao. Desligar: ?semlauana na URL. */
 /* lauana-nucleo.js */
 // ============================================================
 // LAUANA - NUCLEO (motor de conversa). Nao tem conhecimento aqui,
@@ -1901,7 +1901,7 @@
   Tm('leitura', 'leitura e linguagem', ['leitura', 'ler', 'fluencia', 'linguagem'], 'TFLOD (flu\u00eancia leitora em voz alta) e o programa de treino LERMAIS, al\u00e9m do checklist de dislexia');
   Tm('criatividade', 'criatividade', ['criatividade', 'criativo', 'pensamento divergente'], 'IDEIA (pensamento divergente, em voz alta)');
   Tm('percepcao', 'percep\u00e7\u00e3o visual', ['percepcao', 'visual', 'rosto', 'facial'], 'TPV-SET (percep\u00e7\u00e3o visual r\u00e1pida) e TREF (reconhecimento facial)');
-  Tm('qi', 'intelig\u00eancia', ['qi', 'inteligencia', 'quociente', 'wisc', 'wais', 'raciocinio'], 'BRPI (processamento da intelig\u00eancia, a partir de 6 anos) e BAFC (a partir de 8 anos, com \u00cdndice Cognitivo Global e faixas como as dos laudos Wechsler)',
+  Tm('qi', 'intelig\u00eancia', ['qi', 'inteligencia', 'quociente', 'wisc', 'raciocinio'], 'BRPI (processamento da intelig\u00eancia, a partir de 6 anos) e BAFC (a partir de 8 anos, com \u00cdndice Cognitivo Global e faixas como as dos laudos Wechsler)',
      'Importante: n\u00e3o s\u00e3o testes de QI cl\u00e1ssicos (como as escalas Wechsler) e n\u00e3o os substituem. S\u00e3o instrumentos de rastreio, em fase de coleta de normas.');
 })(typeof window !== 'undefined' ? window : global);
 
@@ -3019,6 +3019,13 @@
   var I = function (id, k, a, o) { var it = { id: id, k: k, a: a, p: o.p || 0 }; if (o.m) { it.m = o.m; } if (o.c) { it.c = o.c; } L.intents.push(it); };
   I('nome_lauana', ['por que lauana', 'por que seu nome lauana', 'por que se chama lauana', 'por que voce chama lauana', 'significado lauana', 'significado do nome lauana', 'origem do nome lauana', 'origem nome lauana', 'de onde vem o nome lauana', 'quem e lauana', 'por que esse nome', 'por que lauana nome', 'porque lauana'],
     ['Meu nome \u00e9 uma homenagem que o S\u00e9rgio fez \u00e0 filha dele. \ud83d\udc9a'], { p: 16, m: ['home', 'painel'], c: ['Quem \u00e9 o S\u00e9rgio?', 'Como surgiu o site?'] });
+  // ---------- WAIS: pergunta real de visitante (29/11/2026). Teste restrito a psicologos, nao e aplicado aqui; correcao em site externo indicado pelo Sergio ----------
+  I('wais', ['wais', 'wais iv', 'wais iii', 'wais 4', 'wais 3', 'wechsler adultos', 'wechsler para adultos', 'escala wechsler adultos', 'escala de inteligencia wechsler para adultos'],
+    ['A WAIS (Escala de Intelig\u00eancia Wechsler para Adultos) \u00e9 um teste de intelig\u00eancia (QI) para adultos. Ela avalia o racioc\u00ednio e outras habilidades, como compreens\u00e3o verbal, organiza\u00e7\u00e3o perceptual, mem\u00f3ria de trabalho e velocidade de processamento.',
+     '\u00c9 um teste de uso restrito a psic\u00f3logos: s\u00f3 o profissional com CRP ativo pode aplicar e interpretar. Ela n\u00e3o \u00e9 aplicada nem corrigida aqui no site.',
+     'Para a corre\u00e7\u00e3o da WAIS, procure este endere\u00e7o (a p\u00e1gina pede login): https://cprogerwin0927.websiteseguro.com/casadopsicologo2/testepsi_new/login.asp',
+     'Aqui no site h\u00e1 instrumentos de rastreio de intelig\u00eancia (BRPI e BAFC), que n\u00e3o substituem a WAIS.'],
+    { p: 18, m: ['home', 'painel'], c: ['Quais programas de intelig\u00eancia existem?', 'Falar com o S\u00e9rgio'] });
 })(typeof window !== 'undefined' ? window : global);
 
 /* kb-programas.js */
