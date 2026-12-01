@@ -53,6 +53,36 @@
     // Cor do quadradinho do mapa (pontuacao do item, ja com inversao)
     var QV = [null, {bg: '#c8e6c9', fg: '#1b5e20'}, {bg: '#fff59d', fg: '#6d5f00'}, {bg: '#ffe082', fg: '#7a5300'}, {bg: '#ffb74d', fg: '#6d3a00'}, {bg: '#ef5350', fg: '#ffffff'}];
     var LIK = ['', 'Nunca', 'Raramente', '\u00c0s vezes', 'Frequentemente', 'Sempre'];
+    // ===================== VEREDITO (criterios + duracao) =====================
+    // Os itens de duracao (dur:true) ficam dentro de cada criterio e entram na media dele.
+    // durOk: true/false quando ha itens de duracao; null quando a escala nao tem (resultados antigos).
+    function nivelDe(crit, cp, limiar, durOk) {
+        if (crit) return durOk === false ? 'dur' : 'compat';
+        return cp >= Math.max(1, limiar - 2) ? 'tracos' : 'sem';
+    }
+    var NV = {
+        compat: {cls: 'pos', txt: 'COMPAT\u00cdVEL COM O PADR\u00c3O DO TRANSTORNO', curto: 'Compat\u00edvel com o padr\u00e3o do transtorno'},
+        dur: {cls: 'tra', txt: 'CRIT\u00c9RIOS ATINGIDOS, MAS DURA\u00c7\u00c3O INSUFICIENTE', curto: 'Crit\u00e9rios atingidos, dura\u00e7\u00e3o insuficiente'},
+        tracos: {cls: 'tra', txt: 'APENAS TRA\u00c7OS (abaixo do m\u00ednimo para o transtorno)', curto: 'Apenas tra\u00e7os'},
+        sem: {cls: 'neg', txt: 'SEM INDICATIVO', curto: 'Sem indicativo'}
+    };
+    function txtConf(conf, pres) { return 'Com dura\u00e7\u00e3o confirmada: ' + conf + ' de ' + pres + ' presentes.'; }
+    function subPD(res) {
+        return res.cp + ' de ' + res.total + ' crit\u00e9rios presentes (m\u00ednimo para o transtorno: ' + res.limiar + '). ' + (res.temDur ? txtConf(res.cpConf, res.cp) : 'Dura\u00e7\u00e3o n\u00e3o avaliada.');
+    }
+    function subMan(res) {
+        var M = res.tb.mania;
+        return 'Polo man\u00edaco/hipoman\u00edaco: ' + M.cp + ' de ' + M.total + ' sintomas (m\u00ednimo: ' + M.limiar + '). ' + (res.temDur ? txtConf(M.conf, M.cp) : '');
+    }
+    function subDep(res) {
+        var D = res.tb.dep;
+        return 'Polo depressivo: ' + D.cp + ' de ' + D.total + ' sintomas (m\u00ednimo: ' + D.limiar + ', com humor deprimido ou anedonia). ' + (res.temDur ? txtConf(D.conf, D.cp) : '');
+    }
+    // Texto curto para a lista do painel
+    function resumo(res) {
+        if (res.tb) return res.classificacaoTB;
+        return NV[res.nivel].curto + ' (' + res.cp + '/' + res.total + ' crit\u00e9rios, m\u00ednimo ' + res.limiar + ')';
+    }
 
     function r2(x) { return parseFloat(x.toFixed(2)); }
     function fmt(n, d) { return Number(n).toFixed(d === undefined ? 2 : d).replace('.', ','); }
@@ -68,7 +98,7 @@
         if (!itens.length) throw new Error('ERT: sem respostas');
         var keys = Object.keys(d.criterios || {}).map(Number).sort(function (a, b) { return a - b; });
         var cr = {}, i, k;
-        for (i = 0; i < keys.length; i++) { cr[keys[i]] = {num: keys[i], nome: d.criterios[keys[i]], itens: [], soma: 0}; }
+        for (i = 0; i < keys.length; i++) { cr[keys[i]] = {num: keys[i], nome: d.criterios[keys[i]], itens: [], soma: 0, durSoma: 0, durN: 0}; }
         var somaG = 0, respObj = {}, respDet = [];
         for (i = 0; i < itens.length; i++) {
             var it = itens[i], b = parseInt(it.valorBruto, 10), num = it.n || (i + 1);
@@ -76,20 +106,28 @@
             if (!cr[it.criterio]) throw new Error('ERT: criterio inexistente no item ' + num);
             var v = it.invertido ? 6 - b : b;
             somaG += v; respObj[num] = v;
-            respDet.push({n: num, texto: it.texto, criterio: it.criterio, invertido: !!it.invertido, valorBruto: b});
-            cr[it.criterio].itens.push({n: num, texto: it.texto || '', inv: !!it.invertido, bruto: b, v: v});
+            respDet.push({n: num, texto: it.texto, criterio: it.criterio, invertido: !!it.invertido, dur: !!it.dur, valorBruto: b});
+            cr[it.criterio].itens.push({n: num, texto: it.texto || '', inv: !!it.invertido, dur: !!it.dur, bruto: b, v: v});
             cr[it.criterio].soma += v;
+            if (it.dur) { cr[it.criterio].durSoma += v; cr[it.criterio].durN++; }
         }
-        var cp = 0, lst = [];
+        var cp = 0, cpConf = 0, temDur = false, lst = [];
         for (i = 0; i < keys.length; i++) {
             var x = cr[keys[i]];
             if (!x.itens.length) throw new Error('ERT: criterio sem itens ' + x.num);
             var m = x.soma / x.itens.length;
             x.media = r2(m);
+            x.mediaSem = (x.itens.length > x.durN) ? r2((x.soma - x.durSoma) / (x.itens.length - x.durN)) : x.media;
+            x.durV = x.durN ? r2(x.durSoma / x.durN) : null;
+            x.durRot = x.durV === null ? null : (x.durV >= 3.5 ? 'persistente' : (x.durV > 2.5 ? 'indefinida' : 'recente'));
+            x.conf = x.durV === null || x.durV > 2.5;
+            if (x.durV !== null) temDur = true;
             x.presente = m >= 3.5;
             x.sub = !x.presente && x.media >= 3.0;
             x.st = x.presente ? ST.presente : (x.sub ? ST.sub : ST.ausente);
             if (x.presente) cp++;
+            x.confirmado = x.presente && x.conf;
+            if (x.confirmado) cpConf++;
             lst.push(x);
         }
         var mg = somaG / itens.length;
@@ -103,67 +141,85 @@
         }
         var res = {
             cfg: c, sigla: c.sigla, crit: lst, cr: cr, media: mg, int: intens(mg), cp: cp, total: lst.length,
-            limiar: c.limiar, positivo: cp >= c.limiar, dom: dom, domPainel: domPainel, respObj: respObj, respDet: respDet,
-            risco: (c.risco && cr[c.risco] && cr[c.risco].media >= 3.0) ? cr[c.risco] : null
+            limiar: c.limiar, cpConf: cpConf, temDur: temDur, positivo: cp >= c.limiar, dom: dom, domPainel: domPainel, respObj: respObj, respDet: respDet,
+            risco: (c.risco && cr[c.risco] && cr[c.risco].mediaSem >= 3.0) ? cr[c.risco] : null
         };
         if (c.tb) {
-            var t = c.tb, cpM = 0, cpD = 0;
-            for (k = 0; k < t.mania.length; k++) { if (cr[t.mania[k]].presente) cpM++; }
-            for (k = 0; k < t.dep.length; k++) { if (cr[t.dep[k]].presente) cpD++; }
+            var t = c.tb, cpM = 0, cpD = 0, cfM = 0, cfD = 0;
+            for (k = 0; k < t.mania.length; k++) { var cm = cr[t.mania[k]]; if (cm.presente) cpM++; if (cm.confirmado) cfM++; }
+            for (k = 0; k < t.dep.length; k++) { var cd = cr[t.dep[k]]; if (cd.presente) cpD++; if (cd.confirmado) cfD++; }
             var nuc = cr[t.nucleo[0]].presente || cr[t.nucleo[1]].presente;
+            var nucC = cr[t.nucleo[0]].confirmado || cr[t.nucleo[1]].confirmado;
+            var dkM = temDur ? cfM >= t.limM : null;
+            var dkD = temDur ? (cfD >= t.limD && nucC) : null;
+            var nvM = nivelDe(cpM >= t.limM, cpM, t.limM, dkM);
+            var nvD = nivelDe(cpD >= t.limD && nuc, cpD, t.limD, dkD);
             res.tb = {
-                mania: {crits: t.mania, cp: cpM, total: t.mania.length, limiar: t.limM, positivo: cpM >= t.limM},
-                dep: {crits: t.dep, cp: cpD, total: t.dep.length, limiar: t.limD, nucleo: nuc, positivo: cpD >= t.limD && nuc},
+                mania: {crits: t.mania, cp: cpM, conf: cfM, total: t.mania.length, limiar: t.limM, nivel: nvM, positivo: nvM === 'compat'},
+                dep: {crits: t.dep, cp: cpD, conf: cfD, total: t.dep.length, limiar: t.limD, nucleo: nuc, nivel: nvD, positivo: nvD === 'compat'},
                 imp: cr[t.imp]
             };
             res.positivo = res.tb.mania.positivo || res.tb.dep.positivo;
-            res.classificacaoTB = 'Polo maniaco/hipomaniaco ' + (res.tb.mania.positivo ? 'POSITIVO' : 'negativo') + ' (' + cpM + '/' + t.mania.length + ')' +
-                ' | Polo depressivo ' + (res.tb.dep.positivo ? 'POSITIVO' : 'negativo') + ' (' + cpD + '/' + t.dep.length + ')';
+            res.classificacaoTB = 'Polo man\u00edaco/hipoman\u00edaco: ' + NV[nvM].curto + ' (' + cpM + '/' + t.mania.length + ', m\u00ednimo ' + t.limM + ')' +
+                ' | Polo depressivo: ' + NV[nvD].curto + ' (' + cpD + '/' + t.dep.length + ', m\u00ednimo ' + t.limD + ')';
             res.polosPainel = {
-                maniaco: {presentes: cpM, total: t.mania.length, limiar: t.limM, positivo: res.tb.mania.positivo},
-                depressivo: {presentes: cpD, total: t.dep.length, limiar: t.limD, humorOuAnedonia: nuc, positivo: res.tb.dep.positivo}
+                maniaco: {presentes: cpM, confirmados: cfM, total: t.mania.length, limiar: t.limM, positivo: res.tb.mania.positivo, nivel: nvM},
+                depressivo: {presentes: cpD, confirmados: cfD, total: t.dep.length, limiar: t.limD, humorOuAnedonia: nuc, positivo: res.tb.dep.positivo, nivel: nvD}
             };
+        } else {
+            var dkP = temDur ? cpConf >= c.limiar : null;
+            res.nivel = nivelDe(cp >= c.limiar, cp, c.limiar, dkP);
+            res.positivo = res.nivel === 'compat';
         }
         return res;
     }
 
     // ===================== TEXTOS DA ANALISE =====================
     function analise(res) {
-        var out = [], i, pres = [], sub = [], c = res.cfg;
+        var out = [], i, pres = [], sub = [], rec = [], c = res.cfg;
         for (i = 0; i < res.crit.length; i++) {
-            if (res.crit[i].presente) pres.push(res.crit[i].nome);
+            if (res.crit[i].presente) { pres.push(res.crit[i].nome); if (!res.crit[i].conf) rec.push(res.crit[i].nome); }
             else if (res.crit[i].sub) sub.push(res.crit[i].nome);
         }
         if (res.tb) {
             var M = res.tb.mania, D = res.tb.dep, I = res.tb.imp;
-            out.push({t: 'Polo man\u00edaco / hipoman\u00edaco', x: M.cp + ' de ' + M.total + ' sintomas presentes (limiar: ' + M.limiar + ' ou mais, conforme a contagem de sintomas do DSM-5-TR para epis\u00f3dio man\u00edaco/hipoman\u00edaco). Rastreio ' + (M.positivo ? 'POSITIVO' : 'negativo') + ' neste polo.'});
-            out.push({t: 'Polo depressivo', x: D.cp + ' de ' + D.total + ' sintomas presentes (limiar: ' + D.limiar + ' ou mais, incluindo humor deprimido ou anedonia, conforme o DSM-5-TR para epis\u00f3dio depressivo). Humor deprimido ou anedonia: ' + (D.nucleo ? 'presente' : 'ausente') + '. Rastreio ' + (D.positivo ? 'POSITIVO' : 'negativo') + ' neste polo.'});
+            out.push({t: 'Polo man\u00edaco / hipoman\u00edaco', x: M.cp + ' de ' + M.total + ' sintomas presentes (limiar: ' + M.limiar + ' ou mais, conforme a contagem de sintomas do DSM-5-TR para epis\u00f3dio man\u00edaco/hipoman\u00edaco). Resultado neste polo: ' + NV[M.nivel].curto + '. ' + (res.temDur ? txtConf(M.conf, M.cp) : '')});
+            out.push({t: 'Polo depressivo', x: D.cp + ' de ' + D.total + ' sintomas presentes (limiar: ' + D.limiar + ' ou mais, incluindo humor deprimido ou anedonia, conforme o DSM-5-TR para epis\u00f3dio depressivo). Humor deprimido ou anedonia: ' + (D.nucleo ? 'presente' : 'ausente') + '. Resultado neste polo: ' + NV[D.nivel].curto + '. ' + (res.temDur ? txtConf(D.conf, D.cp) : '')});
             out.push({t: 'Gravidade e impacto funcional', x: 'M\u00e9dia ' + fmt(I.media) + ' (de 1 a 5), faixa ' + intens(I.media).txt + ' (' + I.st.txt.toLowerCase() + '). Indica o quanto os sintomas relatados afetam a vida di\u00e1ria.'});
             var lc;
             if (M.positivo && D.positivo) lc = 'H\u00e1 sinais nos dois polos (man\u00edaco/hipoman\u00edaco e depressivo), padr\u00e3o que merece investiga\u00e7\u00e3o cl\u00ednica de tra\u00e7os bipolares.';
             else if (M.positivo) lc = 'H\u00e1 sinais no polo man\u00edaco/hipoman\u00edaco, o mais caracter\u00edstico dos transtornos bipolares. Merece investiga\u00e7\u00e3o cl\u00ednica.';
             else if (D.positivo) lc = 'H\u00e1 sinais apenas no polo depressivo. Sem o polo man\u00edaco/hipoman\u00edaco, este instrumento n\u00e3o caracteriza tra\u00e7os bipolares, mas o quadro depressivo merece investiga\u00e7\u00e3o cl\u00ednica.';
+            else if (M.nivel === 'dur' || D.nivel === 'dur') lc = 'H\u00e1 sintomas em n\u00famero suficiente em pelo menos um polo, mas a dura\u00e7\u00e3o relatada \u00e9 menor que a exigida pelo DSM-5-TR (mania/hipomania: 4 dias ou mais; epis\u00f3dio depressivo: 2 semanas ou mais). Interpretar como tra\u00e7os e investigar a dura\u00e7\u00e3o dos epis\u00f3dios na entrevista.';
             else lc = 'Nenhum dos dois polos atingiu o limiar. Por este instrumento, os sintomas relatados n\u00e3o sugerem tra\u00e7os de transtorno bipolar.';
             out.push({t: 'Leitura conjunta', x: lc});
         } else {
-            out.push({t: 'Resultado geral', x: 'Foram identificados ' + res.cp + ' de ' + res.total + ' crit\u00e9rios do DSM-5-TR com pontua\u00e7\u00e3o compat\u00edvel com presen\u00e7a (m\u00e9dia do crit\u00e9rio igual ou maior que 3,5). Como o limiar \u00e9 ' + res.limiar + ', o resultado \u00e9 de rastreio ' + (res.positivo ? 'POSITIVO: os tra\u00e7os de ' + c.alvo + ' merecem investiga\u00e7\u00e3o cl\u00ednica mais detalhada.' : 'negativo: por este instrumento, os tra\u00e7os de ' + c.alvo + ' n\u00e3o atingem a quantidade de crit\u00e9rios esperada.')});
+            var lei = {
+                compat: 'O n\u00famero de crit\u00e9rios e a dura\u00e7\u00e3o relatada s\u00e3o compat\u00edveis com o padr\u00e3o de ' + c.alvo + '. Este \u00e9 um resultado de rastreio: o diagn\u00f3stico depende de avalia\u00e7\u00e3o cl\u00ednica.',
+                dur: 'O n\u00famero de crit\u00e9rios foi atingido, mas poucos deles t\u00eam dura\u00e7\u00e3o confirmada (' + res.cpConf + ' de ' + res.cp + ' presentes), o que \u00e9 menos do que se espera de um padr\u00e3o persistente. Interpretar como tra\u00e7os e investigar o in\u00edcio e a evolu\u00e7\u00e3o dos sintomas.',
+                tracos: 'Os crit\u00e9rios presentes n\u00e3o chegam ao m\u00ednimo: o resultado indica apenas tra\u00e7os de ' + c.alvo + ', e n\u00e3o o padr\u00e3o do transtorno.',
+                sem: 'Poucos ou nenhum crit\u00e9rio presente: por este instrumento, n\u00e3o h\u00e1 indicativo de ' + c.alvo + '.'
+            };
+            out.push({t: 'Resultado geral', x: 'Foram identificados ' + res.cp + ' de ' + res.total + ' crit\u00e9rios do DSM-5-TR com pontua\u00e7\u00e3o compat\u00edvel com presen\u00e7a (m\u00e9dia do crit\u00e9rio igual ou maior que 3,5). O m\u00ednimo para o transtorno \u00e9 ' + res.limiar + '. ' + (res.temDur ? txtConf(res.cpConf, res.cp) : 'Dura\u00e7\u00e3o n\u00e3o avaliada.') + ' ' + lei[res.nivel]});
         }
         out.push({t: 'Intensidade geral', x: 'A m\u00e9dia geral das respostas foi ' + fmt(res.media) + ' (de 1 a 5), na faixa ' + res.int.txt + '. A m\u00e9dia mostra a intensidade geral dos tra\u00e7os relatados, independentemente da contagem de crit\u00e9rios.'});
         var tc = pres.length ? 'Presentes: ' + lista(pres) + '.' : 'Nenhum crit\u00e9rio atingiu a presen\u00e7a.';
         if (sub.length) tc += ' Subcl\u00ednicos (m\u00e9dia entre 3,0 e 3,49, perto do limite): ' + lista(sub) + '.';
+        if (rec.length) tc += ' Presentes, mas de in\u00edcio recente (dura\u00e7\u00e3o n\u00e3o confirmada): ' + lista(rec) + '.';
         tc += ' Os demais est\u00e3o ausentes.';
         out.push({t: 'Crit\u00e9rios', x: tc});
         var top = null;
         for (i = 0; i < res.dom.length; i++) { if (!top || res.dom[i].media > top.media) top = res.dom[i]; }
         if (top) out.push({t: 'Dom\u00ednio de maior destaque', x: top.media < 2 ? 'Nenhum dom\u00ednio se destacou: todos ficaram na faixa M\u00ednimo.' : 'O dom\u00ednio com maior m\u00e9dia foi ' + top.nome + ' (' + fmt(top.media) + ', faixa ' + top.int.txt + ').'});
         var max = [];
-        for (i = 0; i < res.respDet.length; i++) { var it = res.respDet[i], vv = it.invertido ? 6 - it.valorBruto : it.valorBruto; if (vv === 5) max.push(it.n); }
+        for (i = 0; i < res.respDet.length; i++) { var it = res.respDet[i], vv = it.invertido ? 6 - it.valorBruto : it.valorBruto; if (vv === 5 && !it.dur) max.push(it.n); }
         out.push({t: 'Itens mais intensos', x: max.length ? 'Itens com a pontua\u00e7\u00e3o m\u00e1xima (5, j\u00e1 considerando os itens invertidos): ' + max.join(', ') + '. Vale explor\u00e1-los na entrevista cl\u00ednica.' : 'Nenhum item recebeu a pontua\u00e7\u00e3o m\u00e1xima (5).'});
         return out;
     }
     function aviso(res) {
         var t = 'Esta escala \u00e9 um instrumento de rastreio baseado nos crit\u00e9rios do DSM-5-TR e n\u00e3o possui valida\u00e7\u00e3o emp\u00edrica formal. N\u00e3o substitui avalia\u00e7\u00e3o cl\u00ednica profissional; os resultados devem ser interpretados por profissional qualificado.';
-        if (res.tb) t += ' Os limiares por polo seguem a contagem de sintomas do DSM-5-TR (epis\u00f3dio man\u00edaco/hipoman\u00edaco: 3 ou mais sintomas; epis\u00f3dio depressivo: 5 ou mais, incluindo humor deprimido ou anedonia). A escala n\u00e3o avalia a dura\u00e7\u00e3o nem a sequ\u00eancia dos epis\u00f3dios.';
+        if (res.tb) t += ' Os limiares por polo seguem a contagem de sintomas do DSM-5-TR (epis\u00f3dio man\u00edaco/hipoman\u00edaco: 3 ou mais sintomas; epis\u00f3dio depressivo: 5 ou mais, incluindo humor deprimido ou anedonia). A dura\u00e7\u00e3o \u00e9 estimada por um item em cada crit\u00e9rio; a escala n\u00e3o avalia a sequ\u00eancia dos epis\u00f3dios.';
+        else t += ' A dura\u00e7\u00e3o \u00e9 estimada por um item em cada crit\u00e9rio; o in\u00edcio do padr\u00e3o (adolesc\u00eancia ou in\u00edcio da vida adulta) deve ser confirmado em entrevista cl\u00ednica.';
         return t;
     }
 
@@ -174,6 +230,7 @@
         '.ertv-rast{padding:18px;border-radius:12px;text-align:center;margin:10px 0;font-size:1.1em;font-weight:700}' +
         '.ertv-pos{background:#ffcdd2;border:3px solid #c62828;color:#b71c1c}' +
         '.ertv-neg{background:#c8e6c9;border:3px solid #2e7d32;color:#1b5e20}' +
+        '.ertv-tra{background:#ffe0b2;border:3px solid #ef6c00;color:#bf360c}' +
         '.ertv-sub2{display:block;font-size:.78em;font-weight:600;margin-top:4px}' +
         '.ertv-polos{display:flex;gap:12px;flex-wrap:wrap}.ertv-polos>div{flex:1 1 260px}' +
         '.ertv-box{background:#fff;padding:15px 18px;border-radius:10px;box-shadow:0 3px 10px rgba(0,0,0,.06);margin-bottom:10px;font-size:.93em;color:#444;line-height:1.7}' +
@@ -217,8 +274,8 @@
         var st = document.createElement('style'); st.id = 'ertv-css'; st.appendChild(document.createTextNode(CSS));
         (document.head || document.body).appendChild(st);
     }
-    function htmlRastreio(pos, titulo, sub) {
-        return '<div class="ertv-rast ' + (pos ? 'ertv-pos' : 'ertv-neg') + '">' + titulo + (sub ? '<span class="ertv-sub2">' + sub + '</span>' : '') + '</div>';
+    function htmlRastreio(cls, titulo, sub) {
+        return '<div class="ertv-rast ertv-' + (cls === 'pos' ? 'pos' : (cls === 'tra' ? 'tra' : 'neg')) + '">' + titulo + (sub ? '<span class="ertv-sub2">' + sub + '</span>' : '') + '</div>';
     }
     function htmlSlots(cp, total, limiar) {
         var h = '<div class="ertv-slots">';
@@ -234,7 +291,7 @@
     }
     function htmlCritLinha(x) {
         var p = Math.max(3, (x.media - 1) / 4 * 100);
-        return '<div class="ertv-crit"><div class="ertv-crit-n"><b>' + x.num + '.</b> ' + esc(x.nome) + '</div>' +
+        return '<div class="ertv-crit"><div class="ertv-crit-n"><b>' + x.num + '.</b> ' + esc(x.nome) + (x.durRot ? '<br><span style="font-size:.78em;color:' + (x.durRot === 'recente' ? '#bf5600' : '#666') + '">dura\u00e7\u00e3o: ' + x.durRot + '</span>' : '') + '</div>' +
             '<div class="ertv-crit-b"><div class="ertv-crit-f" style="width:' + p.toFixed(1) + '%;background:' + x.st.bar + '"></div>' +
             '<div class="ertv-crit-l" style="left:50%;border-color:#f57f17" title="subcl\u00ednico 3,0"></div>' +
             '<div class="ertv-crit-l" style="left:62.5%;border-color:#c62828" title="presente 3,5"></div></div>' +
@@ -247,13 +304,13 @@
         h += '<h2>&#129504; Resultados ' + res.sigla + '</h2>';
         if (res.tb) {
             var M = res.tb.mania, D = res.tb.dep;
-            h += '<div class="ertv-polos"><div>' + htmlRastreio(M.positivo, 'POLO MAN\u00cdACO / HIPOMAN\u00cdACO: ' + (M.positivo ? 'POSITIVO' : 'NEGATIVO'), M.cp + '/' + M.total + ' sintomas presentes (limiar: >=' + M.limiar + ')') + '</div>';
-            h += '<div>' + htmlRastreio(D.positivo, 'POLO DEPRESSIVO: ' + (D.positivo ? 'POSITIVO' : 'NEGATIVO'), D.cp + '/' + D.total + ' sintomas presentes (limiar: >=' + D.limiar + ', com humor deprimido ou anedonia)') + '</div></div>';
+            h += '<div class="ertv-polos"><div>' + htmlRastreio(NV[M.nivel].cls, 'POLO MAN\u00cdACO / HIPOMAN\u00cdACO: ' + NV[M.nivel].txt, subMan(res)) + '</div>';
+            h += '<div>' + htmlRastreio(NV[D.nivel].cls, 'POLO DEPRESSIVO: ' + NV[D.nivel].txt, subDep(res)) + '</div></div>';
         } else {
-            h += htmlRastreio(res.positivo, 'RASTREIO ' + (res.positivo ? 'POSITIVO' : 'NEGATIVO') + ' \u2014 ' + res.cp + '/' + res.total + ' crit\u00e9rios presentes (limiar: >=' + res.limiar + ')');
+            h += htmlRastreio(NV[res.nivel].cls, NV[res.nivel].txt, subPD(res));
         }
         if (res.risco) {
-            h += '<div class="ertv-alerta"><b class="tit">&#9888;&#65039; ALERTA DE RISCO \u2014 ' + esc(res.risco.nome) + ': m\u00e9dia ' + fmt(res.risco.media) + '</b>' +
+            h += '<div class="ertv-alerta"><b class="tit">&#9888;&#65039; ALERTA DE RISCO \u2014 ' + esc(res.risco.nome) + ': m\u00e9dia ' + fmt(res.risco.mediaSem) + '</b>' +
                 'Recomenda-se avalia\u00e7\u00e3o imediata do risco. Em situa\u00e7\u00e3o de crise: <b>CVV 188</b> (24 horas, gratuito) ou <b>SAMU 192</b>.</div>';
         }
         h += '<h3>&#128308; Contagem de crit\u00e9rios do DSM-5-TR</h3>';
@@ -306,13 +363,13 @@
         h += '</div>';
         // mapa
         h += '<h3>&#128506;&#65039; Mapa das respostas por crit\u00e9rio</h3>';
-        h += '<div class="ertv-leg"><span><i style="background:' + QV[1].bg + '"></i>1</span><span><i style="background:' + QV[2].bg + '"></i>2</span><span><i style="background:' + QV[3].bg + '"></i>3</span><span><i style="background:' + QV[4].bg + '"></i>4</span><span><i style="background:' + QV[5].bg + '"></i>5</span>a cor mostra a intensidade do tra\u00e7o (j\u00e1 considerando os itens invertidos, marcados com R). Passe o mouse ou toque para ver a frase.</div>';
+        h += '<div class="ertv-leg"><span><i style="background:' + QV[1].bg + '"></i>1</span><span><i style="background:' + QV[2].bg + '"></i>2</span><span><i style="background:' + QV[3].bg + '"></i>3</span><span><i style="background:' + QV[4].bg + '"></i>4</span><span><i style="background:' + QV[5].bg + '"></i>5</span>a cor mostra a intensidade do tra\u00e7o (j\u00e1 considerando os itens invertidos, marcados com R; d = item de dura\u00e7\u00e3o). Passe o mouse ou toque para ver a frase.</div>';
         for (i = 0; i < res.crit.length; i++) {
             var x = res.crit[i];
             h += '<div class="ertv-ml"><div class="ertv-mr"><b>' + x.num + '.</b> ' + esc(x.nome) + '</div>';
             for (k = 0; k < x.itens.length; k++) {
                 var q = x.itens[k];
-                h += '<div class="ertv-q" style="background:' + QV[q.v].bg + ';color:' + QV[q.v].fg + '" title="Item ' + q.n + ': ' + esc(q.texto) + ' | Resposta: ' + LIK[q.bruto] + (q.inv ? ' (item invertido)' : '') + '">' + q.n + (q.inv ? 'R' : '') + '</div>';
+                h += '<div class="ertv-q" style="background:' + QV[q.v].bg + ';color:' + QV[q.v].fg + '" title="Item ' + q.n + ': ' + esc(q.texto) + ' | Resposta: ' + LIK[q.bruto] + (q.inv ? ' (item invertido)' : '') + (q.dur ? ' (item de dura\u00e7\u00e3o)' : '') + '">' + q.n + (q.inv ? 'R' : '') + (q.dur ? 'd' : '') + '</div>';
             }
             h += '</div>';
         }
@@ -375,12 +432,22 @@
         doc.triangle(cx - 2.2, y + 6.4, cx + 2.2, y + 6.4, cx, y + 9, 'F');
         T(doc, '#ffffff'); doc.text(texto, cx, y + 4.6, {align: 'center'});
     }
-    function boxRastreio(doc, x, y, w, h, pos, l1, l2) {
-        F(doc, pos ? '#ffcdd2' : '#c8e6c9'); doc.rect(x, y, w, h, 'F');
-        D(doc, pos ? '#c62828' : '#2e7d32'); doc.setLineWidth(0.7); doc.rect(x, y, w, h, 'S');
-        T(doc, pos ? '#b71c1c' : '#1b5e20'); doc.setFont(undefined, 'bold'); doc.setFontSize(w < 100 ? 9.5 : 11);
-        doc.text(pt(l1), x + w / 2, y + (l2 ? 6.6 : 7.8), {align: 'center'});
-        if (l2) { doc.setFont(undefined, 'normal'); doc.setFontSize(w < 100 ? 7.6 : 8.5); doc.text(doc.splitTextToSize(pt(l2), w - 6), x + w / 2, y + 11.6, {align: 'center'}); }
+    var PAL = {pos: ['#ffcdd2', '#c62828', '#b71c1c'], tra: ['#ffe0b2', '#ef6c00', '#bf360c'], neg: ['#c8e6c9', '#2e7d32', '#1b5e20']};
+    function medeRastreio(doc, w, l1, l2) {
+        var fs1 = w < 100 ? 9.5 : 11, fs2 = w < 100 ? 7.6 : 8.5;
+        doc.setFont(undefined, 'bold'); doc.setFontSize(fs1);
+        var n1 = doc.splitTextToSize(pt(l1), w - 6).length, n2 = 0;
+        if (l2) { doc.setFont(undefined, 'normal'); doc.setFontSize(fs2); n2 = doc.splitTextToSize(pt(l2), w - 6).length; }
+        return 3 + n1 * fs1 * 0.4057 + (l2 ? 1.5 + n2 * fs2 * 0.4057 : 0) + 2.5;
+    }
+    function boxRastreio(doc, x, y, w, h, cls, l1, l2) {
+        var pal = PAL[cls] || PAL.neg, fs1 = w < 100 ? 9.5 : 11, fs2 = w < 100 ? 7.6 : 8.5, lh1 = fs1 * 0.4057, lh2 = fs2 * 0.4057;
+        F(doc, pal[0]); doc.rect(x, y, w, h, 'F');
+        D(doc, pal[1]); doc.setLineWidth(0.7); doc.rect(x, y, w, h, 'S');
+        T(doc, pal[2]); doc.setFont(undefined, 'bold'); doc.setFontSize(fs1);
+        var L1 = doc.splitTextToSize(pt(l1), w - 6);
+        doc.text(L1, x + w / 2, y + 3 + lh1 * 0.8, {align: 'center'});
+        if (l2) { doc.setFont(undefined, 'normal'); doc.setFontSize(fs2); doc.text(doc.splitTextToSize(pt(l2), w - 6), x + w / 2, y + 3 + L1.length * lh1 + 1.5 + lh2 * 0.8, {align: 'center'}); }
     }
     function slotsPDF(c, rotulo, cp, total, limiar) {
         var doc = c.doc;
@@ -407,12 +474,13 @@
     }
     function critPDF(c, x) {
         var doc = c.doc, y = c.y;
-        c.need(7.2); y = c.y;
+        var hh = x.durRot ? 9 : 7.2; c.need(hh); y = c.y;
         T(doc, '#333333'); doc.setFont(undefined, 'normal'); doc.setFontSize(8.2);
         var nome = pt(x.num + '. ' + x.nome);
         while (doc.getTextWidth(nome) > 66 && nome.length > 4) nome = nome.slice(0, -2);
         if (nome !== pt(x.num + '. ' + x.nome)) nome = nome.replace(/\s*$/, '') + '...';
         doc.text(nome, ML + 2, y + 4);
+        if (x.durRot) { T(doc, x.durRot === 'recente' ? '#bf5600' : '#777777'); doc.setFont(undefined, 'normal'); doc.setFontSize(6.5); doc.text(pt('dura\u00e7\u00e3o: ' + x.durRot), ML + 6, y + 7.7); }
         var bx = 86, bw = 66;
         F(doc, '#eceff1'); doc.roundedRect(bx, y + 1.3, bw, 3.6, 1.8, 1.8, 'F');
         F(doc, x.st.bar); doc.roundedRect(bx, y + 1.3, Math.max(3.6, (x.media - 1) / 4 * bw), 3.6, 1.8, 1.8, 'F');
@@ -421,7 +489,7 @@
         D(doc, '#c62828'); doc.line(bx + bw * 0.625, y + 0.2, bx + bw * 0.625, y + 6);
         T(doc, '#333333'); doc.setFont(undefined, 'bold'); doc.setFontSize(8.2); doc.text(fmt(x.media), 162, y + 4.1, {align: 'right'});
         badge(doc, ML + CW, y + 0.6, x.st.txt, x.st.bg, x.st.cor, 7);
-        c.y += 7.2;
+        c.y += hh;
     }
 
     function pdf(res, info) {
@@ -450,19 +518,22 @@
         // Rastreio
         if (res.tb) {
             var M = res.tb.mania, Dp = res.tb.dep;
-            boxRastreio(doc, ML, c.y, 88, 20, M.positivo, 'POLO MAN\u00cdACO/HIPOMAN\u00cdACO: ' + (M.positivo ? 'POSITIVO' : 'NEGATIVO'), M.cp + '/' + M.total + ' sintomas presentes (limiar >= ' + M.limiar + ')');
-            boxRastreio(doc, ML + 92, c.y, 88, 20, Dp.positivo, 'POLO DEPRESSIVO: ' + (Dp.positivo ? 'POSITIVO' : 'NEGATIVO'), Dp.cp + '/' + Dp.total + ' presentes (limiar >= ' + Dp.limiar + ', com humor deprimido ou anedonia)');
-            c.y += 25;
+            var lM1 = 'POLO MAN\u00cdACO/HIPOMAN\u00cdACO: ' + NV[M.nivel].txt, lM2 = subMan(res), lD1 = 'POLO DEPRESSIVO: ' + NV[Dp.nivel].txt, lD2 = subDep(res);
+            var hRas = Math.max(medeRastreio(doc, 88, lM1, lM2), medeRastreio(doc, 88, lD1, lD2));
+            boxRastreio(doc, ML, c.y, 88, hRas, NV[M.nivel].cls, lM1, lM2);
+            boxRastreio(doc, ML + 92, c.y, 88, hRas, NV[Dp.nivel].cls, lD1, lD2);
+            c.y += hRas + 5;
         } else {
-            boxRastreio(doc, ML, c.y, CW, 12, res.positivo, 'RASTREIO ' + (res.positivo ? 'POSITIVO' : 'NEGATIVO') + ' - ' + res.cp + '/' + res.total + ' crit\u00e9rios presentes (limiar >= ' + res.limiar + ')');
-            c.y += 17;
+            var hRas1 = medeRastreio(doc, CW, NV[res.nivel].txt, subPD(res));
+            boxRastreio(doc, ML, c.y, CW, hRas1, NV[res.nivel].cls, NV[res.nivel].txt, subPD(res));
+            c.y += hRas1 + 5;
         }
 
         // Alerta de risco
         if (res.risco) {
             F(doc, '#ffebee'); doc.rect(ML, c.y, CW, 17, 'F'); D(doc, '#c62828'); doc.setLineWidth(0.8); doc.rect(ML, c.y, CW, 17, 'S');
             T(doc, '#b71c1c'); doc.setFont(undefined, 'bold'); doc.setFontSize(10);
-            doc.text(pt('ALERTA DE RISCO - ' + res.risco.nome + ': m\u00e9dia ' + fmt(res.risco.media)), ML + 4, c.y + 6.5);
+            doc.text(pt('ALERTA DE RISCO - ' + res.risco.nome + ': m\u00e9dia ' + fmt(res.risco.mediaSem)), ML + 4, c.y + 6.5);
             doc.setFontSize(8.6); doc.setFont(undefined, 'normal');
             doc.text(pt('Recomenda-se avalia\u00e7\u00e3o imediata do risco. Em crise: CVV 188 (24 horas, gratuito) ou SAMU 192.'), ML + 4, c.y + 12.5);
             c.y += 22;
@@ -560,7 +631,7 @@
         T(doc, '#555555'); doc.setFont(undefined, 'normal'); doc.setFontSize(7.5);
         var lgx = ML + 2;
         for (i = 1; i <= 5; i++) { F(doc, QV[i].bg); D(doc, '#bdbdbd'); doc.setLineWidth(0.15); doc.roundedRect(lgx, c.y - 2.8, 3.4, 3.4, 0.6, 0.6, 'FD'); T(doc, '#555555'); doc.text(String(i), lgx + 4.5, c.y); lgx += 9; }
-        doc.text(pt('= intensidade do tra\u00e7o (j\u00e1 com os itens invertidos, marcados com R)'), lgx + 1, c.y);
+        doc.text(pt('= intensidade do tra\u00e7o (j\u00e1 com os itens invertidos, marcados com R; d = item de dura\u00e7\u00e3o)'), lgx + 1, c.y);
         c.y += 4;
         for (i = 0; i < res.crit.length; i++) {
             var xr = res.crit[i];
@@ -663,7 +734,7 @@
         for (i = 0; i < rd.length; i++) {
             var b = parseInt(rd[i].valorBruto, 10);
             if (!(b >= 1 && b <= 5)) return null;
-            itens.push({n: rd[i].n || (i + 1), texto: rd[i].texto || '', criterio: rd[i].criterio, invertido: !!rd[i].invertido, valorBruto: b});
+            itens.push({n: rd[i].n || (i + 1), texto: rd[i].texto || '', criterio: rd[i].criterio, invertido: !!rd[i].invertido, dur: !!rd[i].dur, valorBruto: b});
         }
         try { return calcular({sigla: d.escala, itens: itens, criterios: cn, dominios: dominios}); } catch (e) { return null; }
     }
@@ -678,5 +749,5 @@
         return true;
     }
 
-    window.SYM_ERT = {calcular: calcular, htmlTela: htmlTela, pdf: pdf, pdfPainel: pdfPainel, dePainel: dePainel, config: cfg};
+    window.SYM_ERT = {resumo: resumo, calcular: calcular, htmlTela: htmlTela, pdf: pdf, pdfPainel: pdfPainel, dePainel: dePainel, config: cfg};
 })();
