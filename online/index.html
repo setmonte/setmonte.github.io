@@ -11267,13 +11267,15 @@ function _trmvIR(d){var r1=(d.reconhecimento1||{}).acertos,r2=(d.reconhecimento2
       if (piramides.length > 0) {
         doc.addPage();
         doc.setFontSize(14); doc.text('ANALISE DAS PIRAMIDES', 105, 15, { align: 'center' });
-        var espP = 86;
+        var MARG_INF = 287; // limite 10mm da borda inferior (A4 = 297mm)
+        var yBloco = 25;
         for (var i = 0; i < piramides.length; i++) {
-          var baseY = 25 + (i * espP);
-          doc.setFontSize(12); doc.setFont(undefined, 'bold'); doc.text('PIRAMIDE ' + (i + 1), 20, baseY); doc.setFont(undefined, 'normal');
-          _pfisterDesenharPiramide(doc, piramides[i], 178, baseY + 2);
+          // Cada piramide usa a altura de que precisa; se nao couber, abre nova pagina (evita sobreposicao)
+          if (yBloco + 90 > MARG_INF) { doc.addPage(); yBloco = 15; }
+          var baseY = yBloco;
+          doc.setFontSize(12); doc.setFont(undefined, 'bold'); doc.text('PIRAMIDE ' + (i + 1), 15, baseY); doc.setFont(undefined, 'normal');
+          _pfisterDesenharPiramide(doc, piramides[i], 172, baseY + 3); // largura 35mm: x de 154 a 190
 
-          // Contagem de cores desta piramide
           var cP = {};
           for (var q = 0; q < piramides[i].length; q++) { var cc = piramides[i][q]; if (cc) cP[cc] = (cP[cc] || 0) + 1; }
           var paresP = [];
@@ -11281,41 +11283,44 @@ function _trmvIR(d){var r1=(d.reconhecimento1||{}).acertos,r2=(d.reconhecimento2
           paresP.sort(function(a, b) { return b[1] - a[1]; });
 
           doc.setFontSize(9);
-          var yl = baseY + 8;
+          // Lista de cores em 3 colunas, ao lado da piramide (nao passa de x=145)
           for (var pp = 0; pp < paresP.length; pp++) {
-            doc.text(paresP[pp][0] + ': ' + paresP[pp][1] + ' (' + ((paresP[pp][1] / 15) * 100).toFixed(1) + '%)', 20, yl);
-            yl += 4;
+            doc.text(paresP[pp][0] + ': ' + paresP[pp][1] + ' (' + ((paresP[pp][1] / 15) * 100).toFixed(1) + '%)', 15 + (pp % 3) * 44, baseY + 8 + Math.floor(pp / 3) * 4);
           }
-          // Mais/menos usada
+          var yl = Math.max(baseY + 8 + Math.ceil(paresP.length / 3) * 4, baseY + 42); // abaixo da piramide (altura 35mm)
           if (paresP.length > 0) {
             var maxQ = paresP[0][1], minQ = paresP[paresP.length - 1][1];
             var mais = [], menos = [];
             for (var mm = 0; mm < paresP.length; mm++) { if (paresP[mm][1] === maxQ) mais.push(paresP[mm][0]); if (paresP[mm][1] === minQ) menos.push(paresP[mm][0]); }
             doc.setFont(undefined, 'bold');
-            doc.text('Mais usada: ' + mais.join(', ') + ' (' + maxQ + 'x)', 20, yl += 6);
-            doc.text('Menos usada: ' + menos.join(', ') + ' (' + minQ + 'x)', 20, yl += 5);
+            var lMais = doc.splitTextToSize('Mais usada: ' + mais.join(', ') + ' (' + maxQ + 'x)', 180);
+            for (var a1 = 0; a1 < lMais.length; a1++) { doc.text(lMais[a1], 15, yl); yl += 4; }
+            var lMenos = doc.splitTextToSize('Menos usada: ' + menos.join(', ') + ' (' + minQ + 'x)', 180);
+            for (var a2 = 0; a2 < lMenos.length; a2++) { doc.text(lMenos[a2], 15, yl); yl += 4; }
             doc.setFont(undefined, 'normal');
           }
-          // Mapa de posicoes (A1..E5)
-          yl += 6; doc.setFontSize(8); doc.setFont(undefined, 'bold'); doc.text('Mapa de Posicoes:', 20, yl); doc.setFont(undefined, 'normal'); yl += 4;
+          yl += 2; doc.setFontSize(8); doc.setFont(undefined, 'bold'); doc.text('Mapa de Posicoes:', 15, yl); doc.setFont(undefined, 'normal'); yl += 4;
           for (var mp = 0; mp < POSICOES.length; mp++) {
             var corMp = piramides[i][mp];
-            if (corMp) { doc.text(POSICOES[mp] + ':' + corMp, 20 + (mp % 5) * 28, yl); if ((mp + 1) % 5 === 0) yl += 4; }
+            if (corMp) { doc.text(POSICOES[mp] + ':' + corMp, 15 + (mp % 5) * 35, yl); if ((mp + 1) % 5 === 0) yl += 4; }
           }
           if (POSICOES.length % 5 !== 0) yl += 4;
-          // Direcao
+          yl += 1;
           var dir = _pfisterDirecao(sequencias[i]);
-          doc.text('Direcao: ' + dir, 20, yl); yl += 4;
-          // Hesitacoes (so se vierem salvas)
+          var lDir = doc.splitTextToSize('Direcao: ' + dir, 180);
+          for (var a3 = 0; a3 < lDir.length; a3++) { doc.text(lDir[a3], 15, yl); yl += 4; }
           var pausasI = pausas[i];
-          if (pausasI && pausasI.length > 0) { doc.text('Hesitacoes: ' + pausasI.length + ' pausas (' + pausasI.join('s, ') + 's)', 20, yl); yl += 4; }
-          // Interpretacao resumida
-          yl += 3; doc.setFontSize(8);
+          if (pausasI && pausasI.length > 0) {
+            var lPa = doc.splitTextToSize('Hesitacoes: ' + pausasI.length + ' pausas (' + pausasI.join('s, ') + 's)', 180);
+            for (var a4 = 0; a4 < lPa.length; a4++) { doc.text(lPa[a4], 15, yl); yl += 4; }
+          }
+          yl += 2;
           var interp = _pfisterInterpretacao(cP);
-          var linhasInt = doc.splitTextToSize(interp, 120);
-          for (var li = 0; li < Math.min(linhasInt.length, 3); li++) { doc.text(linhasInt[li], 20, yl); yl += 4; }
-          // Linha separadora entre piramides
-          if (i < piramides.length - 1) { doc.setDrawColor(180); doc.line(20, baseY + espP - 5, 190, baseY + espP - 5); }
+          var linhasInt = doc.splitTextToSize(interp, 180);
+          for (var li = 0; li < linhasInt.length; li++) { doc.text(linhasInt[li], 15, yl); yl += 4; }
+          yl += 3;
+          if (i < piramides.length - 1) { doc.setDrawColor(180); doc.line(15, yl, 195, yl); }
+          yBloco = yl + 8;
         }
       }
 
@@ -11374,10 +11379,18 @@ function _trmvIR(d){var r1=(d.reconhecimento1||{}).acertos,r2=(d.reconhecimento2
         doc.setFontSize(10); doc.text('Sem dados de contagem de cores.', 20, y); y += 8;
       } else {
         doc.setFontSize(9); doc.setFont(undefined, 'bold'); doc.text('Cor', 105, y, { align: 'center' });
-        y += 8; var x = 20; var esp = 22;
-        for (var cf = 0; cf < paresCor.length; cf++) { var nome = paresCor[cf][0].length > 10 ? paresCor[cf][0].substring(0, 10) : paresCor[cf][0]; doc.text(nome, x, y, { align: 'center' }); x += esp; }
-        y += 8; x = 20; for (var cf2 = 0; cf2 < paresCor.length; cf2++) { doc.text(String(paresCor[cf2][1]), x, y, { align: 'center' }); x += esp; }
-        y += 8; x = 20; for (var cf3 = 0; cf3 < paresCor.length; cf3++) { doc.text(((paresCor[cf3][1] / 45) * 100).toFixed(1) + '%', x, y, { align: 'center' }); x += esp; }
+        y += 8; var esp = 23, porLinha = 8;
+        for (var ini = 0; ini < paresCor.length; ini += porLinha) {
+          doc.setFont(undefined, 'bold');
+          for (var cf = ini; cf < Math.min(ini + porLinha, paresCor.length); cf++) {
+            var cx = 23 + (cf - ini) * esp;
+            var nome = paresCor[cf][0].length > 12 ? paresCor[cf][0].substring(0, 12) : paresCor[cf][0];
+            doc.text(nome, cx, y, { align: 'center' });
+            doc.text(String(paresCor[cf][1]), cx, y + 6, { align: 'center' });
+            doc.text(((paresCor[cf][1] / 45) * 100).toFixed(1) + '%', cx, y + 12, { align: 'center' });
+          }
+          y += 20;
+        }
         doc.setFont(undefined, 'normal');
       }
 
@@ -11429,7 +11442,7 @@ function _trmvIR(d){var r1=(d.reconhecimento1||{}).acertos,r2=(d.reconhecimento2
         doc.setPage(pg);
         doc.setFontSize(8);
         doc.setTextColor(150, 150, 150);
-        doc.text('Gerado em ' + geradoEm + '  -  Pagina ' + pg + ' de ' + totalPag, 105, 290, { align: 'center' });
+        doc.text('Gerado em ' + geradoEm + '  -  Pagina ' + pg + ' de ' + totalPag, 105, 287, { align: 'center' });
         doc.setTextColor(0, 0, 0);
       }
 
