@@ -199,7 +199,7 @@
                     <div id="piramisMenosGostou" style="display: flex; justify-content: space-around; flex-wrap: wrap; gap: 20px;"></div>
                     <input type="hidden" id="piramideMenosGostou" required>
                 </div>
-                <button type="submit">Gerar Relatório PDF</button>
+                <button type="submit">Enviar Resultados</button>
             </form>
         </div>
     </div>
@@ -707,183 +707,89 @@
         });
     }
 
-    // ========== GERAR PDF ==========
+    // ========== ENVIAR RESULTADOS AO PAINEL ==========
+    // O paciente NAO baixa PDF. Os dados vao para o servidor (painel) e o
+    // profissional gera o PDF la. A planilha do Google recebe os dados pelo
+    // coleta-anonima.js, que le window._escalaDados.
+    var _pfisterEnviando = false;
     async function gerarPDF() {
-        const { jsPDF } = window.jspdf;
-        const doc = new jsPDF();
-        const agora = new Date();
-        const timestamp = agora.getFullYear() + String(agora.getMonth() + 1).padStart(2, '0') + String(agora.getDate()).padStart(2, '0') + String(agora.getHours()).padStart(2, '0') + String(agora.getMinutes()).padStart(2, '0');
-        const nomeArquivo = `PfisterEltr_${dadosTeste.identificacao.nome.replace(/\s+/g, '_')}_${timestamp}.pdf`;
-        
-        // Página 1: Identificação
-        doc.setFontSize(18); doc.text('TESTE DAS PIRÂMIDES COLORIDAS DE PFISTER', 105, 20, { align: 'center' });
-        doc.setFontSize(14); doc.text('DADOS DE IDENTIFICAÇÃO', 20, 40);
-        doc.setFontSize(11);
-        let y = 55;
-        doc.text(`Nome: ${dadosTeste.identificacao.nome}`, 20, y);
-        doc.text(`Data de Nascimento: ${new Date(dadosTeste.identificacao.dataNascimento).toLocaleDateString('pt-BR')}`, 20, y += 7);
-        doc.text(`Idade: ${dadosTeste.identificacao.idade}`, 20, y += 7);
-        doc.text(`ID Paciente: ${dadosTeste.identificacao.idPaciente || 'N/A'}`, 20, y += 7);
-        doc.text(`CPF: ${dadosTeste.identificacao.cpf}`, 20, y += 7);
-        doc.text(`Escolaridade: ${dadosTeste.identificacao.escolaridade}`, 20, y += 7);
-        doc.text(`Psicólogo: ${dadosTeste.identificacao.psicologo}`, 20, y += 7);
-        doc.text(`CRP: ${dadosTeste.identificacao.crp}`, 20, y += 7);
-        doc.text(`Data da Avaliação: ${agora.toLocaleDateString('pt-BR')} às ${agora.toLocaleTimeString('pt-BR')}`, 20, y += 7);
-        
-        const tempoTotal = Math.floor((dadosTeste.tempos.fim - dadosTeste.tempos.inicio) / 1000);
-        doc.setFontSize(14); doc.text('TEMPOS DE EXECUÇÃO', 20, y += 14);
-        doc.setFontSize(11);
-        doc.text(`Tempo Total: ${Math.floor(tempoTotal / 60)}min ${tempoTotal % 60}s`, 20, y += 8);
-        doc.text(`Pirâmide 1: ${Math.floor(dadosTeste.tempos.piramide1 / 60)}min ${dadosTeste.tempos.piramide1 % 60}s`, 20, y += 6);
-        doc.text(`Pirâmide 2: ${Math.floor(dadosTeste.tempos.piramide2 / 60)}min ${dadosTeste.tempos.piramide2 % 60}s`, 20, y += 6);
-        doc.text(`Pirâmide 3: ${Math.floor(dadosTeste.tempos.piramide3 / 60)}min ${dadosTeste.tempos.piramide3 % 60}s`, 20, y += 6);
-        
-        // Página 2: Análise das pirâmides
-        doc.addPage(); doc.setFontSize(14); doc.text('ANÁLISE DAS PIRÂMIDES', 105, 15, { align: 'center' });
-        const espacamentoPiramides = 85;
-        const MARG_INF = 287; // limite: 10mm da borda inferior (A4 = 297mm)
-        let yBloco = 25;
-        for (let i = 0; i < 3; i++) {
-            // Cada piramide ocupa ate ~95mm; se nao couber, abre nova pagina (evita texto sobreposto)
-            if (yBloco + 95 > MARG_INF) { doc.addPage(); yBloco = 15; }
-            y = yBloco;
-            doc.setFontSize(12); doc.setFont(undefined, 'bold'); doc.text(`PIRÂMIDE ${i + 1}`, 15, y); doc.setFont(undefined, 'normal');
-            desenharPiramidePDF(doc, dadosTeste.piramides[i], 170, y + 3); // largura 40mm: x de 150 a 190
-            const contagem = {};
-            dadosTeste.piramides[i].forEach(cor => { if (cor) contagem[cor] = (contagem[cor] || 0) + 1; });
-            doc.setFontSize(9);
-            const ordenadas = Object.entries(contagem).sort((a, b) => b[1] - a[1]);
-            // Lista de cores em 3 colunas (cabe ao lado da piramide, sem passar de x=145)
-            ordenadas.forEach(([cor, qtd], idx) => { doc.text(`${cor}: ${qtd} (${((qtd / 15) * 100).toFixed(1)}%)`, 15 + (idx % 3) * 44, y + 8 + Math.floor(idx / 3) * 4); });
-            let yLocal = y + 8 + Math.ceil(ordenadas.length / 3) * 4;
-            yLocal = Math.max(yLocal, y + 48); // abaixo da piramide (altura 40mm), pode usar largura total
-            const maxQtd = ordenadas[0][1], minQtd = ordenadas[ordenadas.length - 1][1];
-            const maisUsadas = ordenadas.filter(([_, qtd]) => qtd === maxQtd).map(([cor]) => cor);
-            const menosUsadas = ordenadas.filter(([_, qtd]) => qtd === minQtd).map(([cor]) => cor);
-            doc.setFont(undefined, 'bold');
-            doc.splitTextToSize(`Mais usada: ${maisUsadas.join(', ')} (${maxQtd}x)`, 180).forEach(l => { doc.text(l, 15, yLocal); yLocal += 4; });
-            doc.splitTextToSize(`Menos usada: ${menosUsadas.join(', ')} (${minQtd}x)`, 180).forEach(l => { doc.text(l, 15, yLocal); yLocal += 4; });
-            doc.setFont(undefined, 'normal');
-            yLocal += 2; doc.setFontSize(8); doc.setFont(undefined, 'bold'); doc.text('Mapa de Posições:', 15, yLocal); doc.setFont(undefined, 'normal'); yLocal += 4;
-            const posicoes = ['A1', 'B1', 'B2', 'C1', 'C2', 'C3', 'D1', 'D2', 'D3', 'D4', 'E1', 'E2', 'E3', 'E4', 'E5'];
-            posicoes.forEach((pos, idx) => { const cor = dadosTeste.piramides[i][idx]; if (cor) { doc.text(`${pos}:${cor}`, 15 + (idx % 5) * 35, yLocal); if ((idx + 1) % 5 === 0) yLocal += 4; } });
-            if (posicoes.length % 5 !== 0) yLocal += 4;
-            yLocal += 1; doc.setFont(undefined, 'bold'); doc.text('Ordem de Colocação:', 15, yLocal); doc.setFont(undefined, 'normal'); yLocal += 4;
-            const sequencia = dadosTeste.sequenciaColocacao[i];
-            const ordemTexto = sequencia.map((entrada, idx) => { const pos = entrada.posicao !== undefined ? posicoes[entrada.posicao] : '?'; return `${idx+1}°:${pos}`; }).join(', ');
-            doc.splitTextToSize(ordemTexto, 180).forEach(l => { doc.text(l, 15, yLocal); yLocal += 4; });
-            yLocal += 1; const direcao = analisarDirecao(sequencia); doc.text(`Direção: ${direcao}`, 15, yLocal); yLocal += 4;
-            const pausas = dadosTeste.pausas[i];
-            if (pausas.length > 0) { doc.splitTextToSize(`Hesitações: ${pausas.length} pausas (${pausas.join('s, ')}s)`, 180).forEach(l => { doc.text(l, 15, yLocal); yLocal += 4; }); }
-            yLocal += 2; const interpretacao = gerarInterpretacaoResumida(contagem);
-            doc.splitTextToSize(interpretacao, 180).forEach(l => { doc.text(l, 15, yLocal); yLocal += 4; });
-            yLocal += 3;
-            if (i < 2) { doc.setDrawColor(180); doc.line(15, yLocal, 195, yLocal); }
-            yBloco = yLocal + 8;
+        if (_pfisterEnviando) return;
+        if (!sessionInfo || !sessionInfo.sessionId || !sessionInfo.email) {
+            alert('Link inv\u00e1lido ou expirado. Solicite um novo link ao seu avaliador.');
+            return;
         }
-        
-        // Página 3: Análise Qualitativa
-        doc.addPage(); doc.setFontSize(14); doc.setFont(undefined, 'bold'); doc.text('ANÁLISE QUALITATIVA', 105, 15, { align: 'center' }); doc.setFont(undefined, 'normal'); y = 25;
-        for (let i = 0; i < 3; i++) {
-            doc.setFontSize(11); doc.setFont(undefined, 'bold'); doc.text(`PIRÂMIDE ${i + 1} - ASPECTOS FORMAIS:`, 20, y); doc.setFont(undefined, 'normal'); doc.setFontSize(9); y += 6;
-            const aspectos = analisarAspectoFormal(dadosTeste.piramides[i]);
-            aspectos.forEach(asp => { const linhas = doc.splitTextToSize(asp, 170); linhas.forEach(l => { doc.text(l, 20, y); y += 4; }); }); y += 3;
-        }
-        y += 3; doc.setFontSize(11); doc.setFont(undefined, 'bold'); doc.text('MODO DE COLOCAÇÃO:', 20, y); doc.setFont(undefined, 'normal'); doc.setFontSize(9); y += 6;
-        for (let i = 0; i < 3; i++) { const modo = analisarModoColocacao(dadosTeste.sequenciaColocacao[i]); doc.text(`Pirâmide ${i + 1}: ${modo}`, 20, y); y += 5; }
-        y += 3; doc.setFontSize(11); doc.setFont(undefined, 'bold'); doc.text('MODO DE EXECUÇÃO:', 20, y); doc.setFont(undefined, 'normal'); doc.setFontSize(9); y += 6;
-        for (let i = 0; i < 3; i++) { const tempo = dadosTeste.tempos[`piramide${i + 1}`]; const aspectos = analisarModoExecucao(tempo, dadosTeste.pausas[i], dadosTeste.mudancasCor[i]); doc.text(`Pirâmide ${i + 1}:`, 20, y); y += 5; aspectos.forEach(asp => { const linhas = doc.splitTextToSize(`  ${asp}`, 170); linhas.forEach(l => { doc.text(l, 20, y); y += 4; }); }); }
-        if (y > 240) { doc.addPage(); y = 20; } else y += 5;
-        doc.setFontSize(11); doc.setFont(undefined, 'bold'); doc.text('ANÁLISE SEQUENCIAL:', 20, y); doc.setFont(undefined, 'normal'); doc.setFontSize(9); y += 6;
-        const sequencial = analisarSequencial(); sequencial.forEach(asp => { const linhas = doc.splitTextToSize(asp, 170); linhas.forEach(l => { if (y > 280) { doc.addPage(); y = 20; } doc.text(l, 20, y); y += 4; }); });
-        if (y > 240) { doc.addPage(); y = 20; } else y += 5;
-        doc.setFontSize(11); doc.setFont(undefined, 'bold'); doc.text('ANÁLISE PSICODINÂMICA:', 20, y); doc.setFont(undefined, 'normal'); doc.setFontSize(9); y += 6;
-        doc.text('• Pirâmide 1 (Consciente): Persona, adaptação social', 20, y); y += 5;
-        doc.text('• Pirâmide 2 (Pré-consciente): Transição, conflitos em elaboração', 20, y); y += 5;
-        doc.text('• Pirâmide 3 (Inconsciente): Conteúdos profundos, impulsos primitivos', 20, y); y += 5;
-        if (y > 240) { doc.addPage(); y = 20; } else y += 5;
-        doc.setFontSize(11); doc.setFont(undefined, 'bold'); doc.text('ANÁLISE MATURACIONAL:', 20, y); doc.setFont(undefined, 'normal'); doc.setFontSize(9); y += 6;
-        const maturacional = analisarMaturacional(dadosTeste.identificacao.idade); maturacional.forEach(asp => { const linhas = doc.splitTextToSize(asp, 170); linhas.forEach(l => { doc.text(l, 20, y); y += 4; }); });
-
-        // Página 4: Frequência total
-        doc.addPage(); doc.setFontSize(14); doc.text('FREQUÊNCIA TOTAL DE CORES (45 quadrados)', 105, 20, { align: 'center' });
-        const coresOrdenadas = Object.entries(dadosTeste.contagemCores).filter(([_, qtd]) => qtd > 0).sort((a, b) => b[1] - a[1]);
-        y = 40; doc.setFontSize(9); doc.setFont(undefined, 'bold'); doc.text('Cor', 105, y, { align: 'center' });
-        y += 8; const espacamento = 23, porLinha = 8;
-        for (let ini = 0; ini < coresOrdenadas.length; ini += porLinha) {
-            const grupo = coresOrdenadas.slice(ini, ini + porLinha);
-            doc.setFont(undefined, 'bold');
-            grupo.forEach(([cor, qtd], k) => { const cx = 23 + k * espacamento; doc.text(cor.length > 12 ? cor.substring(0, 12) : cor, cx, y, { align: 'center' }); doc.text(String(qtd), cx, y + 6, { align: 'center' }); doc.text(((qtd / 45) * 100).toFixed(1) + '%', cx, y + 12, { align: 'center' }); });
-            y += 20;
-        }
-        doc.setFont(undefined, 'normal');
-        y += 12; doc.setFontSize(12); doc.setFont(undefined, 'bold'); doc.text('SÍNDROMES CROMÁTICAS:', 20, y); doc.setFont(undefined, 'normal'); doc.setFontSize(10);
-        const sindromes = calcularSindromes(); y += 8; Object.entries(sindromes).forEach(([nome, valor]) => { doc.text(`${nome}: ${valor.toFixed(1)}%`, 20, y); y += 6; });
-        y += 15; doc.setFontSize(14); doc.setFont(undefined, 'bold'); doc.text('PREFERÊNCIAS DECLARADAS', 20, y); doc.setFont(undefined, 'normal'); doc.setFontSize(11); y += 10;
-        doc.text(`Cor que mais gosta em geral: ${dadosTeste.respostas.corMaisGosta}`, 20, y);
-        doc.text(`Cor que menos gosta em geral: ${dadosTeste.respostas.corMenosGosta}`, 20, y += 7);
-        doc.text(`Cor que mais gostou no teste: ${dadosTeste.respostas.corMaisGostouTeste}`, 20, y += 7);
-        doc.text(`Cor que menos gostou no teste: ${dadosTeste.respostas.corMenosGostouTeste}`, 20, y += 7);
-        doc.text(`Pirâmide que mais gostou: Pirâmide ${dadosTeste.respostas.piramideMaisGostou}`, 20, y += 7);
-        doc.text(`Pirâmide que menos gostou: Pirâmide ${dadosTeste.respostas.piramideMenosGostou}`, 20, y += 7);
-        y += 15; doc.setFontSize(14); doc.setFont(undefined, 'bold'); doc.text('REFERÊNCIAS', 20, y); doc.setFont(undefined, 'normal'); doc.setFontSize(9); y += 8;
-        const refs = ['VILLEMOR-AMARAL, A. E. As Pirâmides Coloridas de Pfister. São Paulo: Centro Editor de Testes e Pesquisas em Psicologia, 2012.', 'VILLEMOR-AMARAL, A. E.; PRIMI, R. Teste das Pirâmides Coloridas de Pfister. 2. ed. São Paulo: Casa do Psicólogo, 2009.', 'VILLEMOR-AMARAL, A. E. et al. A fórmula cromática em diferentes faixas etárias. Avaliação Psicológica, v. 3, n. 2, p. 85-91, 2004.', 'OLIVEIRA, S. E. S.; BANDEIRA, D. R.; VAZ, C. E. Estudo normativo do Teste das Pirâmides Coloridas de Pfister para população idosa. Avaliação Psicológica, v. 6, n. 1, p. 61-69, 2007.'];
-        refs.forEach(ref => { const linhas = doc.splitTextToSize(ref, 170); linhas.forEach(l => { if (y > 280) { doc.addPage(); y = 20; } doc.text(l, 20, y); y += 5; }); y += 2; });
-        
-        // Gerar laudo via IA
-        try {
-            const laudoIA = await gerarLaudoIA();
-            if (laudoIA) {
-                y += 10;
-                if (y > 250) { doc.addPage(); y = 20; }
-                doc.setFontSize(12); doc.setFont(undefined, 'bold'); doc.text('ANÁLISE CLÍNICA (IA)', 20, y); doc.setFont(undefined, 'normal'); y += 8;
-                doc.setFontSize(9);
-                const linhasLaudo = doc.splitTextToSize(laudoIA, 170);
-                linhasLaudo.forEach(l => { if (y > 280) { doc.addPage(); y = 20; } doc.text(l, 20, y); y += 4; });
+        _pfisterEnviando = true;
+        var btnEnv = document.querySelector('#formPiramides button[type="submit"]');
+        if (btnEnv) { btnEnv.disabled = true; btnEnv.textContent = 'Enviando...'; }
+        var sindromesEnvio = calcularSindromes();
+        var coresTotal = {};
+        Object.entries(dadosTeste.contagemCores).filter(function(e) { return e[1] > 0; }).forEach(function(e) { coresTotal[e[0]] = e[1]; });
+        var corpo = {
+            email: sessionInfo.email,
+            tipo: 'pfister',
+            sessionId: sessionInfo.sessionId,
+            data: {
+                status: 'finalizado',
+                date: new Date().toISOString(),
+                pacienteId: sessionInfo.pacienteId || '',
+                formData: {
+                    nome: dadosTeste.identificacao.nome || '',
+                    idade: dadosTeste.identificacao.idade || '',
+                    dataNasc: dadosTeste.identificacao.dataNascimento || '',
+                    escolaridade: dadosTeste.identificacao.escolaridade || '',
+                    cpf: dadosTeste.identificacao.cpf || '',
+                    psicologo: dadosTeste.identificacao.psicologo || '',
+                    crp: dadosTeste.identificacao.crp || '',
+                    id: dadosTeste.identificacao.idPaciente || ''
+                },
+                resultados: {
+                    piramides: dadosTeste.piramides,
+                    contagemCores: coresTotal,
+                    sindromes: sindromesEnvio,
+                    respostas: dadosTeste.respostas,
+                    sequenciaColocacao: dadosTeste.sequenciaColocacao,
+                    pausas: dadosTeste.pausas,
+                    mudancasCor: dadosTeste.mudancasCor,
+                    tempos: dadosTeste.tempos
+                }
             }
-        } catch (err) { console.error('Erro ao gerar laudo IA:', err); }
-        
-        doc.save(nomeArquivo);
-        // Enviar resultados ao servidor se veio do painel
-        if (sessionInfo && sessionInfo.sessionId && sessionInfo.email) {
-            var sindromesEnvio = calcularSindromes();
-            var coresTotal = {};
-            Object.entries(dadosTeste.contagemCores).filter(function(e) { return e[1] > 0; }).forEach(function(e) { coresTotal[e[0]] = e[1]; });
-            fetch(API_URL + '/save-result', {
-                method: 'POST',
-                headers: {'Content-Type': 'application/json'},
-                body: JSON.stringify({
-                    email: sessionInfo.email,
-                    tipo: 'pfister',
-                    sessionId: sessionInfo.sessionId,
-                    data: {
-                        status: 'finalizado',
-                        date: new Date().toISOString(),
-                        formData: {
-                            nome: dadosTeste.identificacao.nome || '',
-                            idade: dadosTeste.identificacao.idade || '',
-                            dataNasc: dadosTeste.identificacao.dataNascimento || '',
-                            escolaridade: dadosTeste.identificacao.escolaridade || '',
-                            id: dadosTeste.identificacao.idPaciente || ''
-                        },
-                        resultados: {
-                            piramides: dadosTeste.piramides,
-                            contagemCores: coresTotal,
-                            sindromes: sindromesEnvio,
-                            respostas: dadosTeste.respostas,
-                            sequenciaColocacao: dadosTeste.sequenciaColocacao,
-                            mudancasCor: dadosTeste.mudancasCor,
-                            tempos: dadosTeste.tempos
-                        }
-                    }
-                })
-            }).then(function() {
-                console.log('Resultados enviados ao painel.');
-            }).catch(function(err) {
-                console.error('Erro ao enviar resultados:', err);
-            });
+        };
+        var ok = false;
+        for (var t = 1; t <= 3 && !ok; t++) {
+            try {
+                var resp = await fetch(API_URL + '/save-result', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify(corpo)
+                });
+                ok = resp.ok;
+            } catch (eRede) { ok = false; }
+            if (!ok && t < 3) { await new Promise(function(r) { setTimeout(r, 800 * t); }); }
         }
-        alert('Relatorio gerado com sucesso!');
+        if (!ok) {
+            _pfisterEnviando = false;
+            if (btnEnv) { btnEnv.disabled = false; btnEnv.textContent = 'Enviar Resultados'; }
+            alert('N\u00e3o foi poss\u00edvel enviar. Verifique sua internet e tente novamente.');
+            return;
+        }
+        // Dados para a planilha do Google (coleta-anonima.js)
+        var topCores = Object.entries(coresTotal).sort(function(a, b) { return b[1] - a[1]; }).slice(0, 3);
+        var domin = {};
+        Object.keys(sindromesEnvio).forEach(function(k) {
+            domin[k] = { pontuacao: Math.round(sindromesEnvio[k] * 10) / 10, max: 100, classificacao: 'Percentual' };
+        });
+        window._escalaDados = {
+            escala: 'PFISTER',
+            paciente: dadosTeste.identificacao.nome || '',
+            idade: dadosTeste.identificacao.idade || '',
+            sexo: (sessionInfo && sessionInfo.sex) || '',
+            classificacao: 'Cores mais usadas: ' + topCores.map(function(c) { return c[0] + ' (' + c[1] + ')'; }).join(', '),
+            dominios: domin
+        };
+        var _sc = document.createElement('script');
+        _sc.src = '../online/coleta-anonima.js';
+        document.body.innerHTML = '<div style="display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:100vh;text-align:center;padding:20px;font-family:sans-serif;"><h1 style="color:#2e7d32;font-size:24px;margin-bottom:10px;">Teste conclu\u00eddo!</h1><p style="font-size:16px;color:#555;">Seus resultados foram enviados ao profissional. Voc\u00ea pode fechar esta p\u00e1gina.</p></div>';
+        document.body.appendChild(_sc);
     }
 
     // ========== LAUDO VIA IA (via Lambda AWS) ==========
