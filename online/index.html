@@ -11236,45 +11236,66 @@ function _trmvIR(d){var r1=(d.reconhecimento1||{}).acertos,r2=(d.reconhecimento2
       var y = 20;
       function checkPage(espaco) { if (y + (espaco || 0) > 282) { doc.addPage(); y = 20; } }
 
-      // ===== PAGINA 1: Identificacao + tempos =====
-      doc.setTextColor(0, 0, 0);
-      doc.setFontSize(18); doc.text('TESTE DAS PIRAMIDES COLORIDAS DE PFISTER', 105, 20, { align: 'center' });
-      doc.setFontSize(14); doc.text('DADOS DE IDENTIFICACAO', 20, 40);
-      doc.setFontSize(11);
-      y = 55;
-      doc.text('Nome: ' + (fd.nome || '-'), 20, y);
-      doc.text('Data de Nascimento: ' + (fd.dataNasc ? _pfisterData(fd.dataNasc) : '-'), 20, y += 7);
-      doc.text('Idade: ' + (fd.idade || '-'), 20, y += 7);
-      if (_cpf) doc.text('CPF: ' + _cpf, 20, y += 7);
-      doc.text('ID Paciente: ' + (d.idPaciente || fd.id || 'N/A'), 20, y += 7);
-      doc.text('Escolaridade: ' + (fd.escolaridade || '-'), 20, y += 7);
-      if (_psicologo) doc.text('Psicologo: ' + _psicologo, 20, y += 7);
-      if (_crp) doc.text('CRP: ' + _crp, 20, y += 7);
-      doc.text('Data da Avaliacao: ' + (d.date ? new Date(d.date).toLocaleString('pt-BR') : '-'), 20, y += 7);
-
-      // Tempos de execucao (se vierem salvos)
-      if (tempos.inicio && tempos.fim) {
-        var tTotal = Math.floor((tempos.fim - tempos.inicio) / 1000);
-        doc.setFontSize(14); doc.text('TEMPOS DE EXECUCAO', 20, y += 14);
-        doc.setFontSize(11);
-        doc.text('Tempo Total: ' + _pfisterFmtTempo(tTotal), 20, y += 8);
-        if (tempos.piramide1 !== undefined) doc.text('Piramide 1: ' + _pfisterFmtTempo(tempos.piramide1), 20, y += 6);
-        if (tempos.piramide2 !== undefined) doc.text('Piramide 2: ' + _pfisterFmtTempo(tempos.piramide2), 20, y += 6);
-        if (tempos.piramide3 !== undefined) doc.text('Piramide 3: ' + _pfisterFmtTempo(tempos.piramide3), 20, y += 6);
+      // ===== LAYOUT EM FLUXO CONTINUO =====
+      // As secoes se seguem na mesma pagina; so abre pagina nova quando o conteudo
+      // realmente nao cabe (checkPage). Nada e posicionado por cima de outra coisa.
+      function secaoPf(titulo, espaco) {
+        checkPage(espaco || 20);
+        doc.setFontSize(12); doc.setFont(undefined, 'bold'); doc.text(titulo, 15, y); doc.setFont(undefined, 'normal');
+        doc.setDrawColor(150); doc.line(15, y + 1.5, 195, y + 1.5);
+        y += 7;
+      }
+      function paraPf(txt, larg, x, alt) {
+        var ls = doc.splitTextToSize(txt, larg);
+        for (var k = 0; k < ls.length; k++) { checkPage(alt); doc.text(ls[k], x, y); y += alt; }
       }
 
-      // ===== PAGINA 2: Analise das piramides (desenho + mapa + direcao + hesitacoes) =====
+      // ===== Identificacao + tempos =====
+      doc.setTextColor(0, 0, 0);
+      doc.setFontSize(15); doc.setFont(undefined, 'bold'); doc.text('TESTE DAS PIRAMIDES COLORIDAS DE PFISTER', 105, 18, { align: 'center' }); doc.setFont(undefined, 'normal');
+      y = 28;
+      secaoPf('DADOS DE IDENTIFICACAO', 10);
+      doc.setFontSize(10);
+      var itensId = [
+        'Nome: ' + (fd.nome || '-'),
+        'Data de Nascimento: ' + (fd.dataNasc ? _pfisterData(fd.dataNasc) : '-'),
+        'Idade: ' + (fd.idade || '-'),
+        'ID Paciente: ' + (d.idPaciente || fd.id || 'N/A'),
+        'Escolaridade: ' + (fd.escolaridade || '-'),
+        'Data da Avaliacao: ' + (d.date ? new Date(d.date).toLocaleString('pt-BR') : '-')
+      ];
+      if (_cpf) itensId.push('CPF: ' + _cpf);
+      if (_psicologo) itensId.push('Psicologo: ' + _psicologo);
+      if (_crp) itensId.push('CRP: ' + _crp);
+      for (var ii = 0; ii < itensId.length; ii++) {
+        doc.text(itensId[ii], 15 + (ii % 2) * 95, y + Math.floor(ii / 2) * 6);
+      }
+      y += Math.ceil(itensId.length / 2) * 6 + 3;
+
+      // Tempos de execucao. Datas chegam como texto (ISO), por isso viram numero antes da subtracao.
+      var tIni = tempos.inicio ? new Date(tempos.inicio).getTime() : NaN;
+      var tFim = tempos.fim ? new Date(tempos.fim).getTime() : NaN;
+      var tTotal = (!isNaN(tIni) && !isNaN(tFim)) ? Math.floor((tFim - tIni) / 1000) : NaN;
+      if (isNaN(tTotal) && tempos.piramide1 !== undefined) {
+        tTotal = (tempos.piramide1 || 0) + (tempos.piramide2 || 0) + (tempos.piramide3 || 0);
+      }
+      secaoPf('TEMPOS DE EXECUCAO', 14);
+      doc.setFontSize(10);
+      var partesT = ['Tempo Total: ' + _pfisterFmtTempo(tTotal)];
+      if (tempos.piramide1 !== undefined) partesT.push('Piramide 1: ' + _pfisterFmtTempo(tempos.piramide1));
+      if (tempos.piramide2 !== undefined) partesT.push('Piramide 2: ' + _pfisterFmtTempo(tempos.piramide2));
+      if (tempos.piramide3 !== undefined) partesT.push('Piramide 3: ' + _pfisterFmtTempo(tempos.piramide3));
+      for (var pt = 0; pt < partesT.length; pt++) { doc.text(partesT[pt], 15 + (pt % 2) * 95, y + Math.floor(pt / 2) * 6); }
+      y += Math.ceil(partesT.length / 2) * 6 + 4;
+
+      // ===== Analise das piramides =====
       if (piramides.length > 0) {
-        doc.addPage();
-        doc.setFontSize(14); doc.text('ANALISE DAS PIRAMIDES', 105, 15, { align: 'center' });
-        var MARG_INF = 287; // limite 10mm da borda inferior (A4 = 297mm)
-        var yBloco = 25;
+        secaoPf('ANALISE DAS PIRAMIDES', 90);
         for (var i = 0; i < piramides.length; i++) {
-          // Cada piramide usa a altura de que precisa; se nao couber, abre nova pagina (evita sobreposicao)
-          if (yBloco + 90 > MARG_INF) { doc.addPage(); yBloco = 15; }
-          var baseY = yBloco;
-          doc.setFontSize(12); doc.setFont(undefined, 'bold'); doc.text('PIRAMIDE ' + (i + 1), 15, baseY); doc.setFont(undefined, 'normal');
-          _pfisterDesenharPiramide(doc, piramides[i], 172, baseY + 3); // largura 35mm: x de 154 a 190
+          checkPage(80);
+          var baseY = y;
+          doc.setFontSize(11); doc.setFont(undefined, 'bold'); doc.text('PIRAMIDE ' + (i + 1), 15, baseY); doc.setFont(undefined, 'normal');
+          _pfisterDesenharPiramide(doc, piramides[i], 172, baseY + 1); // fica na direita (x de 154 a 190)
 
           var cP = {};
           for (var q = 0; q < piramides[i].length; q++) { var cc = piramides[i][q]; if (cc) cP[cc] = (cP[cc] || 0) + 1; }
@@ -11282,158 +11303,153 @@ function _trmvIR(d){var r1=(d.reconhecimento1||{}).acertos,r2=(d.reconhecimento2
           for (var kp in cP) { if (cP.hasOwnProperty(kp)) paresP.push([kp, cP[kp]]); }
           paresP.sort(function(a, b) { return b[1] - a[1]; });
 
+          // Coluna da esquerda (ao lado da piramide): cores, mais/menos usada, direcao, hesitacoes
           doc.setFontSize(9);
-          // Lista de cores em 3 colunas, ao lado da piramide (nao passa de x=145)
           for (var pp = 0; pp < paresP.length; pp++) {
-            doc.text(paresP[pp][0] + ': ' + paresP[pp][1] + ' (' + ((paresP[pp][1] / 15) * 100).toFixed(1) + '%)', 15 + (pp % 3) * 44, baseY + 8 + Math.floor(pp / 3) * 4);
+            doc.text(paresP[pp][0] + ': ' + paresP[pp][1] + ' (' + ((paresP[pp][1] / 15) * 100).toFixed(1) + '%)', 15 + (pp % 3) * 45, baseY + 6 + Math.floor(pp / 3) * 4);
           }
-          var yl = Math.max(baseY + 8 + Math.ceil(paresP.length / 3) * 4, baseY + 42); // abaixo da piramide (altura 35mm)
+          y = baseY + 6 + Math.ceil(paresP.length / 3) * 4 + 2;
           if (paresP.length > 0) {
             var maxQ = paresP[0][1], minQ = paresP[paresP.length - 1][1];
             var mais = [], menos = [];
             for (var mm = 0; mm < paresP.length; mm++) { if (paresP[mm][1] === maxQ) mais.push(paresP[mm][0]); if (paresP[mm][1] === minQ) menos.push(paresP[mm][0]); }
             doc.setFont(undefined, 'bold');
-            var lMais = doc.splitTextToSize('Mais usada: ' + mais.join(', ') + ' (' + maxQ + 'x)', 180);
-            for (var a1 = 0; a1 < lMais.length; a1++) { doc.text(lMais[a1], 15, yl); yl += 4; }
-            var lMenos = doc.splitTextToSize('Menos usada: ' + menos.join(', ') + ' (' + minQ + 'x)', 180);
-            for (var a2 = 0; a2 < lMenos.length; a2++) { doc.text(lMenos[a2], 15, yl); yl += 4; }
+            paraPf('Mais usada: ' + mais.join(', ') + ' (' + maxQ + 'x)', 135, 15, 4);
+            paraPf('Menos usada: ' + menos.join(', ') + ' (' + minQ + 'x)', 135, 15, 4);
             doc.setFont(undefined, 'normal');
           }
-          yl += 2; doc.setFontSize(8); doc.setFont(undefined, 'bold'); doc.text('Mapa de Posicoes:', 15, yl); doc.setFont(undefined, 'normal'); yl += 4;
-          for (var mp = 0; mp < POSICOES.length; mp++) {
-            var corMp = piramides[i][mp];
-            if (corMp) { doc.text(POSICOES[mp] + ':' + corMp, 15 + (mp % 5) * 35, yl); if ((mp + 1) % 5 === 0) yl += 4; }
-          }
-          if (POSICOES.length % 5 !== 0) yl += 4;
-          yl += 1;
-          var dir = _pfisterDirecao(sequencias[i]);
-          var lDir = doc.splitTextToSize('Direcao: ' + dir, 180);
-          for (var a3 = 0; a3 < lDir.length; a3++) { doc.text(lDir[a3], 15, yl); yl += 4; }
+          paraPf('Direcao: ' + _pfisterDirecao(sequencias[i]), 135, 15, 4);
           var pausasI = pausas[i];
           if (pausasI && pausasI.length > 0) {
-            var lPa = doc.splitTextToSize('Hesitacoes: ' + pausasI.length + ' pausas (' + pausasI.join('s, ') + 's)', 180);
-            for (var a4 = 0; a4 < lPa.length; a4++) { doc.text(lPa[a4], 15, yl); yl += 4; }
+            paraPf('Hesitacoes: ' + pausasI.length + ' pausas (' + pausasI.join('s, ') + 's)', 135, 15, 4);
           }
-          yl += 2;
-          var interp = _pfisterInterpretacao(cP);
-          var linhasInt = doc.splitTextToSize(interp, 180);
-          for (var li = 0; li < linhasInt.length; li++) { doc.text(linhasInt[li], 15, yl); yl += 4; }
-          yl += 3;
-          if (i < piramides.length - 1) { doc.setDrawColor(180); doc.line(15, yl, 195, yl); }
-          yBloco = yl + 8;
+          // Abaixo da piramide (altura ~35mm) o texto pode usar a largura toda
+          y = Math.max(y, baseY + 40);
+          doc.setFontSize(8); doc.setFont(undefined, 'bold'); doc.text('Mapa de Posicoes:', 15, y); doc.setFont(undefined, 'normal'); y += 4;
+          for (var mp = 0; mp < POSICOES.length; mp++) {
+            var corMp = piramides[i][mp];
+            if (corMp) { doc.text(POSICOES[mp] + ':' + corMp, 15 + (mp % 5) * 36, y); if ((mp + 1) % 5 === 0) y += 4; }
+          }
+          if (POSICOES.length % 5 !== 0) y += 4;
+          y += 1;
+          doc.setFontSize(9);
+          paraPf(_pfisterInterpretacao(cP), 180, 15, 4);
+          y += 2;
+          if (i < piramides.length - 1) { doc.setDrawColor(200); doc.line(15, y, 195, y); y += 5; }
         }
       }
 
-      // ===== PAGINA 3: Analise qualitativa =====
+      // ===== Analise qualitativa =====
       if (piramides.length > 0) {
-        doc.addPage();
-        doc.setFontSize(14); doc.setFont(undefined, 'bold'); doc.text('ANALISE QUALITATIVA', 105, 15, { align: 'center' }); doc.setFont(undefined, 'normal');
-        y = 25;
+        y += 4;
+        secaoPf('ANALISE QUALITATIVA', 40);
+        doc.setFontSize(9);
         // Aspectos formais
         for (var af = 0; af < piramides.length; af++) {
-          doc.setFontSize(11); doc.setFont(undefined, 'bold'); doc.text('PIRAMIDE ' + (af + 1) + ' - ASPECTOS FORMAIS:', 20, y); doc.setFont(undefined, 'normal'); doc.setFontSize(9); y += 6;
+          checkPage(14);
+          doc.setFont(undefined, 'bold'); doc.text('Piramide ' + (af + 1) + ' - aspectos formais:', 15, y); doc.setFont(undefined, 'normal'); y += 4.5;
           var aspectos = _pfisterAspectoFormal(piramides[af]);
-          for (var ax = 0; ax < aspectos.length; ax++) { var la = doc.splitTextToSize(aspectos[ax], 170); for (var lax = 0; lax < la.length; lax++) { checkPage(5); doc.text(la[lax], 20, y); y += 4; } }
-          y += 3;
+          for (var ax = 0; ax < aspectos.length; ax++) { paraPf(aspectos[ax], 175, 18, 4); }
+          y += 1.5;
         }
         // Modo de colocacao
-        checkPage(14);
-        y += 3; doc.setFontSize(11); doc.setFont(undefined, 'bold'); doc.text('MODO DE COLOCACAO:', 20, y); doc.setFont(undefined, 'normal'); doc.setFontSize(9); y += 6;
-        for (var mc = 0; mc < piramides.length; mc++) { checkPage(5); doc.text('Piramide ' + (mc + 1) + ': ' + _pfisterModoColocacao(sequencias[mc]), 20, y); y += 5; }
-        // Modo de execucao
-        checkPage(14);
-        y += 3; doc.setFontSize(11); doc.setFont(undefined, 'bold'); doc.text('MODO DE EXECUCAO:', 20, y); doc.setFont(undefined, 'normal'); doc.setFontSize(9); y += 6;
+        checkPage(20);
+        y += 1.5; doc.setFont(undefined, 'bold'); doc.text('Modo de colocacao:', 15, y); doc.setFont(undefined, 'normal'); y += 4.5;
+        for (var mc = 0; mc < piramides.length; mc++) { paraPf('Piramide ' + (mc + 1) + ': ' + _pfisterModoColocacao(sequencias[mc]), 175, 18, 4); }
+        // Modo de execucao (um paragrafo por piramide)
+        checkPage(20);
+        y += 1.5; doc.setFont(undefined, 'bold'); doc.text('Modo de execucao:', 15, y); doc.setFont(undefined, 'normal'); y += 4.5;
         for (var me = 0; me < piramides.length; me++) {
           var tempoMe = tempos['piramide' + (me + 1)];
           var aspME = _pfisterModoExecucao(tempoMe, pausas[me], mudancas[me]);
-          checkPage(5); doc.text('Piramide ' + (me + 1) + ':', 20, y); y += 5;
-          for (var me2 = 0; me2 < aspME.length; me2++) { var lme = doc.splitTextToSize('  ' + aspME[me2], 170); for (var lme2 = 0; lme2 < lme.length; lme2++) { checkPage(5); doc.text(lme[lme2], 20, y); y += 4; } }
+          paraPf('Piramide ' + (me + 1) + ': ' + aspME.join(' '), 175, 18, 4);
         }
         // Analise sequencial
-        checkPage(14);
-        y += 3; doc.setFontSize(11); doc.setFont(undefined, 'bold'); doc.text('ANALISE SEQUENCIAL:', 20, y); doc.setFont(undefined, 'normal'); doc.setFontSize(9); y += 6;
+        checkPage(20);
+        y += 1.5; doc.setFont(undefined, 'bold'); doc.text('Analise sequencial:', 15, y); doc.setFont(undefined, 'normal'); y += 4.5;
         var seq = _pfisterSequencial(piramides);
-        for (var sx = 0; sx < seq.length; sx++) { var ls = doc.splitTextToSize(seq[sx], 170); for (var ls2 = 0; ls2 < ls.length; ls2++) { checkPage(5); doc.text(ls[ls2], 20, y); y += 4; } }
+        for (var sx = 0; sx < seq.length; sx++) { paraPf(seq[sx], 175, 18, 4); }
         // Analise psicodinamica
         checkPage(24);
-        y += 3; doc.setFontSize(11); doc.setFont(undefined, 'bold'); doc.text('ANALISE PSICODINAMICA:', 20, y); doc.setFont(undefined, 'normal'); doc.setFontSize(9); y += 6;
-        doc.text('- Piramide 1 (Consciente): Persona, adaptacao social', 20, y); y += 5;
-        doc.text('- Piramide 2 (Pre-consciente): Transicao, conflitos em elaboracao', 20, y); y += 5;
-        doc.text('- Piramide 3 (Inconsciente): Conteudos profundos, impulsos primitivos', 20, y); y += 5;
+        y += 1.5; doc.setFont(undefined, 'bold'); doc.text('Analise psicodinamica:', 15, y); doc.setFont(undefined, 'normal'); y += 4.5;
+        paraPf('- Piramide 1 (Consciente): Persona, adaptacao social', 175, 18, 4);
+        paraPf('- Piramide 2 (Pre-consciente): Transicao, conflitos em elaboracao', 175, 18, 4);
+        paraPf('- Piramide 3 (Inconsciente): Conteudos profundos, impulsos primitivos', 175, 18, 4);
         // Analise maturacional
         checkPage(18);
-        y += 3; doc.setFontSize(11); doc.setFont(undefined, 'bold'); doc.text('ANALISE MATURACIONAL:', 20, y); doc.setFont(undefined, 'normal'); doc.setFontSize(9); y += 6;
+        y += 1.5; doc.setFont(undefined, 'bold'); doc.text('Analise maturacional:', 15, y); doc.setFont(undefined, 'normal'); y += 4.5;
         var mat = _pfisterMaturacional(fd.idade);
-        for (var mx = 0; mx < mat.length; mx++) { var lm = doc.splitTextToSize(mat[mx], 170); for (var lm2 = 0; lm2 < lm.length; lm2++) { checkPage(5); doc.text(lm[lm2], 20, y); y += 4; } }
+        for (var mx = 0; mx < mat.length; mx++) { paraPf(mat[mx], 175, 18, 4); }
+        y += 3;
       }
 
-      // ===== PAGINA 4: Frequencia total + sindromes + preferencias + referencias =====
-      doc.addPage();
-      doc.setFontSize(14); doc.setFont(undefined, 'normal'); doc.text('FREQUENCIA TOTAL DE CORES (45 quadrados)', 105, 20, { align: 'center' });
+      // ===== Frequencia total de cores =====
+      y += 3;
+      secaoPf('FREQUENCIA TOTAL DE CORES (45 quadrados)', 45);
       var cont = res.contagemCores || {};
       var paresCor = [];
       for (var ck in cont) { if (cont.hasOwnProperty(ck) && cont[ck] > 0) { paresCor.push([ck, cont[ck]]); } }
       paresCor.sort(function(a, b) { return b[1] - a[1]; });
-      y = 40;
       if (paresCor.length === 0) {
-        doc.setFontSize(10); doc.text('Sem dados de contagem de cores.', 20, y); y += 8;
+        doc.setFontSize(10); doc.text('Sem dados de contagem de cores.', 15, y); y += 8;
       } else {
-        doc.setFontSize(9); doc.setFont(undefined, 'bold'); doc.text('Cor', 105, y, { align: 'center' });
-        y += 8; var esp = 23, porLinha = 8;
+        doc.setFontSize(8.5);
+        var esp = 23, porLinha = 8;
         for (var ini = 0; ini < paresCor.length; ini += porLinha) {
+          checkPage(16);
           doc.setFont(undefined, 'bold');
           for (var cf = ini; cf < Math.min(ini + porLinha, paresCor.length); cf++) {
             var cx = 23 + (cf - ini) * esp;
             var nome = paresCor[cf][0].length > 12 ? paresCor[cf][0].substring(0, 12) : paresCor[cf][0];
             doc.text(nome, cx, y, { align: 'center' });
-            doc.text(String(paresCor[cf][1]), cx, y + 6, { align: 'center' });
-            doc.text(((paresCor[cf][1] / 45) * 100).toFixed(1) + '%', cx, y + 12, { align: 'center' });
+            doc.text(paresCor[cf][1] + ' (' + ((paresCor[cf][1] / 45) * 100).toFixed(1) + '%)', cx, y + 4.5, { align: 'center' });
           }
-          y += 20;
+          y += 11;
         }
         doc.setFont(undefined, 'normal');
       }
 
       // Sindromes
-      y += 12; doc.setFontSize(12); doc.setFont(undefined, 'bold'); doc.text('SINDROMES CROMATICAS:', 20, y); doc.setFont(undefined, 'normal'); doc.setFontSize(10);
+      y += 3;
+      secaoPf('SINDROMES CROMATICAS', 40);
+      doc.setFontSize(9);
       var sind = res.sindromes || {};
-      y += 8;
       for (var sk in sind) {
         if (sind.hasOwnProperty(sk)) {
           var valor = typeof sind[sk] === 'number' ? sind[sk].toFixed(1) + '%' : String(sind[sk]);
-          var lsk = doc.splitTextToSize(sk + ': ' + valor, 175);
-          for (var lsk2 = 0; lsk2 < lsk.length; lsk2++) { checkPage(6); doc.text(lsk[lsk2], 20, y); y += 6; }
+          paraPf(sk + ': ' + valor, 175, 15, 4.5);
         }
       }
 
-      // Preferencias declaradas
+      // Preferencias declaradas (em duas colunas)
       var resp = res.respostas || {};
-      var temPref = resp.corMaisGosta || resp.corMenosGosta || resp.corMaisGostouTeste || resp.corMenosGostouTeste || resp.piramideMaisGostou || resp.piramideMenosGostou;
-      if (temPref) {
-        checkPage(50);
-        y += 15; doc.setFontSize(14); doc.setFont(undefined, 'bold'); doc.text('PREFERENCIAS DECLARADAS', 20, y); doc.setFont(undefined, 'normal'); doc.setFontSize(11); y += 10;
-        if (resp.corMaisGosta) { doc.text('Cor que mais gosta em geral: ' + resp.corMaisGosta, 20, y); y += 7; }
-        if (resp.corMenosGosta) { doc.text('Cor que menos gosta em geral: ' + resp.corMenosGosta, 20, y); y += 7; }
-        if (resp.corMaisGostouTeste) { doc.text('Cor que mais gostou no teste: ' + resp.corMaisGostouTeste, 20, y); y += 7; }
-        if (resp.corMenosGostouTeste) { doc.text('Cor que menos gostou no teste: ' + resp.corMenosGostouTeste, 20, y); y += 7; }
-        if (resp.piramideMaisGostou) { doc.text('Piramide que mais gostou: Piramide ' + resp.piramideMaisGostou, 20, y); y += 7; }
-        if (resp.piramideMenosGostou) { doc.text('Piramide que menos gostou: Piramide ' + resp.piramideMenosGostou, 20, y); y += 7; }
+      var prefs = [];
+      if (resp.corMaisGosta) prefs.push('Cor que mais gosta em geral: ' + resp.corMaisGosta);
+      if (resp.corMenosGosta) prefs.push('Cor que menos gosta em geral: ' + resp.corMenosGosta);
+      if (resp.corMaisGostouTeste) prefs.push('Cor que mais gostou no teste: ' + resp.corMaisGostouTeste);
+      if (resp.corMenosGostouTeste) prefs.push('Cor que menos gostou no teste: ' + resp.corMenosGostouTeste);
+      if (resp.piramideMaisGostou) prefs.push('Piramide que mais gostou: Piramide ' + resp.piramideMaisGostou);
+      if (resp.piramideMenosGostou) prefs.push('Piramide que menos gostou: Piramide ' + resp.piramideMenosGostou);
+      if (prefs.length > 0) {
+        y += 3;
+        secaoPf('PREFERENCIAS DECLARADAS', 30);
+        doc.setFontSize(9);
+        checkPage(Math.ceil(prefs.length / 2) * 5 + 2);
+        for (var pf = 0; pf < prefs.length; pf++) { doc.text(prefs[pf], 15 + (pf % 2) * 95, y + Math.floor(pf / 2) * 5); }
+        y += Math.ceil(prefs.length / 2) * 5 + 2;
       }
 
       // Referencias
-      checkPage(40);
-      y += 15; doc.setFontSize(14); doc.setFont(undefined, 'bold'); doc.text('REFERENCIAS', 20, y); doc.setFont(undefined, 'normal'); doc.setFontSize(9); y += 8;
+      y += 3;
+      secaoPf('REFERENCIAS', 30);
+      doc.setFontSize(8.5);
       var refs = [
         'VILLEMOR-AMARAL, A. E. As Piramides Coloridas de Pfister. Sao Paulo: Centro Editor de Testes e Pesquisas em Psicologia, 2012.',
         'VILLEMOR-AMARAL, A. E.; PRIMI, R. Teste das Piramides Coloridas de Pfister. 2. ed. Sao Paulo: Casa do Psicologo, 2009.',
         'VILLEMOR-AMARAL, A. E. et al. A formula cromatica em diferentes faixas etarias. Avaliacao Psicologica, v. 3, n. 2, p. 85-91, 2004.',
         'OLIVEIRA, S. E. S.; BANDEIRA, D. R.; VAZ, C. E. Estudo normativo do Teste das Piramides Coloridas de Pfister para populacao idosa. Avaliacao Psicologica, v. 6, n. 1, p. 61-69, 2007.'
       ];
-      for (var rf = 0; rf < refs.length; rf++) {
-        var lr = doc.splitTextToSize(refs[rf], 170);
-        for (var lr2 = 0; lr2 < lr.length; lr2++) { checkPage(5); doc.text(lr[lr2], 20, y); y += 5; }
-        y += 2;
-      }
+      for (var rf = 0; rf < refs.length; rf++) { paraPf(refs[rf], 178, 15, 4); y += 1.5; }
 
       // Rodape em todas as paginas
       var totalPag = doc.internal.getNumberOfPages();
