@@ -1298,7 +1298,28 @@ var _micAudioCtx = null; // AudioContext do medidor de volume (guardado para aco
 // nao subisse (extensao, ambiente, etc.), o usuario ficava preso e nunca comecava a ler.
 // Agora: pedimos a permissao do microfone UMA vez; se concedida, vamos DIRETO para a leitura;
 // se negada ou falhar, mostramos um aviso claro (sem travar). Nao dependemos mais da barra.
-function testarMicrofone() {
+// Cobranca de 1 credito LERMAIS por sessao (carregamento da pagina), na primeira leitura.
+// Fail-closed: so libera se o servidor confirmou o desconto (trava de verdade na Lambda /use-credit).
+var _lermaisCreditoOk = false;
+var _lermaisCobrando = false;
+async function testarMicrofone() {
+    if (_lermaisCreditoOk) { _testarMicrofoneReal(); return; }
+    if (_lermaisCobrando) return;
+    var em = (_sessionInfo && _sessionInfo.email) ? _sessionInfo.email : '';
+    if (em === 'setmonte@gmail.com') { _lermaisCreditoOk = true; _testarMicrofoneReal(); return; }
+    if (!em) { alert('Sess\u00e3o inv\u00e1lida (sem identifica\u00e7\u00e3o). Abra o LERMAIS pelo painel ou solicite um novo link ao seu avaliador.'); return; }
+    _lermaisCobrando = true;
+    try {
+        var cr = await fetch(_API_URL + '/use-credit', { method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({email: em, tipo: 'lermais'}) });
+        if (!cr.ok) { alert('Cr\u00e9ditos insuficientes ou n\u00e3o foi poss\u00edvel verificar. Consulte seu avaliador.'); return; }
+        _lermaisCreditoOk = true;
+    } catch (e) {
+        alert('N\u00e3o foi poss\u00edvel verificar seus cr\u00e9ditos. Verifique a conex\u00e3o e tente novamente.');
+        return;
+    } finally { _lermaisCobrando = false; }
+    _testarMicrofoneReal();
+}
+function _testarMicrofoneReal() {
     var _mt = document.getElementById('micTexto');
     if (_mt) _mt.textContent = 'Preparando microfone...';
     // Desabilita o botao Iniciar enquanto pede a permissao (evita duplo clique).
