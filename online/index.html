@@ -441,6 +441,37 @@
 
           <!-- CONTEUDO REOCUPA -->
           <div id="subReocupaContent" style="display:block;">
+            <div class="credits-box" style="border-color:#2e7d32;background:#e8f5e9;">
+              <div class="number" id="reocupaCreditsCount" style="color:#2e7d32;">-</div>
+              <div class="label">creditos REOCUPA disponiveis</div>
+            </div>
+            <div style="background:#fff8e1;border:1px solid #ffe082;border-radius:8px;padding:10px 12px;margin:0 0 10px 0;font-size:0.92em;color:#5d4037;line-height:1.5;font-weight:bold;">
+              <strong>&#127873; 1 credito gratis ao se cadastrar!</strong> Depois: R$10/sessao (avulso) | R$9 (pacote 10).<br>
+              Cada credito = 1 sessao iniciada do REOCUPA.
+            </div>
+            <div style="text-align:center;margin-bottom:10px;">
+              <a href="#" class="btn btn-orange" style="padding:8px 16px;font-size:13px;" onclick="document.getElementById('reocupaPlansSection').classList.toggle('hidden');return false;">Comprar Creditos</a>
+            </div>
+            <!-- PLANOS REOCUPA -->
+            <div id="reocupaPlansSection" class="card hidden" style="margin:10px 0;">
+              <h2 style="font-size:16px;">Comprar Creditos REOCUPA</h2>
+              <p style="margin-bottom:15px;font-size:13px;">Cada credito = 1 sessao iniciada:</p>
+              <div style="display:flex;gap:15px;flex-wrap:wrap;">
+                <div style="flex:1;min-width:200px;border:2px solid #2e7d32;border-radius:10px;padding:20px;text-align:center;">
+                  <div style="font-size:14px;color:#555;">Avulso</div>
+                  <div style="font-size:36px;font-weight:bold;color:#2e7d32;">R$10</div>
+                  <div style="font-size:13px;color:#777;margin-bottom:12px;">1 sessao</div>
+                  <button class="btn btn-green" onclick="comprarCreditosReocupa(1)" style="padding:10px 20px;font-size:14px;">Comprar</button>
+                </div>
+                <div style="flex:1;min-width:200px;border:2px solid #ff9800;border-radius:10px;padding:20px;text-align:center;background:#fff8e1;">
+                  <div style="font-size:14px;color:#555;">Pacote 10</div>
+                  <div style="font-size:36px;font-weight:bold;color:#ff9800;">R$90</div>
+                  <div style="font-size:13px;color:#777;margin-bottom:12px;">R$9 por sessao</div>
+                  <button class="btn btn-orange" onclick="comprarCreditosReocupa(10)" style="padding:10px 20px;font-size:14px;">Comprar</button>
+                </div>
+              </div>
+              <p style="margin-top:15px;font-size:12px;color:#777;">Apos o pagamento, os creditos serao adicionados automaticamente a sua conta.</p>
+            </div>
             <div style="background:#e8f5e9;border:2px solid #2e7d32;border-radius:10px;padding:20px;margin:10px 0;">
               <p style="font-size:14px;font-weight:bold;color:#2e7d32;margin-bottom:8px;">🧠 REOCUPA — Reabilitacao Ocupacional</p>
               <p style="font-size:12px;color:#555;line-height:1.6;margin-bottom:12px;">Programa de Terapia Ocupacional com reconhecimento de voz. Avalia respostas adaptativas a situacoes-problema do cotidiano. Registra tempo de leitura, classificacao e evolucao acumulativa.</p>
@@ -3912,14 +3943,14 @@ function _trmvIR(d){var r1=(d.reconhecimento1||{}).acertos,r2=(d.reconhecimento2
         var data = await resp.json();
 
         // Bonus de primeiro acesso: se todos os creditos sao 0, dar 1 de cada
-        var totalCreditos = (data.credits||0) + (data.baeCredits||0) + (data.trmvCredits||0) + (data.trefCredits||0) + (data.taavCredits||0) + (data.tflodCredits||0) + (data.ideiaCredits||0) + (data.prontuarioCredits||0) + (data.brpiCredits||0);
+        var totalCreditos = (data.credits||0) + (data.baeCredits||0) + (data.trmvCredits||0) + (data.trefCredits||0) + (data.taavCredits||0) + (data.tflodCredits||0) + (data.ideiaCredits||0) + (data.reocupaCredits||0) + (data.prontuarioCredits||0) + (data.brpiCredits||0);
         if (totalCreditos === 0 && !data.bonusRecebido) {
           try {
             var _fp = gerarFingerprint();
             var bonusResp = await fetch(API_URL + '/give-bonus', {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:currentUser, fingerprint:_fp})});
             var bonusData = await bonusResp.json();
             if (bonusData.ok) {
-              data.credits = 1; data.baeCredits = 5; data.trmvCredits = 1; data.trefCredits = 1; data.taavCredits = 1; data.tflodCredits = 1; data.ideiaCredits = 1; data.prontuarioCredits = 1; data.brpiCredits = 4;
+              data.credits = 1; data.baeCredits = 5; data.trmvCredits = 1; data.trefCredits = 1; data.taavCredits = 1; data.tflodCredits = 1; data.ideiaCredits = 1; data.reocupaCredits = 1; data.prontuarioCredits = 1; data.brpiCredits = 4;
               alert('Bem-vindo! Voce ganhou creditos gratuitos de cada teste para experimentar.');
               // Degrau 1 (2a conta parecida): bonus liberado, mas com aviso amigavel.
               if (bonusData.aviso) { alert(bonusData.aviso); }
@@ -3939,6 +3970,8 @@ function _trmvIR(d){var r1=(d.reconhecimento1||{}).acertos,r2=(d.reconhecimento2
         if (tflodEl) tflodEl.textContent = data.tflodCredits || 0;
         var ideiaEl = document.getElementById('ideiaCreditsCount');
         if (ideiaEl) ideiaEl.textContent = data.ideiaCredits || 0;
+        var reocupaEl = document.getElementById('reocupaCreditsCount');
+        if (reocupaEl) reocupaEl.textContent = data.reocupaCredits || 0;
         var brpiEl = document.getElementById('brpiCreditsCount');
         if (brpiEl) brpiEl.textContent = data.brpiCredits || 0;
         var prontEl = document.getElementById('prontuarioCreditsCount');
@@ -3963,6 +3996,8 @@ function _trmvIR(d){var r1=(d.reconhecimento1||{}).acertos,r2=(d.reconhecimento2
         if (tflodElErr) tflodElErr.textContent = '?';
         var ideiaElErr = document.getElementById('ideiaCreditsCount');
         if (ideiaElErr) ideiaElErr.textContent = '?';
+        var reocupaElErr = document.getElementById('reocupaCreditsCount');
+        if (reocupaElErr) reocupaElErr.textContent = '?';
         var brpiElErr = document.getElementById('brpiCreditsCount');
         if (brpiElErr) brpiElErr.textContent = '?';
         var prontElErr = document.getElementById('prontuarioCreditsCount');
@@ -3993,6 +4028,7 @@ function _trmvIR(d){var r1=(d.reconhecimento1||{}).acertos,r2=(d.reconhecimento2
         var el5 = document.getElementById('trefCreditsCount'); if (el5) el5.textContent = data.trefCredits || 0;
         var el6 = document.getElementById('tflodCreditsCount'); if (el6) el6.textContent = data.tflodCredits || 0;
         var el6b = document.getElementById('ideiaCreditsCount'); if (el6b) el6b.textContent = data.ideiaCredits || 0;
+        var el6r = document.getElementById('reocupaCreditsCount'); if (el6r) el6r.textContent = data.reocupaCredits || 0;
         var el6c = document.getElementById('brpiCreditsCount'); if (el6c) el6c.textContent = data.brpiCredits || 0;
         var el7 = document.getElementById('prontuarioCreditsCount'); if (el7) el7.textContent = data.prontuarioCredits || 0;
         var btn = document.getElementById('btnNewTest');
@@ -7305,7 +7341,7 @@ function _trmvIR(d){var r1=(d.reconhecimento1||{}).acertos,r2=(d.reconhecimento2
         // 2b) Saldos negativos hoje
         var ru = await fetch(API_URL + '/admin-list-users-full?email=' + encodeURIComponent(currentUser));
         var du = await ru.json();
-        var campos = ['credits', 'baeCredits', 'trmvCredits', 'trefCredits', 'taavCredits', 'tflodCredits', 'ideiaCredits', 'prontuarioCredits', 'brpiCredits'];
+        var campos = ['credits', 'baeCredits', 'trmvCredits', 'trefCredits', 'taavCredits', 'tflodCredits', 'ideiaCredits', 'reocupaCredits', 'prontuarioCredits', 'brpiCredits'];
         var negs = [];
         (du.users || []).forEach(function(u) {
           campos.forEach(function(c) { if (u[c] != null && Number(u[c]) < 0) negs.push({ e: u.email, c: c, v: u[c] }); });
@@ -9328,6 +9364,18 @@ function _trmvIR(d){var r1=(d.reconhecimento1||{}).acertos,r2=(d.reconhecimento2
       var correcaoVisual = document.getElementById('reocupaCorrecaoVisual') ? document.getElementById('reocupaCorrecaoVisual').value : '';
       if (!nome) { alert('Preencha o nome do paciente.'); return; }
       if (!dn) { alert('Preencha a data de nascimento.'); return; }
+      // Credito REOCUPA: admin nao consome; os demais precisam de saldo (a trava de verdade esta na Lambda).
+      if (currentUser !== 'setmonte@gmail.com' && !isFreeModeActive()) {
+        try {
+          var _crR = await fetch(API_URL + '/credits?email=' + encodeURIComponent(currentUser));
+          var _cdR = await _crR.json();
+          if ((_cdR.reocupaCredits || 0) <= 0) {
+            alert('Creditos REOCUPA insuficientes. Clique em Comprar Creditos na sub-aba REOCUPA.');
+            return;
+          }
+        } catch (eCr) { alert('Nao foi possivel verificar seus creditos. Tente novamente.'); return; }
+      }
+      if (!_confirmarCredito(1, 'REOCUPA')) return;
       // Buscar pacienteId do cadastro (se existir) para vincular o historico ao paciente
       var pacienteId = '';
       if (window._pacientesCache) {
@@ -9356,7 +9404,23 @@ function _trmvIR(d){var r1=(d.reconhecimento1||{}).acertos,r2=(d.reconhecimento2
     }
 
     function abrirReocupaDireto() {
-      window.open('reabilitacao/reocupa.html', '_blank');
+      // Abre ja identificado (so o e-mail) para que a sessao desconte o credito do profissional.
+      var _dd = { email: currentUser || '' };
+      window.open('reabilitacao/reocupa.html?d=' + safeBtoa(JSON.stringify(_dd)), '_blank');
+    }
+    async function comprarCreditosReocupa(qtd) {
+      try {
+        var btn = (typeof event !== 'undefined' && event && event.target) ? event.target : null;
+        if (btn) { btn.textContent = 'Aguarde...'; btn.disabled = true; }
+        var resp = await fetch(API_URL + '/create-payment', {
+          method: 'POST', headers: {'Content-Type':'application/json'},
+          body: JSON.stringify({email: currentUser, quantidade: qtd, tipo: 'reocupa'})
+        });
+        var data = await resp.json();
+        if (data.url) { window.open(data.url, '_blank'); }
+        else { alert('Erro ao gerar link de pagamento'); }
+      } catch(e) { alert('Erro: ' + e.message); }
+      finally { if (btn) { btn.textContent = 'Comprar'; btn.disabled = false; } }
     }
 
     function imprimirReocupa() {

@@ -304,10 +304,32 @@ function _reocupaTestarMic() {
 }
 
 // === FUNCAO INICIAR SESSAO ===
-function iniciarSessao() {
+// Cobranca de 1 credito REOCUPA por sessao iniciada (mesmo padrao do IDEIA/TFLOD).
+// Fail-closed: so libera se o servidor confirmou o desconto. A trava de verdade esta na Lambda (/use-credit).
+var _reocupaCobrando = false;
+async function _reocupaCobrarCredito() {
+    var em = (_sessionInfo && _sessionInfo.email) ? _sessionInfo.email : '';
+    if (em === 'setmonte@gmail.com') return true;
+    if (!em) { alert('Sess\u00e3o inv\u00e1lida (sem identifica\u00e7\u00e3o). Inicie o REOCUPA pelo painel ou solicite um novo link ao seu avaliador.'); return false; }
+    try {
+        var cr = await fetch(_API_URL + '/use-credit', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({email: em, tipo: 'reocupa'})
+        });
+        if (!cr.ok) {
+            alert('Cr\u00e9ditos insuficientes ou n\u00e3o foi poss\u00edvel verificar. Consulte seu avaliador.');
+            return false;
+        }
+        return true;
+    } catch (e) {
+        alert('N\u00e3o foi poss\u00edvel verificar seus cr\u00e9ditos. Verifique a conex\u00e3o e tente novamente.');
+        return false;
+    }
+}
+async function iniciarSessao() {
     if (!validarDados()) return;
-    // Pre-teste de microfone (nao trava: cronometro segue sempre automatico)
-    _reocupaTestarMic();
+    if (_reocupaCobrando) return;
     // Filtra situacoes pela categoria selecionada
     var catSelecionada = document.getElementById('selectCategoria').value;
     if (catSelecionada === 'todas') {
@@ -316,6 +338,13 @@ function iniciarSessao() {
         _situacoesSessao = REOCUPA_SITUACOES.filter(function(s) { return s.categoria === catSelecionada; });
     }
     if (_situacoesSessao.length === 0) { alert('Nenhuma situa\u00e7\u00e3o dispon\u00edvel nesta categoria.'); return; }
+    // Desconta o credito (1 por sessao) antes de liberar
+    _reocupaCobrando = true;
+    var _okCred = false;
+    try { _okCred = await _reocupaCobrarCredito(); } finally { _reocupaCobrando = false; }
+    if (!_okCred) return;
+    // Pre-teste de microfone (nao trava: cronometro segue sempre automatico)
+    _reocupaTestarMic();
     // Prepara a sessao
     _sessaoAtual = {
         paciente: document.getElementById('nome').value.trim(),
