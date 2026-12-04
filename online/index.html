@@ -21108,25 +21108,62 @@ function _trmvIR(d){var r1=(d.reconhecimento1||{}).acertos,r2=(d.reconhecimento2
         doc.setTextColor(110,110,110); doc.setFontSize(6.5); doc.setFont(undefined,'italic');
         doc.text('Resposta do respondente a cada item: 0 = Nao e verdadeira | 1 = Um pouco verdadeira | 2 = Muito verdadeira. Observacoes registradas em italico.', _cbMx, 22);
         _cbTop = 26; _cbY = 26;
-        for (var _ci = 0; _ci < d.itensCbcl.length; _ci++) {
-          var _it = d.itensCbcl[_ci];
+        // Tudo o que o respondente digitou fora dos itens numerados (competencia social e dados complementares)
+        var _cbLista = [];
+        if (d.competencia && typeof d.competencia === 'object') {
+          var _cbSecs = [
+            ['DADOS COMPLEMENTARES', [['etnia','Etnia ou cor de pele'],['escolaridade','Escolaridade'],['trabalhoPai','Trabalho do pai'],['trabalhoMae','Trabalho da mae']]],
+            ['I. ESPORTES QUE MAIS GOSTA DE PRATICAR', [['esporte_a','a)'],['esporte_b','b)'],['esporte_c','c)']]],
+            ['II. ATIVIDADES, BRINCADEIRAS E PASSATEMPOS (NAO ESPORTES)', [['atividade_a','a)'],['atividade_b','b)'],['atividade_c','c)']]],
+            ['III. ORGANIZACOES, CLUBES, TIMES OU GRUPOS', [['grupo_a','a)'],['grupo_b','b)'],['grupo_c','c)']]],
+            ['IV. TRABALHOS OU TAREFAS', [['tarefa_a','a)'],['tarefa_b','b)'],['tarefa_c','c)']]],
+            ['V. AMIGOS', [['qtdAmigos','1. Quantos amigos proximos (sem irmaos)'],['freqAmigos','2. Vezes por semana com amigos fora da escola']]],
+            ['VI. COMPARADO A OUTROS DA MESMA IDADE', [['rel_irmaos','a) Se da com os irmaos'],['rel_criancas','b) Se da com outras criancas'],['rel_pais','c) Comportamento em relacao aos pais'],['rel_sozinho','d) Brinca ou trabalha sozinho(a)']]],
+            ['VII. DESEMPENHO ESCOLAR (comparado a outros da mesma idade)', [['mat_portugues','a) Portugues/Literatura'],['mat_historia','b) Historia/Estudos Sociais'],['mat_matematica','c) Matematica'],['mat_ciencias','d) Ciencias'],['mat_outra1','e) Outra materia'],['mat_outra2','f) Outra materia'],['atendEspecial','Atendimento educacional especial'],['repetiuAno','Repetiu de ano']]],
+            ['PERGUNTAS FINAIS', [['doencaDeficiencia','Doenca ou deficiencia (fisica ou mental)'],['maiorPreocupacao','Maior preocupacao em relacao ao filho(a)'],['qualidades','Qualidades e pontos positivos'],['observacoes','Observacoes adicionais']]]
+          ];
+          _cbSecs.forEach(function(sec) {
+            var _lin = [];
+            sec[1].forEach(function(cp) {
+              var _c = d.competencia[cp[0]];
+              if (_c && _c.r) { _lin.push({t: cp[1], a: String(_c.r), o: _c.d ? 'Detalhe: ' + _c.d : ''}); }
+            });
+            if (_lin.length > 0) { _cbLista.push({h: 1, t: sec[0]}); _cbLista = _cbLista.concat(_lin); }
+          });
+        }
+        if (_cbLista.length > 0) { _cbLista.push({h: 1, t: 'RESPOSTAS AOS ITENS DO QUESTIONARIO (0 a 113)'}); }
+        _cbLista = _cbLista.concat(d.itensCbcl);
+        for (var _ci = 0; _ci < _cbLista.length; _ci++) {
+          var _it = _cbLista[_ci];
           var _x = _cbXs[_cbCol];
-          var _sub = /[a-z]$/.test(String(_it.n));
-          var _rotulo = sanitize(_sub ? _it.t : (_it.n + '. ' + _it.t));
+          var _sub = (_it.n !== undefined) && /[a-z]$/.test(String(_it.n));
+          var _rotulo = sanitize((_sub || _it.n === undefined) ? _it.t : (_it.n + '. ' + _it.t));
           var _recuo = _sub ? 3 : 0;
           doc.setFontSize(6.8); doc.setFont(undefined, _it.h ? 'bold' : 'normal');
           var _tl = doc.splitTextToSize(_rotulo, _cbW - 2 - _recuo);
-          var _ol = [];
+          var _ol = [], _al = [];
+          var _tipado = (_it.a !== undefined);
           if (!_it.h && _it.o) {
             doc.setFontSize(6.3); doc.setFont(undefined,'italic');
-            _ol = doc.splitTextToSize('Obs: ' + sanitize(_it.o), _cbW - 4 - _recuo);
+            _ol = doc.splitTextToSize((_tipado ? '' : 'Obs: ') + sanitize(_it.o), _cbW - 4 - _recuo);
           }
-          var _alt = _tl.length * 2.9 + (_it.h ? 0.8 : 3.3 + _ol.length * 2.7 + 0.9);
-          if (_cbY + _alt > _cbBot) { _cbAvancar(); _x = _cbXs[_cbCol]; }
+          if (_tipado) { doc.setFontSize(6.8); doc.setFont(undefined,'normal'); _al = doc.splitTextToSize(sanitize(_it.a), _cbW - 4); }
+          var _gap = (_it.h && _cbY > _cbTop) ? 1.5 : 0;
+          var _alt = _gap + _tl.length * 2.9 + (_it.h ? 0.8 : (_tipado ? _al.length * 2.9 + _ol.length * 2.7 + 1.3 : 3.3 + _ol.length * 2.7 + 0.9));
+          if (_cbY + _alt + (_it.h ? 12 : 0) > _cbBot) { _cbAvancar(); _x = _cbXs[_cbCol]; _gap = 0; }
           doc.setTextColor(30,30,30); doc.setFontSize(6.8); doc.setFont(undefined, _it.h ? 'bold' : 'normal');
-          for (var _tj = 0; _tj < _tl.length; _tj++) { doc.text(_tl[_tj], _x + _recuo, _cbY + 2.3 + _tj * 2.9); }
-          var _yy = _cbY + _tl.length * 2.9;
-          if (!_it.h) {
+          if (_it.h) { doc.setFillColor(235,241,250); doc.rect(_x, _cbY + _gap, _cbW, _tl.length * 2.9 + 0.8, 'F'); doc.setTextColor(21,101,192); }
+          for (var _tj = 0; _tj < _tl.length; _tj++) { doc.text(_tl[_tj], _x + _recuo + (_it.h ? 1 : 0), _cbY + _gap + 2.3 + _tj * 2.9); }
+          var _yy = _cbY + _gap + _tl.length * 2.9;
+          if (_tipado) {
+            doc.setFontSize(6.8); doc.setFont(undefined,'bold'); doc.setTextColor(21,60,120);
+            for (var _aj = 0; _aj < _al.length; _aj++) { doc.text(_al[_aj], _x + 2, _yy + 2.3 + _aj * 2.9); }
+            _yy += _al.length * 2.9;
+            doc.setFontSize(6.3); doc.setFont(undefined,'italic'); doc.setTextColor(70,70,70);
+            for (var _dj = 0; _dj < _ol.length; _dj++) { doc.text(_ol[_dj], _x + 2, _yy + 2.2 + _dj * 2.7); }
+            doc.setDrawColor(228,228,228); doc.setLineWidth(0.1);
+            doc.line(_x, _cbY + _alt - 0.5, _x + _cbW, _cbY + _alt - 0.5);
+          } else if (!_it.h) {
             var _v = (_it.v === 0 || _it.v === 1 || _it.v === 2) ? _it.v : null;
             doc.setFontSize(6.8); doc.setFont(undefined,'bold');
             if (_v === null) { doc.setTextColor(150,150,150); doc.text('Resposta: ---', _x + _recuo + 2, _yy + 2.3); }
