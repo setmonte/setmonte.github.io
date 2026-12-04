@@ -1,4 +1,4 @@
-/* Lauana - atendente virtual do SPM Online. Gerado por empacotar.js em 2026-12-01. Nao edite a mao. Desligar: ?semlauana na URL. */
+/* Lauana - atendente virtual do SPM Online. Gerado por empacotar.js em 2026-12-04. Nao edite a mao. Desligar: ?semlauana na URL. */
 /* lauana-nucleo.js */
 // ============================================================
 // LAUANA - NUCLEO (motor de conversa). Nao tem conhecimento aqui,
@@ -3148,6 +3148,17 @@
     var AV = ' O uso do TECFE exige o CRP conferido e liberado pelo S\u00e9rgio (psic\u00f3logos com CRP ativo).';
     if (e.preco && !/CRP/.test(e.preco)) { e.preco = String(e.preco).trim() + AV; }
     if (e.como && !/CRP/.test(e.como)) { e.como = String(e.como).trim() + ' Antes da primeira aplica\u00e7\u00e3o do TECFE, \u00e9 preciso enviar o CRP para libera\u00e7\u00e3o (aba Fun\u00e7\u00f5es Executivas, no TECFE).'; }
+  })();
+  // ---------- Reabilitacao liberada para todos (03/12/2026): precos e acesso (fonte: painel). Fica DEPOIS da sincronizacao, que escreveria 'aplicacao' ----------
+  (function () {
+    var PR = { reocupa: 'O REOCUPA usa cr\u00e9ditos pr\u00f3prios. Ao se cadastrar voc\u00ea ganha 1 cr\u00e9dito gr\u00e1tis. Depois: R$ 10 por sess\u00e3o avulsa, ou R$ 9 cada no pacote de 10 (R$ 90). Cada cr\u00e9dito vale 1 sess\u00e3o iniciada do REOCUPA. Para comprar, use o bot\u00e3o "Comprar Cr\u00e9ditos" na sub-aba do programa (aba Reabilita\u00e7\u00e3o). Ap\u00f3s o pagamento, os cr\u00e9ditos entram sozinhos na conta.', smart: 'O SMART usa cr\u00e9ditos pr\u00f3prios. Ao se cadastrar voc\u00ea ganha 1 cr\u00e9dito gr\u00e1tis. Depois: R$ 12 por gera\u00e7\u00e3o de metas avulsa, ou R$ 10 cada no pacote de 10 (R$ 100). Cada cr\u00e9dito vale 1 gera\u00e7\u00e3o de metas, e ele s\u00f3 \u00e9 descontado quando as metas ficam prontas: se a IA falhar, nada \u00e9 descontado. Para comprar, use o bot\u00e3o "Comprar Cr\u00e9ditos" na sub-aba do programa (aba Reabilita\u00e7\u00e3o). Ap\u00f3s o pagamento, os cr\u00e9ditos entram sozinhos na conta.', lermais: 'O LERMAIS usa cr\u00e9ditos pr\u00f3prios. Ao se cadastrar voc\u00ea ganha 1 cr\u00e9dito gr\u00e1tis. Depois: R$ 8 por sess\u00e3o de leitura avulsa, ou R$ 7 cada no pacote de 10 (R$ 70). Cada cr\u00e9dito vale 1 sess\u00e3o de leitura. Para comprar, use o bot\u00e3o "Comprar Cr\u00e9ditos" na sub-aba do programa (aba Reabilita\u00e7\u00e3o). Ap\u00f3s o pagamento, os cr\u00e9ditos entram sozinhos na conta.', prat: 'O PRAt \u00e9 gratuito: n\u00e3o usa cr\u00e9ditos.' };
+    Object.keys(PR).forEach(function (id) { var e = ent(id); if (e) { e.preco = PR[id]; } });
+    var rl = L.porId && L.porId('reabilitacao_lista');
+    if (rl && Array.isArray(rl.a) && rl.a.join(' ').indexOf('liberada para todos') < 0) { rl.a = rl.a.concat(['A aba Reabilita\u00e7\u00e3o est\u00e1 liberada para todos os profissionais cadastrados no painel. REOCUPA, SMART e LERMAIS usam cr\u00e9ditos pr\u00f3prios (1 cr\u00e9dito gr\u00e1tis de cada no cadastro); o PRAt \u00e9 gratuito.']); }
+    L.intents.push({ id: 'reabilitacao_acesso', p: 14, m: ['home', 'painel'],
+      k: ['quem pode usar reabilitacao', 'aba reabilitacao', 'nao vejo reabilitacao', 'nao aparece reabilitacao', 'reabilitacao liberada', 'reabilitacao todos', 'acesso reabilitacao', 'liberar reabilitacao', 'reabilitacao paga', 'reabilitacao gratis', 'reabilitacao custa', 'preco reabilitacao', 'credito reabilitacao'],
+      a: ['A aba Reabilita\u00e7\u00e3o est\u00e1 liberada para todos os profissionais cadastrados no painel. REOCUPA, SMART e LERMAIS usam cr\u00e9ditos pr\u00f3prios (1 cr\u00e9dito gr\u00e1tis de cada no cadastro); o PRAt \u00e9 gratuito.', 'Valores: REOCUPA R$ 10 por sess\u00e3o (R$ 9 no pacote de 10); SMART R$ 12 por gera\u00e7\u00e3o de metas (R$ 10 no pacote de 10); LERMAIS R$ 8 por sess\u00e3o de leitura (R$ 7 no pacote de 10). Para comprar, use o bot\u00e3o "Comprar Cr\u00e9ditos" na sub-aba do programa (aba Reabilita\u00e7\u00e3o). Ap\u00f3s o pagamento, os cr\u00e9ditos entram sozinhos na conta.', 'Se a aba n\u00e3o aparecer para voc\u00ea, atualize a p\u00e1gina do painel. Se continuar, fale com o S\u00e9rgio: ' + W + '.'],
+      c: ['O que \u00e9 o REOCUPA?', 'O que \u00e9 o SMART?', 'O que \u00e9 o LERMAIS?', 'O que \u00e9 o PRAt?'] });
   })();
   // ---------- modo PACIENTE: sem pistas e sem precos (decisao do Sergio, 27/11/2026) ----------
   // TECFE: o que se pode dizer ao paciente e so que o teste avisa "Acertou" quando acerta e "Errou" quando erra.
