@@ -21086,6 +21086,60 @@ function _trmvIR(d){var r1=(d.reconhecimento1||{}).acertos,r2=(d.reconhecimento2
           y += 2;
         }
       }
+      // CBCL: RESPOSTAS ITEM A ITEM + OBSERVACOES (so se a escala enviou d.itensCbcl) - aditivo, nao afeta outras escalas.
+      // Layout: 2 colunas, margem de 10 mm em todas as bordas, quebra de pagina automatica sem sobrepor.
+      if (Array.isArray(d.itensCbcl) && d.itensCbcl.length > 0) {
+        var _cbRot = ['Nao e verdadeira', 'Um pouco verdadeira', 'Muito verdadeira'];
+        var _cbCor = [[90,90,90], [230,126,0], [198,40,40]];
+        var _cbMx = 10, _cbBot = 277, _cbW = 93, _cbXs = [10, 107];
+        var _cbCol = 0, _cbTop = 10, _cbY = 10;
+        function _cbCabecalho(titulo) {
+          doc.setFillColor(21,101,192); doc.rect(_cbMx, 10, 190, 8, 'F');
+          doc.setTextColor(255,255,255); doc.setFontSize(9); doc.setFont(undefined,'bold');
+          doc.text(titulo, 15, 15.5);
+        }
+        function _cbAvancar() {
+          if (_cbCol === 0) { _cbCol = 1; _cbY = _cbTop; }
+          else { doc.addPage(); _cbCol = 0; _cbTop = 10; _cbY = 10; }
+        }
+        doc.addPage();
+        var _cbResp = sanitize(d.nomeRespondente || d.respondente || '');
+        _cbCabecalho('RESPOSTAS ITEM A ITEM' + (_cbResp ? ' - ' + _cbResp : ''));
+        doc.setTextColor(110,110,110); doc.setFontSize(6.5); doc.setFont(undefined,'italic');
+        doc.text('Resposta do respondente a cada item: 0 = Nao e verdadeira | 1 = Um pouco verdadeira | 2 = Muito verdadeira. Observacoes registradas em italico.', _cbMx, 22);
+        _cbTop = 26; _cbY = 26;
+        for (var _ci = 0; _ci < d.itensCbcl.length; _ci++) {
+          var _it = d.itensCbcl[_ci];
+          var _x = _cbXs[_cbCol];
+          var _sub = /[a-z]$/.test(String(_it.n));
+          var _rotulo = sanitize(_sub ? _it.t : (_it.n + '. ' + _it.t));
+          var _recuo = _sub ? 3 : 0;
+          doc.setFontSize(6.8); doc.setFont(undefined, _it.h ? 'bold' : 'normal');
+          var _tl = doc.splitTextToSize(_rotulo, _cbW - 2 - _recuo);
+          var _ol = [];
+          if (!_it.h && _it.o) {
+            doc.setFontSize(6.3); doc.setFont(undefined,'italic');
+            _ol = doc.splitTextToSize('Obs: ' + sanitize(_it.o), _cbW - 4 - _recuo);
+          }
+          var _alt = _tl.length * 2.9 + (_it.h ? 0.8 : 3.3 + _ol.length * 2.7 + 0.9);
+          if (_cbY + _alt > _cbBot) { _cbAvancar(); _x = _cbXs[_cbCol]; }
+          doc.setTextColor(30,30,30); doc.setFontSize(6.8); doc.setFont(undefined, _it.h ? 'bold' : 'normal');
+          for (var _tj = 0; _tj < _tl.length; _tj++) { doc.text(_tl[_tj], _x + _recuo, _cbY + 2.3 + _tj * 2.9); }
+          var _yy = _cbY + _tl.length * 2.9;
+          if (!_it.h) {
+            var _v = (_it.v === 0 || _it.v === 1 || _it.v === 2) ? _it.v : null;
+            doc.setFontSize(6.8); doc.setFont(undefined,'bold');
+            if (_v === null) { doc.setTextColor(150,150,150); doc.text('Resposta: ---', _x + _recuo + 2, _yy + 2.3); }
+            else { doc.setTextColor(_cbCor[_v][0], _cbCor[_v][1], _cbCor[_v][2]); doc.text('Resposta: ' + _cbRot[_v] + ' (' + _v + ')', _x + _recuo + 2, _yy + 2.3); }
+            _yy += 3.3;
+            doc.setFontSize(6.3); doc.setFont(undefined,'italic'); doc.setTextColor(70,70,70);
+            for (var _oj = 0; _oj < _ol.length; _oj++) { doc.text(_ol[_oj], _x + _recuo + 2, _yy + 2.2 + _oj * 2.7); }
+            doc.setDrawColor(228,228,228); doc.setLineWidth(0.1);
+            doc.line(_x, _cbY + _alt - 0.5, _x + _cbW, _cbY + _alt - 0.5);
+          }
+          _cbY += _alt;
+        }
+      }
       // Rodape profissional
       var totalPages = doc.internal.getNumberOfPages();
       for (var pg = 1; pg <= totalPages; pg++) {

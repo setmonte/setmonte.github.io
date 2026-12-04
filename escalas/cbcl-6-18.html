@@ -32,6 +32,10 @@
         .instrucoes p { color: #555; font-size: 0.95em; line-height: 1.7; }
         .secao-titulo { background: linear-gradient(135deg, #1565c0 0%, #00838f 100%); color: white; padding: 15px 20px; border-radius: 10px; margin: 30px 0 20px 0; font-size: 1.2em; font-weight: 600; }
         .item { padding: 18px 20px; border-bottom: 1px solid #f0f0f0; transition: background-color 0.3s; }
+        .obs-item { margin-top: 10px; font-size: 13px; }
+        .obs-item summary { cursor: pointer; color: #1565c0; font-weight: 600; }
+        .obs-item textarea { width: 100%; margin-top: 6px; padding: 8px; border: 2px solid #e0e0e0; border-radius: 8px; font-size: 13px; resize: vertical; font-family: inherit; }
+        @media print { .obs-item { display: none !important; } }
         .item:hover { background-color: #e3f2fd; }
         .item:last-child { border-bottom: none; }
         .item-texto { font-size: 1.02em; margin-bottom: 12px; color: #444; line-height: 1.5; }
@@ -360,6 +364,37 @@ function calcularIdade() {
     document.getElementById('idadeCalculada').value = a + ' anos, ' + m + ' meses e ' + di + ' dias';
 }
 
+// Quadro expansivel de observacao (um por item ou subitem). A chave identifica o item.
+function _obsHtml(chave) {
+    return '<details class="obs-item"><summary>Observa\u00e7\u00e3o (opcional)</summary><textarea id="obs_' + chave + '" rows="2" maxlength="500" placeholder="Anote aqui se a resposta teve ressalvas ou se n\u00e3o soube responder..."></textarea></details>';
+}
+
+// Monta a lista de itens (texto, resposta e observacao) enviada ao painel para o PDF
+function _montarItensCbcl(r) {
+    var lista = [];
+    function obsDe(chave) {
+        var el = document.getElementById('obs_' + chave);
+        return el ? el.value.replace(/\s+/g, ' ').trim() : '';
+    }
+    ITENS.forEach(function(item) {
+        if (item.subitem) {
+            lista.push({n: item.n, t: item.texto, h: 1});
+            item.subs.forEach(function(sub) {
+                lista.push({n: sub.id, t: sub.texto, v: r[sub.id], o: obsDe(sub.id)});
+            });
+        } else {
+            var obs = obsDe(item.n);
+            if (item.campoAberto) {
+                var c113 = document.getElementById('campo113');
+                var txt = c113 ? c113.value.replace(/\s+/g, ' ').trim() : '';
+                if (txt) obs = 'Outros problemas descritos: ' + txt + (obs ? ' | ' + obs : '');
+            }
+            lista.push({n: item.n, t: item.texto, v: r[item.n], o: obs});
+        }
+    });
+    return lista;
+}
+
 function gerarQuestionario() {
     var c = document.getElementById('questionario');
     var h = '';
@@ -373,7 +408,7 @@ function gerarQuestionario() {
                 OPCOES.forEach(function(op) {
                     h += '<div class="opcao"><input type="radio" id="' + sub.id + '_' + op.valor + '" name="' + sub.id + '" value="' + op.valor + '"><label for="' + sub.id + '_' + op.valor + '">' + op.texto + '</label></div>';
                 });
-                h += '</div></div>';
+                h += '</div>' + _obsHtml(sub.id) + '</div>';
             });
             h += '</div>';
         } else if (item.campoAberto) {
@@ -384,13 +419,13 @@ function gerarQuestionario() {
             OPCOES.forEach(function(op) {
                 h += '<div class="opcao"><input type="radio" id="q' + i + '_' + op.valor + '" name="q' + i + '" value="' + op.valor + '"><label for="q' + i + '_' + op.valor + '">' + op.texto + '</label></div>';
             });
-            h += '</div></div>';
+            h += '</div>' + _obsHtml(item.n) + '</div>';
         } else {
             h += '<div class="item"><div class="item-texto"><span class="item-numero">' + item.n + '.</span> ' + item.texto + '</div><div class="opcoes">';
             OPCOES.forEach(function(op) {
                 h += '<div class="opcao"><input type="radio" id="q' + i + '_' + op.valor + '" name="q' + i + '" value="' + op.valor + '"><label for="q' + i + '_' + op.valor + '">' + op.texto + '</label></div>';
             });
-            h += '</div></div>';
+            h += '</div>' + _obsHtml(item.n) + '</div>';
         }
     });
     c.innerHTML = h;
@@ -560,6 +595,7 @@ function calcularResultados() {
         respondente: document.getElementById('respondente') ? document.getElementById('respondente').value : '',
         nomeRespondente: document.getElementById('nomeRespondente') ? document.getElementById('nomeRespondente').value : '',
         respostas: r,
+        itensCbcl: _montarItensCbcl(r),
         idPaciente: document.getElementById('idPaciente') ? document.getElementById('idPaciente').value : '',
         idade: idade,
         sexo: sexo,
@@ -822,6 +858,7 @@ function limparDados() {
     ['qtdAmigos','freqAmigos','rel_irmaos','rel_criancas','rel_pais','rel_sozinho','mat_portugues','mat_historia','mat_matematica','mat_ciencias','atendEspecial','repetiuAno'].forEach(function(id){var el=document.getElementById(id);if(el)el.value='';});
     var campo113 = document.getElementById('campo113');
     if (campo113) campo113.value = '';
+    document.querySelectorAll('.obs-item textarea').forEach(function(t) { t.value = ''; });
     document.querySelectorAll('input[type="radio"]').forEach(function(r) { r.checked = false; });
     document.querySelectorAll('.item').forEach(function(el) { el.style.backgroundColor = ''; el.style.borderLeft = ''; });
     document.getElementById('resultados').style.display = 'none';
@@ -894,6 +931,7 @@ async function _enviarResultadosPainel() {
     var calcFn = window.calcularResultados;
     if (calcFn && !window._escalaDados) { try { calcFn(); } catch(e) {} }
     var dados = window._escalaDados || {};
+    if (dados.respostas && typeof _montarItensCbcl === 'function') { dados.itensCbcl = _montarItensCbcl(dados.respostas); }
     var _escEl=document.getElementById('escolaridade');dados.escolaridade=(_escEl&&_escEl.value)?_escEl.value:((_sessionInfo&&_sessionInfo.education)?_sessionInfo.education:'');
     if (!dados.escala) dados.escala = 'CBCL-6-18';
     dados.idPaciente = document.getElementById('idPaciente') ? document.getElementById('idPaciente').value : '';
@@ -924,7 +962,7 @@ async function _enviarResultadosPainel() {
 
 // === INICIALIZACAO (direta, sem DOMContentLoaded) ===
 gerarQuestionario();
-document.getElementById('questionario').addEventListener('change',function(e){if(e.target.type==='radio'){var item=e.target.closest('.item');if(item){item.style.backgroundColor='#f1f8e9';item.style.borderLeft='4px solid #4caf50';}if(item&&item.nextElementSibling){item.nextElementSibling.scrollIntoView({behavior:'smooth',block:'center'});}}});
+document.getElementById('questionario').addEventListener('change',function(e){if(e.target.type!=='radio')return;var item=e.target.closest('.item');if(!item)return;var alvo=null;if(item.querySelector('input[name="56a"]')){var ops=e.target.closest('.opcoes');var linha=ops?ops.parentNode:null;if(linha){linha.style.backgroundColor='#f1f8e9';linha.style.borderLeft='4px solid #4caf50';}var todas=item.querySelectorAll('.opcoes');var feitas=0;for(var i=0;i<todas.length;i++){if(todas[i].querySelector('input:checked'))feitas++;}if(feitas===todas.length){item.style.backgroundColor='#f1f8e9';item.style.borderLeft='4px solid #4caf50';alvo=item.nextElementSibling;}else{var prox=linha?linha.nextElementSibling:null;while(prox&&prox.querySelector('input:checked')){prox=prox.nextElementSibling;}if(!prox){for(var j=0;j<todas.length;j++){if(!todas[j].querySelector('input:checked')){prox=todas[j].parentNode;break;}}}alvo=prox;}}else{item.style.backgroundColor='#f1f8e9';item.style.borderLeft='4px solid #4caf50';alvo=item.nextElementSibling;}if(alvo){alvo.scrollIntoView({behavior:'smooth',block:'center'});}});
 document.getElementById('data').value = new Date().toISOString().split('T')[0];
 var params = new URLSearchParams(window.location.search);
 if (params.get('s')) {
