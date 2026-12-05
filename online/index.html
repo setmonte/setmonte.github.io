@@ -8549,6 +8549,34 @@ function _trmvIR(d){var r1=(d.reconhecimento1||{}).acertos,r2=(d.reconhecimento2
         var respU = await fetch(API_URL + '/admin-list-users-full?email=' + encodeURIComponent(currentUser));
         var dataU = await respU.json();
         var usuarios = dataU.users || [];
+        // Fonte 3: Historico de Creditos (log). Serve para conferir consumo e adicoes quando houver registro.
+        var logPorChave = {}; // chave email|tipo -> { add, cons, ret, outra, ultTs, ultRest }
+        var logInicio = Infinity;
+        var logOk = false;
+        try {
+          var respL = await fetch(API_URL + '/get-results?email=admin-log@sistema&tipo=log-creditos');
+          var dataL = await respL.json();
+          logOk = true;
+          (dataL.results || []).forEach(function(r) {
+            var d = {};
+            try { d = JSON.parse(r.data || '{}'); } catch (e) { d = r.data || {}; }
+            var ts = Date.parse(d.timestamp || r.date || '');
+            if (!isNaN(ts) && ts < logInicio) logInicio = ts;
+            var tp = String(d.tipo || '').toLowerCase();
+            if (!tp) { var cp = String(d.campo || ''); tp = cp === 'credits' ? 'tecfe' : cp.replace(/Credits$/, '').toLowerCase(); }
+            var emL = String(d.para || d.usuario || '').toLowerCase();
+            if (!emL || !tp) return;
+            var kL = emL + '|' + tp;
+            var g = logPorChave[kL] || (logPorChave[kL] = { add: 0, cons: 0, ret: 0, outra: 0, ultTs: 0, ultRest: null });
+            var q = parseInt(d.quantidade) || 1;
+            var ac = String(d.acao || '').toLowerCase();
+            if (ac === 'adicionar') g.add += q;
+            else if (ac === 'consumir') g.cons += q;
+            else if (ac.indexOf('retir') === 0 || ac.indexOf('remov') === 0) g.ret += q;
+            else g.outra++;
+            if (!isNaN(ts) && ts >= g.ultTs && d.creditosRestantes != null) { g.ultTs = ts; g.ultRest = parseInt(d.creditosRestantes); }
+          });
+        } catch (eL) { logOk = false; }
 
         // Lista fixa dos tipos pagos (independente do DOM, para a auditoria ser robusta).
         var testes = [
@@ -8558,6 +8586,7 @@ function _trmvIR(d){var r1=(d.reconhecimento1||{}).acertos,r2=(d.reconhecimento2
         ];
         // Soma comprado por email+tipo a partir das vendas
         var compradoPorChave = {}; // chave: email|tipo -> total creditos comprados
+        var datasPorChave = {}; // chave -> { n, primeira, ultima } (datas das compras)
         vendas.forEach(function(v) {
           var d = v.data || {};
           var em = (d.comprador || '').toLowerCase();
@@ -8566,6 +8595,13 @@ function _trmvIR(d){var r1=(d.reconhecimento1||{}).acertos,r2=(d.reconhecimento2
           if (!em || !tp) return;
           var k = em + '|' + tp;
           compradoPorChave[k] = (compradoPorChave[k] || 0) + qt;
+          var tsV = v.date ? Date.parse(v.date) : NaN;
+          if (!isNaN(tsV)) {
+            var dpv = datasPorChave[k] || (datasPorChave[k] = { n: 0, primeira: tsV, ultima: tsV });
+            dpv.n++;
+            if (tsV < dpv.primeira) dpv.primeira = tsV;
+            if (tsV > dpv.ultima) dpv.ultima = tsV;
+          }
         });
 
         // Monta linhas de auditoria (so mostra usuario/tipo que tem algo relevante)
@@ -8581,15 +8617,34 @@ function _trmvIR(d){var r1=(d.reconhecimento1||{}).acertos,r2=(d.reconhecimento2
             var compradoVendas = compradoPorChave[em + '|' + t.id] || 0;
             // So audita se ha QUALQUER sinal de dinheiro/credito neste tipo
             if (saldoTotal === 0 && pagoRastreado === 0 && compradoVendas === 0) return;
+            var dp = datasPorChave[em + '|' + t.id];
+            var lg = logPorChave[em + '|' + t.id] || { add: 0, cons: 0, ret: 0, outra: 0, ultRest: null };
+            var fmtD = function(ts) { return new Date(ts).toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo' }); };
+            var infoCompra = dp ? ('Compras: ' + dp.n + ' (' + compradoVendas + ' creditos), ultima em ' + fmtD(dp.ultima) + '. ') : '';
             var cor, motivo;
-            if (pagoRastreado > 0 && compradoVendas === 0) {
-              cor = 'vermelho'; motivo = 'Saldo marcado como PAGO sem venda registrada. Investigar.'; contVermelho++;
-            } else if (compradoVendas > pagoRastreado) {
-              cor = 'amarelo'; motivo = 'Comprou ' + compradoVendas + ' (vendas) mas so ' + pagoRastreado + ' rastreado como pago. Normal se compra antiga ou por link manual.'; contAmarelo++;
+            if (pagoRastreado > 0 && compradoVendas === 0 && lg.add === 0) {
+              cor = 'vermelho'; motivo = 'Saldo marcado como PAGO sem venda registrada e sem adicao no log. Investigar.'; contVermelho++;
+            } else if (pagoRastreado > 0 && compradoVendas === 0) {
+              cor = 'verde'; motivo = 'Sem venda registrada, mas o log mostra credito adicionado pelo admin (' + lg.add + ').'; contVerde++;
+            } else if (compradoVendas === 0) {
+              cor = 'verde'; motivo = 'Sem compra registrada: saldo de cortesia ou adicionado pelo admin.'; contVerde++;
             } else {
-              cor = 'verde'; motivo = 'Coerente.'; contVerde++;
+              // O log cobre todo o historico deste usuario/teste? (compra posterior ao inicio do log e sem acao desconhecida)
+              var logCobre = logOk && logInicio !== Infinity && (!dp || dp.primeira >= logInicio) && lg.outra === 0;
+              var esperadoA = compradoVendas + lg.add - lg.cons - lg.ret;   // vendas e adicoes separadas
+              var esperadoC = lg.add - lg.cons - lg.ret;                      // se a venda ja entra como adicao no log
+              var bate = (saldoTotal === esperadoA || saldoTotal === esperadoC || (lg.ultRest !== null && saldoTotal === lg.ultRest));
+              if (bate) {
+                cor = 'verde'; motivo = infoCompra + 'Conferido com o Historico de Creditos (consumido: ' + lg.cons + ').'; contVerde++;
+              } else if (logCobre) {
+                cor = 'amarelo'; motivo = infoCompra + 'Pelo log (compras + adicoes - consumos - retiradas) o saldo seria ' + esperadoA + ', mas esta ' + saldoTotal + '. Aguardar contato do usuario ou revisar o historico dele.'; contAmarelo++;
+              } else {
+                cor = 'verde';
+                motivo = infoCompra + (saldoTotal <= compradoVendas + lg.add ? 'Saldo nao passa do que foi comprado; o uso nao tem registro (compra anterior ao log' + (logInicio !== Infinity ? ' de ' + fmtD(logInicio) : '') + '). Sem como conferir, sem indicio de problema.' : 'Saldo maior que o comprado: provavel cortesia ou credito antigo sem registro.');
+                contVerde++;
+              }
             }
-            linhas.push({ email: u.email, tipo: t.nome, saldoTotal: saldoTotal, pagoRastreado: pagoRastreado, compradoVendas: compradoVendas, cortesiaEstim: Math.max(0, saldoTotal - pagoRastreado), cor: cor, motivo: motivo });
+            linhas.push({ email: u.email, tipo: t.nome, saldoTotal: saldoTotal, pagoRastreado: pagoRastreado, compradoVendas: compradoVendas, ultimaCompra: dp ? fmtD(dp.ultima) : '-', cortesiaEstim: Math.max(0, saldoTotal - pagoRastreado), cor: cor, motivo: motivo });
           });
         });
 
@@ -8605,12 +8660,12 @@ function _trmvIR(d){var r1=(d.reconhecimento1||{}).acertos,r2=(d.reconhecimento2
         html += '<span style="background:#fff8e1;color:#ef6c00;padding:3px 10px;border-radius:6px;font-size:12px;font-weight:bold;">Conferir: ' + contAmarelo + '</span>';
         html += '<span style="background:#fdecea;color:#c62828;padding:3px 10px;border-radius:6px;font-size:12px;font-weight:bold;">Alerta: ' + contVermelho + '</span>';
         html += '</div>';
-        html += '<p style="font-size:11px;color:#777;margin-bottom:8px;">Amarelo (Conferir) e normal para compras antigas ou vendidas por link manual. Vermelho (Alerta) merece investigacao: credito pago sem venda que o justifique.</p>';
+        html += '<p style="font-size:11px;color:#777;margin-bottom:8px;">Verde (OK): coerente com o historico, ou sem registro para conferir e sem indicio de problema (nesses casos, aguardar o usuario entrar em contato). Amarelo (Conferir): so aparece quando o Historico de Creditos cobre todo o periodo e o saldo nao fecha. Vermelho (Alerta): credito marcado como pago sem venda nem adicao que o justifique.</p>';
         if (linhas.length === 0) {
           html += '<p style="color:#777;">Nenhum credito para auditar.</p>';
         } else {
           html += '<table style="width:100%;border-collapse:collapse;font-size:0.8em;">';
-          html += '<tr style="background:#1565c0;color:white;"><th style="padding:5px;">Status</th><th style="padding:5px;">Email</th><th style="padding:5px;">Teste</th><th style="padding:5px;">Saldo</th><th style="padding:5px;">Comprado (vendas)</th><th style="padding:5px;">Pago (rastreado)</th><th style="padding:5px;">Cortesia (estim.)</th><th style="padding:5px;">Observacao</th></tr>';
+          html += '<tr style="background:#1565c0;color:white;"><th style="padding:5px;">Status</th><th style="padding:5px;">Email</th><th style="padding:5px;">Teste</th><th style="padding:5px;">Saldo</th><th style="padding:5px;">Comprado (vendas)</th><th style="padding:5px;">Ultima compra</th><th style="padding:5px;">Pago (rastreado)</th><th style="padding:5px;">Cortesia (estim.)</th><th style="padding:5px;">Observacao</th></tr>';
           linhas.forEach(function(l) {
             html += '<tr style="border-bottom:1px solid #eee;background:' + mapBg[l.cor] + ';">';
             html += '<td style="padding:4px;font-weight:bold;color:' + mapCor[l.cor] + ';">' + mapTxt[l.cor] + '</td>';
@@ -8618,6 +8673,7 @@ function _trmvIR(d){var r1=(d.reconhecimento1||{}).acertos,r2=(d.reconhecimento2
             html += '<td style="padding:4px;">' + l.tipo + '</td>';
             html += '<td style="padding:4px;text-align:center;">' + l.saldoTotal + '</td>';
             html += '<td style="padding:4px;text-align:center;font-weight:bold;color:#2e7d32;">' + l.compradoVendas + '</td>';
+            html += '<td style="padding:4px;text-align:center;font-size:10px;">' + l.ultimaCompra + '</td>';
             html += '<td style="padding:4px;text-align:center;">' + l.pagoRastreado + '</td>';
             html += '<td style="padding:4px;text-align:center;color:#777;">' + l.cortesiaEstim + '</td>';
             html += '<td style="padding:4px;font-size:10px;color:' + mapCor[l.cor] + ';">' + l.motivo + '</td>';
