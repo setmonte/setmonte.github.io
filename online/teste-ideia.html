@@ -365,6 +365,84 @@ function blobToBase64(blob) {
     });
 }
 
+// ===== ENVIO DO AUDIO EM PARTES (dez/2026) =====
+// O servidor (Lambda URL) recusa qualquer envio acima de 6 MB, sem nem registrar no log.
+// Um IDEIA de 10 min gera ~4,9 MB de audio (~6,5 MB em base64) e era recusado: o paciente via
+// erro e o audio se perdia (caso real em 05/12/2026). Agora o audio e cortado em partes de
+// ~3 MB (~4 MB em base64, com folga) e cada parte vai separada, com ate 3 tentativas.
+// O servidor junta as partes na ordem e grava UM arquivo no S3 (o painel nao muda).
+// Audio pequeno (ate 1 parte) vai do jeito antigo, numa requisicao so.
+var TAMANHO_PARTE_AUDIO = 3 * 1024 * 1024;
+
+// Envia uma requisicao ao /transcribe-audio com ate 3 tentativas (backoff 0.8s, 1.6s).
+// Retorna { data, status, erroRede }.
+async function _postAudioComRetry(corpo) {
+    var data = null, status = 0, erroRede = false, t = 0;
+    while (t < 3) {
+        t++;
+        try {
+            var resp = await fetch(API_URL + '/transcribe-audio', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(corpo)
+            });
+            status = resp.status;
+            try { data = await resp.json(); } catch (eJson) { data = null; }
+            if (resp.ok && data && (data.ok || data.s3Key)) return { data: data, status: status, erroRede: false };
+            // 409 = faltou parte (quem chamou reenvia); 400 = pedido invalido: nao adianta repetir.
+            if (status === 409 || status === 400) return { data: data, status: status, erroRede: false };
+            erroRede = false;
+        } catch (eRede) {
+            erroRede = true;
+            data = null;
+        }
+        if (t < 3) { await new Promise(function(r) { setTimeout(r, 800 * t); }); }
+    }
+    return { data: data, status: status, erroRede: erroRede };
+}
+
+// Envia o audio inteiro (cortando em partes se precisar). Retorna { ok, s3Key, erroRede, partes, enviadas }.
+async function _enviarAudioParaPainel(audioBlob) {
+    var sid = (sessionInfo && sessionInfo.sessionId) ? sessionInfo.sessionId : '';
+    var mime = audioMimeType || 'audio/webm';
+    var total = Math.ceil(audioBlob.size / TAMANHO_PARTE_AUDIO);
+    if (total <= 1) {
+        var b64 = await blobToBase64(audioBlob);
+        var r1 = await _postAudioComRetry({ audioBase64: b64, sessionId: sid, mimeType: mime, apenasSalvar: true });
+        var ok1 = !!(r1.data && (r1.data.ok || r1.data.s3Key));
+        return { ok: ok1, s3Key: ok1 ? (r1.data.s3Key || '') : '', erroRede: r1.erroRede, partes: 1, enviadas: ok1 ? 1 : 0 };
+    }
+    // Sem sessionId nao da para juntar as partes no servidor.
+    if (!sid) { return { ok: false, s3Key: '', erroRede: false, partes: total, enviadas: 0 }; }
+
+    // Envia UMA parte (indice i). Retorna o resultado de _postAudioComRetry.
+    async function enviarParte(i) {
+        var pedaco = audioBlob.slice(i * TAMANHO_PARTE_AUDIO, Math.min((i + 1) * TAMANHO_PARTE_AUDIO, audioBlob.size), mime);
+        var b64p = await blobToBase64(pedaco);
+        return await _postAudioComRetry({ audioBase64: b64p, sessionId: sid, mimeType: mime, apenasSalvar: true, parteIndex: i, parteTotal: total });
+    }
+
+    var enviadas = 0;
+    for (var i = 0; i < total - 1; i++) {
+        document.getElementById('progressText').textContent = 'Enviando \u00e1udio ao painel... (parte ' + (i + 1) + ' de ' + total + ')';
+        var rp = await enviarParte(i);
+        if (!(rp.data && rp.data.ok)) { return { ok: false, s3Key: '', erroRede: rp.erroRede, partes: total, enviadas: enviadas }; }
+        enviadas++;
+    }
+    // Ultima parte: o servidor junta tudo. Se responder que faltou alguma (409), reenvia e tenta de novo (1 vez).
+    document.getElementById('progressText').textContent = 'Enviando \u00e1udio ao painel... (parte ' + total + ' de ' + total + ')';
+    var rUlt = await enviarParte(total - 1);
+    if (rUlt.status === 409 && rUlt.data && rUlt.data.faltando && rUlt.data.faltando.length) {
+        for (var k = 0; k < rUlt.data.faltando.length; k++) {
+            var idxF = rUlt.data.faltando[k];
+            if (idxF >= 0 && idxF < total - 1) { await enviarParte(idxF); }
+        }
+        rUlt = await enviarParte(total - 1);
+    }
+    var okU = !!(rUlt.data && rUlt.data.ok && rUlt.data.s3Key);
+    return { ok: okU, s3Key: okU ? rUlt.data.s3Key : '', erroRede: rUlt.erroRede, partes: total, enviadas: okU ? total : enviadas };
+}
+
 // ===== ESCOLHA DO MELHOR FORMATO DE AUDIO SUPORTADO =====
 // Nem todo navegador grava webm/opus (o Safari/iOS, por exemplo, historicamente nao grava).
 // Testamos a lista em ordem de preferencia e usamos o primeiro que o navegador suportar.
@@ -831,7 +909,11 @@ async function finalizarTeste() {
         return;
     }
 
-    var audioBase64 = await blobToBase64(audioBlob);
+    // Plano B (audio inline no registro de erro): so cabe se for pequeno. O banco aceita ~400 KB
+    // por registro; acima disso o registro inteiro era recusado e o caso sumia sem rastro.
+    // Agora: audio pequeno vai junto; audio grande NAO vai, mas o registro de erro e salvo sempre.
+    var audioBase64 = '';
+    if (audioBlob.size <= 250 * 1024) { audioBase64 = await blobToBase64(audioBlob); }
 
     document.getElementById('progressFill').style.width = '40%';
     document.getElementById('progressText').textContent = 'Enviando \u00e1udio ao painel...';
@@ -845,33 +927,18 @@ async function finalizarTeste() {
     // no inicio do teste; processar/reprocessar no painel nao cobra de novo.
     var audioS3Key = '';
     try {
-        // Envia o audio para o painel (so salva no S3), com ate 3 tentativas para erro de rede.
-        var _dataSalvar = null;
-        var _respSalvar = null;
-        var _tentSalvar = 0;
-        var _erroRedeSalvar = false;
-        while (_tentSalvar < 3 && !_dataSalvar) {
-            _tentSalvar++;
-            try {
-                _respSalvar = await fetch(API_URL + '/transcribe-audio', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ audioBase64: audioBase64, sessionId: sessionInfo.sessionId || '', mimeType: audioMimeType || 'audio/webm', apenasSalvar: true })
-                });
-                _dataSalvar = await _respSalvar.json();
-            } catch (eRedeS) {
-                _erroRedeSalvar = true;
-                _dataSalvar = null;
-                if (_tentSalvar < 3) { await new Promise(function(r){ setTimeout(r, 800 * _tentSalvar); }); }
-            }
-        }
-        // Se nem salvar o audio deu certo (rede), preserva o audio inline e avisa para refazer.
-        if (!_dataSalvar || !(_dataSalvar.ok || _dataSalvar.s3Key)) {
-            await salvarResultadoErro(_erroRedeSalvar ? 'Falha de rede ao enviar o audio (3 tentativas)' : 'Nao foi possivel enviar o audio ao painel', '', audioBase64);
+        // Envia o audio para o painel (so salva no S3). Audio grande vai em partes de ~3 MB,
+        // cada uma com ate 3 tentativas (ver _enviarAudioParaPainel).
+        var _envio = await _enviarAudioParaPainel(audioBlob);
+        // Se nem salvar o audio deu certo, registra o erro (com audio inline so se for pequeno) e avisa.
+        if (!_envio.ok) {
+            var _motivo = (_envio.erroRede ? 'Falha de rede ao enviar o audio (3 tentativas)' : 'Nao foi possivel enviar o audio ao painel') +
+                ' - partes enviadas: ' + _envio.enviadas + ' de ' + _envio.partes + ' - tamanho: ' + Math.round(audioBlob.size / 1024) + ' KB';
+            await salvarResultadoErro(_motivo, '', audioBase64);
             document.getElementById('progressText').textContent = 'Falha de conexao ao enviar. Os dados foram salvos; tente refazer o teste.';
             return;
         }
-        audioS3Key = _dataSalvar.s3Key || '';
+        audioS3Key = _envio.s3Key || '';
 
         document.getElementById('progressFill').style.width = '90%';
         document.getElementById('progressText').textContent = 'Finalizando...';
@@ -897,6 +964,7 @@ async function finalizarTeste() {
         console.error('Erro ao enviar audio:', erro);
         document.getElementById('progressText').textContent = 'Erro ao enviar. Salvando dados...';
         // Preserva o audio inline como fallback para o painel poder processar depois.
+        // Preserva o audio inline apenas se for pequeno (audioBase64 fica vazio para audio grande).
         await salvarResultadoErro(erro && erro.message ? erro.message : 'Erro ao enviar o audio', audioS3Key, audioS3Key ? '' : audioBase64);
         setTimeout(function() {
             trocarTela('tela-fim');

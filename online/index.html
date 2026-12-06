@@ -16387,14 +16387,11 @@ function _trmvIR(d){var r1=(d.reconhecimento1||{}).acertos,r2=(d.reconhecimento2
       var btn = document.getElementById('btnReprocIdeia' + idx);
       if (btn) { btn.disabled = true; btn.textContent = 'Processando...'; }
       try {
-        // 1. Recuperar o audio: primeiro tenta o base64 inline (fallback); senao busca no S3.
-        var audioB64 = d.audioBase64 || '';
-        if (!audioB64 && d.audioS3Key) {
-          var audioResp = await fetch(API_URL + '/get-audio?key=' + encodeURIComponent(d.audioS3Key));
-          var audioData = await audioResp.json();
-          audioB64 = audioData.audioBase64 || '';
-        }
-        if (!audioB64) { throw new Error('Audio nao encontrado (nem inline nem no servidor S3).'); }
+        // 1. Recuperar o audio. Se estiver no S3, NAO baixa: manda so a chave e o servidor le o
+        // audio direto do S3 (dez/2026). Baixar e reenviar um audio de 10 min passava do limite de
+        // 6 MB do servidor. O base64 inline so e usado quando nao ha copia no S3 (registros antigos).
+        var audioB64 = d.audioS3Key ? '' : (d.audioBase64 || '');
+        if (!audioB64 && !d.audioS3Key) { throw new Error('Audio nao encontrado (nem inline nem no servidor S3).'); }
 
         // 2. Transcrever com Whisper - RETRY de ate 3 tentativas (padrao TFLOD).
         // A IA as vezes falha por congestionamento momentaneo; tentar de novo antes de desistir.
@@ -16407,9 +16404,10 @@ function _trmvIR(d){var r1=(d.reconhecimento1||{}).acertos,r2=(d.reconhecimento2
             var trResp = await fetch(API_URL + '/transcribe-audio', {
               method: 'POST',
               headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({ audioBase64: audioB64, sessionId: r.sessionId || '' })
+              body: JSON.stringify(audioB64 ? { audioBase64: audioB64, sessionId: r.sessionId || '' } : { s3Key: d.audioS3Key, sessionId: r.sessionId || '' })
             });
             var trData = await trResp.json();
+            if (trResp.status === 404) { throw new Error('Audio nao encontrado no servidor S3.'); }
             transcricao = (typeof trData.text === 'string') ? trData.text : '';
           } catch(eRede) {
             ultimoErroRede = true;
