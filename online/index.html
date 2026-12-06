@@ -1839,6 +1839,12 @@
 
             <!-- SUB-ABA: Monitor -->
             <div id="adminSub_monitor" class="admin-sub-content" style="display:none;">
+          <!-- Tentativas de Burla (banco de tentativas, ultimos 7 dias) -->
+          <div id="adminTentativasCard" style="background:#f3e5f5;border:2px solid #6a1b9a;border-radius:10px;padding:15px;margin:10px 0;">
+            <p style="font-size:13px;font-weight:bold;color:#6a1b9a;margin-bottom:8px;">&#128737; Tentativas de Burla (ultimos 7 dias)</p>
+            <div id="adminTentativasContent" style="font-size:12px;color:#555;line-height:1.6;">Carregando...</div>
+          </div>
+
           <!-- Monitor de Atividade (Alertas) -->
           <div id="adminAlertasCard" style="background:#fff8e1;border:2px solid #f57f17;border-radius:10px;padding:15px;margin:10px 0;">
             <p style="font-size:13px;font-weight:bold;color:#f57f17;margin-bottom:8px;">&#128680; Monitor de Atividade</p>
@@ -4692,6 +4698,7 @@ function _trmvIR(d){var r1=(d.reconhecimento1||{}).acertos,r2=(d.reconhecimento2
         carregarSaldoApi();
         carregarVendas();
         carregarAlertasAdmin();
+        if (typeof carregarTentativasBurla === 'function') carregarTentativasBurla();
         if (typeof carregarProtecaoCreditos === 'function') carregarProtecaoCreditos();
         carregarRankingUso();
         verificarVendasNovas();
@@ -7444,6 +7451,88 @@ function _trmvIR(d){var r1=(d.reconhecimento1||{}).acertos,r2=(d.reconhecimento2
         vivo += '<p style="color:#c62828;">Nao foi possivel verificar a situacao atual: ' + _protEsc(e.message) + '</p>';
       }
       el.innerHTML = h + vivo;
+    }
+
+    // ===== TENTATIVAS DE BURLA (banco de tentativas do servidor, so os ultimos 7 dias) =====
+    // Le os registros "tentativa-burla" gravados pelo servidor (so o admin logado consegue ler).
+    // Graves (vermelho): conta parecida pedindo bonus, uso de login de outra pessoa, tentativa de ler logs do admin.
+    // Informativos: acesso de admin recusado (pode ser a propria sessao expirada) e pedidos sem login (observacao).
+    async function carregarTentativasBurla() {
+      var el = document.getElementById('adminTentativasContent');
+      var card = document.getElementById('adminTentativasCard');
+      if (!el || !card) return;
+      function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function(c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+      var ROT = {
+        'bonus-conta-parecida': { nome: 'Conta parecida pedindo bonus', grave: true },
+        'identidade-divergente': { nome: 'Usou o login de uma pessoa com o e-mail de outra', grave: true },
+        'get-results-bloqueado': { nome: 'Tentou ler logs ou caixa do admin sem login', grave: true },
+        'admin-negado': { nome: 'Rota de admin recusada (pode ser a sua sessao expirada)', grave: false },
+        'identidade-sem-token': { nome: 'Pedidos sem login (observacao)', grave: false }
+      };
+      try {
+        var resp = await fetch(API_URL + '/get-results?email=admin-log@sistema&tipo=tentativa-burla');
+        if (!resp.ok) { el.innerHTML = '<span style="color:#999;">Nao foi possivel carregar. Saia e entre de novo como admin.</span>'; return; }
+        var dados = await resp.json();
+        var corte = Date.now() - 7 * 24 * 3600 * 1000;
+        var itens = (dados.results || []).filter(function(r) { var t = Date.parse(r.date); return !isNaN(t) && t >= corte; });
+        var graves = [], infos = [], obs = {};
+        var qtdGraves = 0;
+        itens.forEach(function(r) {
+          var d = r.data || {};
+          var cat = d.categoria || '';
+          var n = r.contagem || 1;
+          var cfg = ROT[cat] || { nome: cat || 'Outro', grave: true };
+          if (cat === 'identidade-sem-token') { obs[d.motivo || '-'] = (obs[d.motivo || '-'] || 0) + n; return; }
+          var linha = { quando: r.date, cat: cat, nome: cfg.nome, n: n, d: d };
+          if (cfg.grave) { graves.push(linha); qtdGraves += n; } else { infos.push(linha); }
+        });
+        function ordenar(a, b) { return Date.parse(b.quando) - Date.parse(a.quando); }
+        graves.sort(ordenar); infos.sort(ordenar);
+        function dataBR(s) { try { return new Date(s).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo' }); } catch (e) { return s; } }
+        function tabela(lista, max) {
+          var h = '<table style="width:100%;border-collapse:collapse;font-size:11px;"><tr style="background:#6a1b9a;color:#fff;"><th style="padding:4px;text-align:left;">Quando</th><th style="padding:4px;text-align:left;">O que</th><th style="padding:4px;text-align:left;">Quem / detalhe</th><th style="padding:4px;text-align:left;">IP</th></tr>';
+          lista.slice(0, max).forEach(function(l) {
+            var d = l.d;
+            var det = esc(d.email || '-');
+            if (d.similarA) det += ' &#8776; ' + esc(d.similarA);
+            if (d.score != null) det += ' (' + esc(d.score) + '%)';
+            if (d.motivo) det += '<br><span style="color:#777;">' + esc(d.motivo) + '</span>';
+            if (d.desfecho) det += ' <b>' + esc(d.desfecho) + '</b>';
+            h += '<tr style="border-bottom:1px solid #e1bee7;"><td style="padding:4px;white-space:nowrap;">' + dataBR(l.quando) + '</td>';
+            h += '<td style="padding:4px;">' + esc(l.nome) + (l.n > 1 ? ' <b>(' + l.n + 'x)</b>' : '') + '</td>';
+            h += '<td style="padding:4px;word-break:break-all;">' + det + '</td>';
+            h += '<td style="padding:4px;font-size:10px;word-break:break-all;">' + esc(d.ip || '-') + '</td></tr>';
+          });
+          return h + '</table>' + (lista.length > max ? '<p style="color:#999;font-size:10px;">Mostrando ' + max + ' de ' + lista.length + ' registros.</p>' : '');
+        }
+        var h = '';
+        if (qtdGraves > 0) {
+          card.style.background = '#ffebee'; card.style.borderColor = '#c62828';
+          h += '<p style="font-weight:bold;color:#c62828;font-size:13px;margin-bottom:6px;">&#9888; ' + qtdGraves + ' ocorrencia(s) para conferir nos ultimos 7 dias</p>';
+          h += tabela(graves, 30);
+        } else {
+          card.style.background = '#e8f5e9'; card.style.borderColor = '#2e7d32';
+          h += '<p style="font-weight:bold;color:#2e7d32;margin-bottom:4px;">&#10003; Nenhuma tentativa de burla registrada nos ultimos 7 dias.</p>';
+        }
+        if (infos.length > 0) {
+          h += '<details style="margin-top:8px;"><summary style="cursor:pointer;color:#6a1b9a;font-weight:600;">Informativos: ' + infos.length + ' registro(s) de acesso de admin recusado</summary>' + tabela(infos, 20) + '</details>';
+        }
+        var chavesObs = Object.keys(obs);
+        if (chavesObs.length > 0) {
+          var partes = chavesObs.map(function(k) { return esc(k) + ': ' + obs[k]; });
+          h += '<p style="font-size:10px;color:#777;margin-top:8px;">Observacao (nao e alerta): pedidos sem login nos 7 dias &mdash; ' + partes.join(' | ') + '. Em geral sao pacientes usando links de teste.</p>';
+        }
+        h += '<p style="font-size:10px;color:#999;margin-top:6px;">O registro funciona desde a publicacao da seguranca de 05/12/2026. Copia mensal: exportar-tentativas.ps1 (pasta lambda).</p>';
+        el.innerHTML = h;
+        // Selo de alerta no botao "Monitor" (so quando ha algo grave).
+        var btn = document.querySelector('button[onclick="adminSubTab(\'monitor\')"]');
+        if (btn) {
+          if (!btn.getAttribute('data-rotulo')) btn.setAttribute('data-rotulo', btn.textContent);
+          btn.innerHTML = esc(btn.getAttribute('data-rotulo')) + (qtdGraves > 0 ? ' <span style="background:#c62828;color:#fff;border-radius:10px;padding:1px 7px;font-size:10px;font-weight:bold;">' + qtdGraves + '</span>' : '');
+        }
+      } catch (e) {
+        el.innerHTML = '<span style="color:#999;">Erro ao carregar: ' + esc(e.message) + '</span>';
+      }
     }
 
     // ===== MONITOR DE ATIVIDADE (ALERTAS ADMIN) =====
