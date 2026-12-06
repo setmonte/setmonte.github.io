@@ -1971,6 +1971,11 @@
 
             <!-- SUB-ABA: Creditos -->
             <div id="adminSub_creditos" class="admin-sub-content" style="display:none;">
+          <!-- Entradas (vendas de creditos): por mes e acumulado no ano. Recolhido; carrega ao abrir. -->
+          <details id="adminEntradasCard" ontoggle="if(this.open){carregarEntradasMensais();}" style="background:#e0f7fa;border:2px solid #00838f;border-radius:10px;padding:12px 15px;margin:10px 0;">
+            <summary style="cursor:pointer;font-size:13px;font-weight:bold;color:#00838f;">&#128181; Entradas (vendas de creditos) &mdash; por mes e acumulado no ano <span style="font-weight:normal;font-size:11px;color:#777;">(clique para abrir)</span></summary>
+            <div id="adminEntradasContent" style="font-size:12px;color:#555;margin-top:10px;">Carregando...</div>
+          </details>
           <div style="background:#e8f5e9;border:2px solid #2e7d32;border-radius:10px;padding:15px;margin:10px 0;">
             <p style="font-size:13px;font-weight:bold;color:#2e7d32;margin-bottom:8px;">💰 Adicionar Créditos</p>
             <div class="form-row">
@@ -7469,6 +7474,120 @@ function _trmvIR(d){var r1=(d.reconhecimento1||{}).acertos,r2=(d.reconhecimento2
       el.innerHTML = vivo + _detalheHist;
     }
 
+    // ===== ENTRADAS (vendas de creditos): por mes e acumulado no ano =====
+    // Usa as vendas ja registradas (as mesmas de "Ultimas Vendas"): data, comprador, teste, creditos, valor.
+    // Valores BRUTOS: nao desconta taxa do Mercado Pago nem devolucoes; creditos dados de cortesia nao entram.
+    var _ENT_MESES = ['Janeiro', 'Fevereiro', 'Marco', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'];
+    function _entReais(v) { return 'R$ ' + Number(v || 0).toFixed(2).replace('.', ',').replace(/\B(?=(\d{3})+(?!\d))/g, '.'); }
+    function _entSP(ts) {
+      var o = { ano: 0, mes: 0 };
+      new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo', year: 'numeric', month: '2-digit' }).formatToParts(new Date(ts)).forEach(function(x) {
+        if (x.type === 'year') o.ano = parseInt(x.value, 10); if (x.type === 'month') o.mes = parseInt(x.value, 10);
+      });
+      return o;
+    }
+    async function carregarEntradasMensais() {
+      var el = document.getElementById('adminEntradasContent');
+      if (!el) return;
+      el.innerHTML = 'Carregando...';
+      try {
+        var resp = await fetch(API_URL + '/get-vendas?todas=1&email=' + encodeURIComponent(currentUser));
+        if (!resp.ok) { el.innerHTML = '<span style="color:#999;">Nao foi possivel carregar. Saia e entre de novo como admin.</span>'; return; }
+        var data = await resp.json();
+        var vendas = [];
+        (data.vendas || []).forEach(function(v) {
+          var d = v.data || {}; var ts = Date.parse(v.date);
+          if (isNaN(ts)) return;
+          var sp = _entSP(ts);
+          var valor = parseFloat(String(d.valor == null ? 0 : d.valor).replace(',', '.')); if (isNaN(valor)) valor = 0;
+          vendas.push({ ts: ts, ano: sp.ano, mes: sp.mes, valor: valor, creditos: parseInt(d.creditos, 10) || 0, teste: String(d.teste || '-').toUpperCase(), comprador: String(d.comprador || '') });
+        });
+        window._entradasVendas = vendas;
+        _renderEntradas();
+      } catch (e) {
+        el.innerHTML = '<span style="color:#999;">Erro ao carregar: ' + String(e.message || e) + '</span>';
+      }
+    }
+    function _renderEntradas(anoSel) {
+      var el = document.getElementById('adminEntradasContent');
+      if (!el) return;
+      var vendas = window._entradasVendas || [];
+      function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function(c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+      var agora = _entSP(Date.now());
+      var anos = {}; vendas.forEach(function(v) { anos[v.ano] = true; }); anos[agora.ano] = true;
+      var listaAnos = Object.keys(anos).map(Number).sort(function(a, b) { return b - a; });
+      var ano = anoSel ? parseInt(anoSel, 10) : agora.ano; if (!anos[ano]) ano = agora.ano;
+      var meses = []; for (var i = 0; i < 12; i++) meses.push({ n: 0, cred: 0, val: 0 });
+      var porTeste = {};
+      var totAno = { n: 0, cred: 0, val: 0 };
+      vendas.forEach(function(v) {
+        if (v.ano !== ano) return;
+        var m = meses[v.mes - 1]; m.n++; m.cred += v.creditos; m.val += v.valor;
+        totAno.n++; totAno.cred += v.creditos; totAno.val += v.valor;
+        var t = porTeste[v.teste] || (porTeste[v.teste] = { n: 0, cred: 0, val: 0 }); t.n++; t.cred += v.creditos; t.val += v.valor;
+      });
+      var ultimoMes = (ano === agora.ano) ? agora.mes : 12;
+      var primeiroMesVenda = 0; for (var pm = 0; pm < 12; pm++) { if (meses[pm].n > 0) { primeiroMesVenda = pm + 1; break; } }
+      var mesesPassados = Math.max(1, ultimoMes - (primeiroMesVenda || 1) + 1); // conta so a partir do mes da 1a venda do ano
+      var melhor = -1, melhorVal = 0; meses.forEach(function(m, i) { if (m.val > melhorVal) { melhorVal = m.val; melhor = i; } });
+      var atual = (ano === agora.ano) ? meses[agora.mes - 1] : null;
+      var anterior = (ano === agora.ano && agora.mes > 1) ? meses[agora.mes - 2] : null;
+      var varAtual = (atual && anterior && anterior.val > 0) ? Math.round((atual.val - anterior.val) / anterior.val * 100) : null;
+      function caixa(rot, val, sub, cor) { return '<div style="flex:1;min-width:130px;background:#fff;border:1px solid #b2ebf2;border-radius:8px;padding:8px 10px;"><div style="font-size:10px;color:#777;">' + rot + '</div><div style="font-size:16px;font-weight:bold;color:' + (cor || '#00838f') + ';">' + val + '</div>' + (sub ? '<div style="font-size:10px;color:#777;">' + sub + '</div>' : '') + '</div>'; }
+      var h = '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:10px;"><label style="font-size:12px;">Ano: <select onchange="_renderEntradas(this.value)" style="padding:3px 6px;">' +
+        listaAnos.map(function(a) { return '<option value="' + a + '"' + (a === ano ? ' selected' : '') + '>' + a + '</option>'; }).join('') + '</select></label>' +
+        '<button class="btn" style="padding:5px 12px;font-size:11px;background:#00838f;color:#fff;" onclick="baixarEntradasCSV(' + ano + ')">&#11015; Baixar planilha (CSV)</button>' +
+        '<button class="btn" style="padding:5px 12px;font-size:11px;background:#607d8b;color:#fff;" onclick="carregarEntradasMensais()">Atualizar</button></div>';
+      h += '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px;">' +
+        caixa('Entrada no ano ' + ano, _entReais(totAno.val), totAno.n + ' venda(s) &bull; ' + totAno.cred + ' credito(s)') +
+        (atual ? caixa('Mes atual (' + _ENT_MESES[agora.mes - 1] + ')', _entReais(atual.val), atual.n + ' venda(s)' + (varAtual !== null ? ' &bull; ' + (varAtual >= 0 ? '+' : '') + varAtual + '% vs mes anterior' : ''), varAtual !== null && varAtual < 0 ? '#c62828' : '#2e7d32') : '') +
+        caixa('Media por mes', _entReais(totAno.val / mesesPassados), 'desde a 1a venda do ano (' + mesesPassados + ' mes(es))') +
+        caixa('Ticket medio', _entReais(totAno.n ? totAno.val / totAno.n : 0), 'por venda') +
+        '</div>';
+      h += '<table style="width:100%;border-collapse:collapse;font-size:11px;"><tr style="background:#00838f;color:#fff;"><th style="padding:5px;text-align:left;">Mes</th><th style="padding:5px;">Vendas</th><th style="padding:5px;">Creditos</th><th style="padding:5px;text-align:right;">Entrada</th><th style="padding:5px;text-align:right;">Acumulado no ano</th><th style="padding:5px;">vs mes anterior</th></tr>';
+      var acum = 0;
+      meses.forEach(function(m, i) {
+        var futuro = (ano === agora.ano && i + 1 > agora.mes);
+        acum += m.val;
+        var v = '-';
+        if (!futuro && i > 0 && meses[i - 1].val > 0) { var pc = Math.round((m.val - meses[i - 1].val) / meses[i - 1].val * 100); v = '<span style="color:' + (pc >= 0 ? '#2e7d32' : '#c62828') + ';">' + (pc >= 0 ? '+' : '') + pc + '%</span>'; }
+        var dest = (ano === agora.ano && i + 1 === agora.mes) ? 'background:#b2ebf2;font-weight:bold;' : (i === melhor ? 'background:#e8f5e9;' : '');
+        h += '<tr style="border-bottom:1px solid #b2ebf2;' + dest + (futuro ? 'color:#aaa;' : '') + '"><td style="padding:4px 5px;">' + _ENT_MESES[i] + (i === melhor ? ' &#11088;' : '') + '</td><td style="padding:4px;text-align:center;">' + (futuro ? '-' : m.n) + '</td><td style="padding:4px;text-align:center;">' + (futuro ? '-' : m.cred) + '</td><td style="padding:4px 5px;text-align:right;">' + (futuro ? '-' : _entReais(m.val)) + '</td><td style="padding:4px 5px;text-align:right;">' + (futuro ? '-' : _entReais(acum)) + '</td><td style="padding:4px;text-align:center;">' + (futuro ? '-' : v) + '</td></tr>';
+      });
+      h += '<tr style="background:#006064;color:#fff;font-weight:bold;"><td style="padding:5px;">TOTAL ' + ano + '</td><td style="padding:5px;text-align:center;">' + totAno.n + '</td><td style="padding:5px;text-align:center;">' + totAno.cred + '</td><td style="padding:5px;text-align:right;">' + _entReais(totAno.val) + '</td><td style="padding:5px;text-align:right;">' + _entReais(totAno.val) + '</td><td></td></tr></table>';
+      var nomes = Object.keys(porTeste).sort(function(a, b) { return porTeste[b].val - porTeste[a].val; });
+      if (nomes.length > 0) {
+        h += '<details style="margin-top:10px;"><summary style="cursor:pointer;color:#00838f;font-weight:600;">Por teste em ' + ano + ' (' + nomes.length + ')</summary><table style="width:100%;border-collapse:collapse;font-size:11px;margin-top:6px;"><tr style="background:#00838f;color:#fff;"><th style="padding:4px;text-align:left;">Teste</th><th style="padding:4px;">Vendas</th><th style="padding:4px;">Creditos</th><th style="padding:4px;text-align:right;">Entrada</th><th style="padding:4px;">% do ano</th></tr>';
+        nomes.forEach(function(k) { var t = porTeste[k]; h += '<tr style="border-bottom:1px solid #b2ebf2;"><td style="padding:3px 4px;">' + esc(k) + '</td><td style="padding:3px;text-align:center;">' + t.n + '</td><td style="padding:3px;text-align:center;">' + t.cred + '</td><td style="padding:3px 4px;text-align:right;">' + _entReais(t.val) + '</td><td style="padding:3px;text-align:center;">' + (totAno.val > 0 ? Math.round(t.val / totAno.val * 100) : 0) + '%</td></tr>'; });
+        h += '</table></details>';
+      }
+      h += '<p style="font-size:10px;color:#777;margin-top:8px;">Valores brutos das vendas registradas (nao descontam taxa do Mercado Pago nem devolucoes). Creditos dados de cortesia pelo admin nao entram. Mes pelo horario de Brasilia.</p>';
+      el.innerHTML = h;
+    }
+    // Baixa a planilha do ano (CSV com ponto e virgula, abre direto no Excel/Google Planilhas).
+    function baixarEntradasCSV(ano) {
+      var vendas = (window._entradasVendas || []).filter(function(v) { return v.ano === ano; });
+      function num(n) { return Number(n || 0).toFixed(2).replace('.', ','); }
+      var L = ['Mes;Vendas;Creditos;Entrada (R$);Acumulado no ano (R$)'];
+      var acum = 0, tN = 0, tC = 0;
+      for (var m = 1; m <= 12; m++) {
+        var dm = vendas.filter(function(v) { return v.mes === m; });
+        var val = 0, cr = 0; dm.forEach(function(v) { val += v.valor; cr += v.creditos; });
+        acum += val; tN += dm.length; tC += cr;
+        L.push(_ENT_MESES[m - 1] + ';' + dm.length + ';' + cr + ';' + num(val) + ';' + num(acum));
+      }
+      L.push('TOTAL ' + ano + ';' + tN + ';' + tC + ';' + num(acum) + ';' + num(acum));
+      L.push(''); L.push('Por teste;Vendas;Creditos;Entrada (R$)');
+      var pt = {}; vendas.forEach(function(v) { var t = pt[v.teste] || (pt[v.teste] = { n: 0, c: 0, v: 0 }); t.n++; t.c += v.creditos; t.v += v.valor; });
+      Object.keys(pt).sort(function(a, b) { return pt[b].v - pt[a].v; }).forEach(function(k) { L.push(k + ';' + pt[k].n + ';' + pt[k].c + ';' + num(pt[k].v)); });
+      L.push(''); L.push('Detalhe das vendas;Comprador;Teste;Creditos;Valor (R$)');
+      vendas.slice().sort(function(a, b) { return a.ts - b.ts; }).forEach(function(v) {
+        L.push(new Date(v.ts).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo' }) + ';' + String(v.comprador).replace(/;/g, ',') + ';' + v.teste + ';' + v.creditos + ';' + num(v.valor));
+      });
+      var blob = new Blob(['\uFEFF' + L.join('\r\n')], { type: 'text/csv;charset=utf-8;' });
+      var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'entradas-' + ano + '.csv';
+      document.body.appendChild(a); a.click(); document.body.removeChild(a);
+    }
     // ===== TENTATIVAS DE BURLA (banco de tentativas do servidor, so os ultimos 7 dias) =====
     // Le os registros "tentativa-burla" gravados pelo servidor (so o admin logado consegue ler).
     // Graves (vermelho): conta parecida pedindo bonus, uso de login de outra pessoa, tentativa de ler logs do admin.
