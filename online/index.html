@@ -1853,7 +1853,7 @@
 
           <!-- Protecao de Creditos (1 credito = 1 teste) - memoria do incidente de 14/11/2026 -->
           <div id="adminProtecaoCreditosCard" style="background:#fff;border:2px solid #c62828;border-radius:10px;padding:15px;margin:10px 0;">
-            <p style="font-size:13px;font-weight:bold;color:#c62828;margin-bottom:8px;">&#128737; Protecao de Creditos (1 credito = 1 teste)</p>
+            <p id="adminProtecaoCreditosTitulo" style="font-size:13px;font-weight:bold;color:#c62828;margin-bottom:8px;">&#128737; Protecao de Creditos (1 credito = 1 teste)</p>
             <div id="adminProtecaoCreditosContent" style="font-size:12px;color:#555;line-height:1.6;">Carregando...</div>
           </div>
           <!-- Ultimas Vendas -->
@@ -7380,7 +7380,9 @@ function _trmvIR(d){var r1=(d.reconhecimento1||{}).acertos,r2=(d.reconhecimento2
         h += '<tr style="border-bottom:1px solid #eee;"><td style="padding:3px 4px;white-space:nowrap;">' + x.q + '</td><td style="padding:3px 4px;word-break:break-all;">' + _protEsc(x.u) + '</td><td style="padding:3px 4px;">' + _protEsc(x.n) + '</td></tr>';
       }
       h += '</table>';
-      el.innerHTML = h + '<p style="color:#777;margin-top:8px;">Verificando situacao atual...</p>';
+      // O historico do incidente fica ARQUIVADO (recolhido): nao some, mas nao ocupa a tela. A monitoracao automatica fica em cima.
+      var _detalheHist = '<details style="margin-top:10px;"><summary style="cursor:pointer;color:#c62828;font-weight:bold;">&#128193; Historico do incidente de 14/11/2026 (arquivado - clique para ver)</summary><div style="margin-top:8px;">' + h + '</div></details>';
+      el.innerHTML = '<p style="color:#777;">Verificando situacao atual...</p>' + _detalheHist;
       // --- 2) Verificacao ao vivo ---
       var vivo = '';
       try {
@@ -7454,7 +7456,17 @@ function _trmvIR(d){var r1=(d.reconhecimento1||{}).acertos,r2=(d.reconhecimento2
       } catch (e) {
         vivo += '<p style="color:#c62828;">Nao foi possivel verificar a situacao atual: ' + _protEsc(e.message) + '</p>';
       }
-      el.innerHTML = h + vivo;
+      // Cor do card: verde quando a monitoracao nao achou nada; vermelho so se houver algum aviso real (&#9888;).
+      var _prob = (vivo.match(/&#9888;/g) || []).length + (vivo.indexOf('Nao foi possivel verificar') >= 0 ? 1 : 0);
+      var _card = document.getElementById('adminProtecaoCreditosCard');
+      var _tit = document.getElementById('adminProtecaoCreditosTitulo');
+      if (_card && _tit) {
+        var _cor = _prob === 0 ? '#2e7d32' : '#c62828';
+        _card.style.borderColor = _cor;
+        _tit.style.color = _cor;
+        _tit.innerHTML = '&#128737; Protecao de Creditos (1 credito = 1 teste)' + (_prob === 0 ? ' &mdash; &#10003; tudo normal' : ' &mdash; &#9888; ' + _prob + ' aviso(s)');
+      }
+      el.innerHTML = vivo + _detalheHist;
     }
 
     // ===== TENTATIVAS DE BURLA (banco de tentativas do servidor, so os ultimos 7 dias) =====
@@ -9088,6 +9100,8 @@ function _trmvIR(d){var r1=(d.reconhecimento1||{}).acertos,r2=(d.reconhecimento2
 
     function _catDoTipo(t) {
       var tl = (t || 'outro').toLowerCase();
+      // A Lauana (assistente de IA) e parte do SISTEMA, nao um teste: vai para os bastidores (RegSis), fora do ranking clinico.
+      if (tl.indexOf('lauana') === 0) return 'RegSis';
       // Chave detalhada de escala vinda da Lambda: 'escala:NOME'
       if (tl.indexOf('escala:') === 0) {
         var nome = tl.slice(tl.indexOf(':') + 1);
@@ -9178,7 +9192,7 @@ function _trmvIR(d){var r1=(d.reconhecimento1||{}).acertos,r2=(d.reconhecimento2
         var rs = cats['RegSis'];
         html += '<div style="margin:14px 0 4px;padding:8px 10px;background:#f5f5f5;border:1px dashed #bbb;border-radius:8px;">';
         html += '<p style="font-size:11px;font-weight:bold;color:#757575;margin-bottom:4px;">Bastidores do sistema (RegSis) - ' + rs.total + ' registros</p>';
-        html += '<p style="font-size:10px;color:#999;margin-bottom:6px;">Registros tecnicos (login, sessao, bonus, etc.). Nao sao aplicacoes clinicas.</p>';
+        html += '<p style="font-size:10px;color:#999;margin-bottom:6px;">Registros tecnicos (login, sessao, bonus, Lauana, etc.). Nao sao aplicacoes clinicas.</p>';
         var itensRs = rs.itens.slice().sort(function(a, b) { return b.qtd - a.qtd; });
         html += '<div style="font-size:11px;color:#666;">';
         itensRs.forEach(function(it) {
