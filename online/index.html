@@ -7535,11 +7535,47 @@ function _trmvIR(d){var r1=(d.reconhecimento1||{}).acertos,r2=(d.reconhecimento2
         if (infos.length > 0) {
           h += '<details style="margin-top:8px;"><summary style="cursor:pointer;color:#6a1b9a;font-weight:600;">Informativos: ' + infos.length + ' registro(s) (admin recusado, contas toleradas)</summary>' + tabela(infos, 20) + '</details>';
         }
-        var chavesObs = Object.keys(obs);
-        if (chavesObs.length > 0) {
-          var partes = chavesObs.map(function(k) { return esc(k) + ': ' + obs[k]; });
-          h += '<p style="font-size:10px;color:#777;margin-top:8px;">Observacao (nao e alerta): pedidos sem login nos 7 dias &mdash; ' + partes.join(' | ') + '. Em geral sao pacientes usando links de teste.</p>';
+        // --- Rotas em observacao (ultimos 14 dias): quais ja podem ser fechadas (semaforo) ---
+        var corte14 = Date.now() - 14 * 24 * 3600 * 1000;
+        var PREF = ['/use-credit', '/credits', '/get-results', '/save-session', '/give-bonus'];
+        var rotas = {};
+        PREF.forEach(function(p) { rotas[p] = { n: 0, link: 0, semlink: 0, tipos: {}, fechada: false }; });
+        var primeiroObs = Date.now();
+        (dados.results || []).forEach(function(r) {
+          var d = r.data || {};
+          if (d.categoria !== 'identidade-sem-token') return;
+          var t0 = Date.parse(d.date || r.date); if (!isNaN(t0) && t0 < primeiroObs) primeiroObs = t0;
+          var tl = Date.parse(r.date); if (isNaN(tl) || tl < corte14) return;
+          var mt = String(d.motivo || ''); var nn = r.contagem || 1;
+          var rota = null; PREF.forEach(function(p) { if (!rota && mt.indexOf(p) === 0) rota = p; });
+          if (!rota) return;
+          var x = rotas[rota];
+          if (mt.indexOf('modo=bloquear') >= 0) x.fechada = true;
+          x.n += nn;
+          if (rota === '/use-credit') {
+            var resto = mt.slice(rota.length);
+            if (resto.indexOf('-semlink-') === 0) { x.semlink += nn; var tp = resto.slice(9).split(' ')[0]; x.tipos[tp] = (x.tipos[tp] || 0) + nn; }
+            else if (resto.indexOf('-link-') === 0) { x.link += nn; }
+          }
+        });
+        var diasObs = Math.max(0, Math.floor((Date.now() - primeiroObs) / 86400000));
+        var linhasR = [], prontas = 0, totalR = 0;
+        function addR(nome, n, ok, msg) {
+          totalR++; if (ok) prontas++;
+          linhasR.push('<tr style="border-bottom:1px solid #e1bee7;background:' + (ok ? '#e8f5e9' : '#fff8e1') + ';"><td style="padding:4px;">' + esc(nome) + '</td><td style="padding:4px;text-align:center;">' + n + '</td><td style="padding:4px;color:' + (ok ? '#2e7d32' : '#ef6c00') + ';">' + (ok ? '&#10003; ' : '&#9679; ') + msg + '</td></tr>');
         }
+        var rb = rotas['/give-bonus'];
+        addR('Bonus de boas-vindas', rb.n, true, 'Ja fechada: so aceita quem esta logado.');
+        var ru = rotas['/use-credit'];
+        addR('Gastar credito - com link (paciente)', ru.link, true, 'Paciente com link: o servidor ja confere o dono do link (so registra se for de outro profissional).');
+        var tiposTxt = Object.keys(ru.tipos).map(function(k) { return esc(k) + ' ' + ru.tipos[k]; }).join(', ');
+        addR('Gastar credito - sem link e sem login', ru.semlink, ru.semlink === 0, ru.semlink === 0 ? 'Pode fechar.' : ru.semlink + ' uso(s) (' + tiposTxt + '). Fechar agora quebraria esses usos.');
+        [['/credits', 'Consultar saldo'], ['/get-results', 'Ler resultados'], ['/save-session', 'Criar link de teste']].forEach(function(par) {
+          var q = rotas[par[0]];
+          addR(par[1], q.n, q.n === 0, q.n === 0 ? 'Pode fechar.' : q.n + ' pedido(s) sem login (em geral pacientes por link). Ainda nao fechar.');
+        });
+        h += '<p style="font-size:11px;margin-top:10px;color:#555;"><b>Rotas em observacao (14 dias):</b> ' + prontas + ' de ' + totalR + ' prontas &mdash; observando ha ' + diasObs + ' dia(s)' + (diasObs < 14 ? ' <span style="color:#ef6c00;">(ainda cedo para decidir; aguarde completar 14 dias)</span>' : ' <span style="color:#2e7d32;">(dados suficientes)</span>') + '</p>';
+        h += '<details style="margin-top:4px;"><summary style="cursor:pointer;color:#6a1b9a;font-weight:600;font-size:11px;">Ver tabela das rotas</summary><table style="width:100%;border-collapse:collapse;font-size:11px;margin-top:6px;"><tr style="background:#6a1b9a;color:#fff;"><th style="padding:4px;text-align:left;">Rota</th><th style="padding:4px;">Pedidos sem login</th><th style="padding:4px;text-align:left;">Situacao</th></tr>' + linhasR.join('') + '</table><p style="font-size:10px;color:#777;margin-top:4px;">Voce nao precisa decidir: quando completar 14 dias, peca ao Kiro &quot;analise as rotas em observacao&quot; e ele recomenda em uma linha.</p></details>';
         h += '<p style="font-size:10px;color:#999;margin-top:6px;">O registro funciona desde a publicacao da seguranca de 05/12/2026. Copia mensal: exportar-tentativas.ps1 (pasta lambda).</p>';
         el.innerHTML = h;
         // Selo de alerta no botao "Monitor" (so quando ha algo grave).
@@ -9081,7 +9117,10 @@ function _trmvIR(d){var r1=(d.reconhecimento1||{}).acertos,r2=(d.reconhecimento2
       'login': 'RegSis', 'session': 'RegSis', 'bonus-log': 'RegSis', 'bonuslog': 'RegSis',
       'log-delete': 'RegSis', 'log-creditos': 'RegSis', 'erro-pdf': 'RegSis', 'suporte': 'RegSis',
       'suporte-resposta': 'RegSis', 'compartilhamento': 'RegSis', 'depoimento': 'RegSis',
-      'notif-sistema': 'RegSis', 'presenca': 'RegSis', '(sem tipo)': 'RegSis'
+      'notif-sistema': 'RegSis', 'presenca': 'RegSis', '(sem tipo)': 'RegSis',
+      // Logs e alertas internos (nao sao aplicacoes clinicas): sem isto caiam em "Testes de Rastreio" por padrao
+      'tentativa-burla': 'RegSis', 'email-suspeito': 'RegSis', 'suspeita-bae': 'RegSis',
+      'log-credito-suspeito': 'RegSis', 'log-credito-bloqueado': 'RegSis', 'log-mp-sem-id': 'RegSis'
     };
     // Tipos que consomem credito (pagos). Os demais sao gratuitos.
     var _TIPOS_PAGOS = { 'tecfe':1, 'bae':1, 'trmv':1, 'taav':1, 'tref':1, 'tflod':1, 'ideia':1, 'prontuario':1 };
