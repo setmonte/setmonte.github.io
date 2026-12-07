@@ -2106,7 +2106,7 @@
     ['\u00c9 uma prote\u00e7\u00e3o em duas etapas: antes de qualquer texto ir para a intelig\u00eancia artificial, um filtro troca nomes, CPFs, telefones, endere\u00e7os e valores por etiquetas an\u00f4nimas (como [PACIENTE]). A IA analisa s\u00f3 o conte\u00fado cl\u00ednico. Depois, o sistema devolve os nomes ao resultado, e o profissional v\u00ea tudo completo.',
      'O conte\u00fado cl\u00ednico \u00e9 mantido integralmente; s\u00f3 os identificadores s\u00e3o removidos.'], { m: ['home', 'painel'] });
   I('coleta_anonima', ['pesquisa', 'normatizacao', 'dado anonimo', 'coleta anonima', 'usar meus dado', 'dados anonimos para pesquisa', 'anonimo'],
-    ['Os dados do paciente que podem ser usados em pesquisa e na constru\u00e7\u00e3o das normas brasileiras dos testes s\u00e3o an\u00f4nimos: sem nome, CPF nem data de nascimento (entram s\u00f3 idade, sexo, escolaridade e o resultado). Isso ajuda a melhorar os instrumentos. \ud83d\ude0a',
+    ['Os resultados dos testes podem ser usados, de forma an\u00f4nima, em pesquisa e na constru\u00e7\u00e3o das normas brasileiras: sem nome, CPF nem data de nascimento. Junto do resultado v\u00e3o s\u00f3 idade, sexo e escolaridade, para comparar por faixa. Isso ajuda a melhorar os instrumentos. \ud83d\ude0a',
      'Junto vai o e-mail do profissional que aplicou. Ele \u00e9 coletado para uma eventual diverg\u00eancia de controle, ou seja, para confirmar quem aplicou o teste e validar os resultados.'], { m: ['home', 'painel', 'paciente'] });
   I('validade', ['validado', 'validacao', 'confiavel', 'cientifico', 'base cientifica', 'norma brasileira', 'serio', 'funcionar de verdade', 'tem validade', 'e valido', 'confiar', 'confiavel', 'pode confiar', 'e confiavel'],
     ['O site \u00e9 transparente sobre isso. As escalas s\u00e3o instrumentos de dom\u00ednio p\u00fablico, digitalizados. V\u00e1rios testes (como TREF, TAAV e BAE) s\u00e3o experimentais, sem valida\u00e7\u00e3o normativa brasileira formal, ou t\u00eam normas provis\u00f3rias, e isso aparece no manual e no relat\u00f3rio.',
@@ -2138,7 +2138,7 @@
   I('correcao', ['correcao', 'bvrt', 'correcao teste', 'calculo automatico', 'etdah', 'zscore'],
     ['Na aba Corre\u00e7\u00e3o voc\u00ea digita os escores de testes aplicados no papel (BVRT, ETDAH-PAIS e ETDAH-CriAd) e o sistema calcula Z-score, percentil e classifica\u00e7\u00e3o, e gera o PDF.'], { m: ['home', 'painel'] });
   I('conhecer', ['conhecer teste', 'experimentar', 'demonstracao', 'demo', 'testar', 'ver como', 'exemplo', 'amostra', 'so conhecer', 'teste gratis', 'quero ver', 'conhecer', 'curiosidade'],
-    ['Boa ideia! \ud83e\uddea Na p\u00e1gina inicial, o bot\u00e3o "Experimentar uma escala" abre a DASS-21 (depress\u00e3o, ansiedade e estresse) em modo demonstra\u00e7\u00e3o: voc\u00ea responde e v\u00ea o resultado na hora. Seus dados s\u00e3o usados de forma an\u00f4nima, para pesquisa e normatiza\u00e7\u00e3o.',
+    ['Boa ideia! \ud83e\uddea Na p\u00e1gina inicial, o bot\u00e3o "Experimentar uma escala" abre a DASS-21 (depress\u00e3o, ansiedade e estresse) em modo demonstra\u00e7\u00e3o: voc\u00ea responde e v\u00ea o resultado na hora. Seus resultados podem ser usados de forma an\u00f4nima, para pesquisa e normatiza\u00e7\u00e3o, sem nada que identifique voc\u00ea.',
      'Se for profissional, tamb\u00e9m pode criar o painel gratuito e testar tudo com os cr\u00e9ditos de cortesia.'], { c: ['Como entro no painel?', 'Quanto custa?'], m: ['home'] });
 
   // ---------------- contato e o Sergio ----------------
@@ -2291,7 +2291,7 @@
   add('link_usado', ['link expirar']); rem('link_validade', ['link expirar']);
   var pv = get('privacidade');
   pv.a.home = ['Os dados ficam sob responsabilidade do profissional que aplica a avalia\u00e7\u00e3o. No site, os dados cadastrados s\u00e3o protegidos e acess\u00edveis s\u00f3 por ele, e o administrador do sistema n\u00e3o acessa informa\u00e7\u00f5es de pacientes. Aqui no chat eu n\u00e3o pe\u00e7o nem guardo dados pessoais.',
-               'Os dados do paciente usados em pesquisa e normatiza\u00e7\u00e3o dos testes s\u00e3o an\u00f4nimos (sem nome nem CPF). Junto vai o e-mail do profissional que aplicou, coletado s\u00f3 para confirmar quem aplicou e validar os resultados.'];
+               'Os resultados dos testes usados em pesquisa e normatiza\u00e7\u00e3o s\u00e3o an\u00f4nimos (sem nome nem CPF). Junto vai o e-mail do profissional que aplicou, coletado s\u00f3 para confirmar quem aplicou e validar os resultados.'];
   add('privacidade', ['aparecer nome', 'vai aparecer nome']);
   add('excel_csv', ['exportar resultado', 'baixar resultado']);
   add('pacientes', ['apagar paciente', 'remover paciente', 'deletar paciente', 'editar']);
