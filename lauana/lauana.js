@@ -1,4 +1,4 @@
-/* Lauana - atendente virtual do SPM Online. Gerado por empacotar.js em 2026-12-04. Nao edite a mao. Desligar: ?semlauana na URL. */
+/* Lauana - atendente virtual do SPM Online. Gerado por empacotar.js em 2026-12-07. Nao edite a mao. Desligar: ?semlauana na URL. */
 /* lauana-nucleo.js */
 // ============================================================
 // LAUANA - NUCLEO (motor de conversa). Nao tem conhecimento aqui,
@@ -775,9 +775,17 @@
     }
     if (ok) {
       E.flow = null; E.gravados++;
+      // Recado de ERRO/PROBLEMA TECNICO (decisao do Sergio, 06/12/2026): pede desculpas, diz que
+      // sera analisado e que, SE for erro do sistema, corrige e devolve o credito. Sem prometer
+      // devolucao em todo caso e sem citar paciente ou detalhes internos.
+      var _mot = String((dados && dados.motivo) || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+      var _ehErro = tipo === 'recado' && /erro|problema tecnico|bug|falha/.test(_mot);
       var m = (tipo === 'depoimento')
         ? ['Pronto, recebi a sua avalia\u00e7\u00e3o! \ud83d\udc9a Muito obrigada. Ela passa por uma revis\u00e3o antes de aparecer no site.']
-        : ['Recado registrado! \ud83d\udc9a O S\u00e9rgio vai ler com aten\u00e7\u00e3o.', 'Se for urgente, o WhatsApp \u00e9 mais r\u00e1pido: ' + L.WHATS + '.'];
+        : _ehErro
+          ? ['Sinto muito pelo transtorno! \ud83d\ude4f Seu relato foi registrado e ser\u00e1 analisado com aten\u00e7\u00e3o. Se for um erro do nosso sistema, ele ser\u00e1 corrigido o mais breve poss\u00edvel e o cr\u00e9dito gasto ser\u00e1 devolvido \u00e0 sua conta.',
+             'Obrigada por avisar: cada relato ajuda a melhorar o site. Se for urgente, o WhatsApp \u00e9 mais r\u00e1pido: ' + L.WHATS + '.']
+          : ['Recado registrado! \ud83d\udc9a O S\u00e9rgio vai ler com aten\u00e7\u00e3o.', 'Se for urgente, o WhatsApp \u00e9 mais r\u00e1pido: ' + L.WHATS + '.'];
       return resp(m, L.chipsPadrao('home'), { id: 'gravou', neutro: true });
     }
     dados = dados || {}; dados.tipoGravacao = tipo;
@@ -2761,6 +2769,14 @@
       var nome = n.sigla, nao = 'Ainda n\u00e3o tenho essa informa\u00e7\u00e3o sobre o ' + nome + ', e prefiro n\u00e3o chutar. Veja no painel (aba dele, bot\u00e3o Manual T\u00e9cnico) ou pergunte ao S\u00e9rgio: ' + W + '.';
       L.ents.push({ id: 'auto-' + nome.toLowerCase().replace(/[^a-z0-9]/g, ''), nome: nome, nomes: [nome.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim()],
         oque: 'O ' + nome + ' \u00e9 um instrumento que apareceu h\u00e1 pouco no painel. ' + nao, extra: null, idade: nao, dur: nao, disp: nao, preco: nao, como: nao, auto: true });
+    });
+    // 2b) programas novos lidos do MANUAL (so campos seguros; o resto fica "nao sei" ate alguem escrever a mao)
+    (d.programasNovos || []).forEach(function (n) {
+      var nome = n.sigla, nao = 'Ainda n\u00e3o tenho essa informa\u00e7\u00e3o sobre o ' + nome + ', e prefiro n\u00e3o chutar. Veja o manual: ' + n.manual + ' ou pergunte ao S\u00e9rgio: ' + W + '.';
+      var nomes = [nome.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim()]; if (nomes[0].indexOf(' ') > 0) { nomes.push(nomes[0].replace(/ /g, '')); }
+      L.ents.push({ id: n.id, nome: nome, nomes: nomes,
+        oque: (n.nome ? 'O ' + nome + ' (' + n.nome + '). ' : '') + (n.oque || ('O ' + nome + ' \u00e9 um programa que entrou h\u00e1 pouco no painel.')),
+        extra: 'Mais informa\u00e7\u00f5es no manual: ' + n.manual, idade: n.idade || nao, dur: n.dur || nao, disp: nao, preco: n.preco || nao, como: nao, auto: true });
     });
     // 3) precos lidos do painel
     (d.precos || []).forEach(function (p) {
