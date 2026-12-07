@@ -3658,6 +3658,13 @@ function _trmvIR(d){var r1=(d.reconhecimento1||{}).acertos,r2=(d.reconhecimento2
       return String(str).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
     }
 
+    // Exibe a data de nascimento no formato brasileiro (DD/MM/AAAA). So muda a EXIBICAO:
+    // o valor guardado continua AAAA-MM-DD (o ID do paciente e calculado a partir dele).
+    // Se vier em outro formato, devolve como esta.
+    function _dnBR(s) {
+      var m = String(s == null ? '' : s).match(/^(\d{4})-(\d{2})-(\d{2})/);
+      return m ? (m[3] + '/' + m[2] + '/' + m[1]) : (s == null ? '' : s);
+    }
     function _validarDataNascimento(dn) {
       if (!dn) return 'Preencha a data de nascimento.';
       var partes = dn.split('-');
@@ -6245,7 +6252,7 @@ function _trmvIR(d){var r1=(d.reconhecimento1||{}).acertos,r2=(d.reconhecimento2
           if (!contato) contato = '-';
           html += '<tr id="pac-row-' + p.id + '">';
           html += '<td>' + p.nome + '</td>';
-          html += '<td>' + (p.dataNascimento || '-') + '</td>';
+          html += '<td>' + (_dnBR(p.dataNascimento) || '-') + '</td>';
           html += '<td style="font-size:10px;font-family:monospace;color:#2e7d32;">' + idHash + '</td>';
           html += '<td>' + (p.cpf || '-') + '</td>';
           html += '<td>' + (p.sexo || '-') + '</td>';
@@ -6536,7 +6543,7 @@ function _trmvIR(d){var r1=(d.reconhecimento1||{}).acertos,r2=(d.reconhecimento2
           var cor = _corConfianca(d.confianca);
           html += '<div style="background:white;border-left:4px solid ' + cor + ';padding:8px 12px;margin:6px 0;border-radius:4px;font-size:12px;">';
           html += '<strong>' + (p.nome || '(sem nome)') + '</strong>';
-          if (p.dataNascimento) html += ' &mdash; Nasc: ' + p.dataNascimento;
+          if (p.dataNascimento) html += ' &mdash; Nasc: ' + _dnBR(p.dataNascimento);
           if (p.cpf) html += ' &mdash; CPF: ' + p.cpf;
           html += '<br><span style="color:' + cor + ';font-size:11px;">Igual em: ' + d.camposIguais.join(', ') + ' &mdash; ' + _rotuloConfianca(d.confianca) + '</span>';
           html += '</div>';
@@ -6608,14 +6615,14 @@ function _trmvIR(d){var r1=(d.reconhecimento1||{}).acertos,r2=(d.reconhecimento2
           html += '</div>';
           html += '<div style="margin-top:8px;padding:6px 10px;background:#f5f5f5;border-radius:4px;font-size:12px;">';
           html += '<strong>A:</strong> ' + (g.pA.nome || '(sem nome)');
-          if (g.pA.dataNascimento) html += ' | Nasc: ' + g.pA.dataNascimento;
+          if (g.pA.dataNascimento) html += ' | Nasc: ' + _dnBR(g.pA.dataNascimento);
           if (g.pA.cpf) html += ' | CPF: ' + g.pA.cpf;
           if (g.pA.whatsapp) html += ' | Tel: ' + g.pA.whatsapp;
           if (g.pA.pacienteEmail) html += ' | ' + g.pA.pacienteEmail;
           html += '</div>';
           html += '<div style="margin-top:4px;padding:6px 10px;background:#f5f5f5;border-radius:4px;font-size:12px;">';
           html += '<strong>B:</strong> ' + (g.pB.nome || '(sem nome)');
-          if (g.pB.dataNascimento) html += ' | Nasc: ' + g.pB.dataNascimento;
+          if (g.pB.dataNascimento) html += ' | Nasc: ' + _dnBR(g.pB.dataNascimento);
           if (g.pB.cpf) html += ' | CPF: ' + g.pB.cpf;
           if (g.pB.whatsapp) html += ' | Tel: ' + g.pB.whatsapp;
           if (g.pB.pacienteEmail) html += ' | ' + g.pB.pacienteEmail;
@@ -6643,7 +6650,7 @@ function _trmvIR(d){var r1=(d.reconhecimento1||{}).acertos,r2=(d.reconhecimento2
         incompletos.forEach(function(p) {
           html += '<div style="background:white;border-left:4px solid #f9a825;padding:8px 12px;margin:6px 0;border-radius:4px;font-size:12px;display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;">';
           var linha = '<span><strong>' + (p.nome || '(sem nome)') + '</strong>';
-          if (p.dataNascimento) linha += ' | Nasc: ' + p.dataNascimento;
+          if (p.dataNascimento) linha += ' | Nasc: ' + _dnBR(p.dataNascimento);
           if (p.cpf) linha += ' | CPF: ' + p.cpf;
           if (p.whatsapp) linha += ' | Tel: ' + p.whatsapp;
           linha += '</span>';
@@ -6693,7 +6700,7 @@ function _trmvIR(d){var r1=(d.reconhecimento1||{}).acertos,r2=(d.reconhecimento2
         var letra = (p.nome || '?').charAt(0).toUpperCase();
         html += '<div style="display:flex;align-items:center;gap:8px;padding:5px 0;border-bottom:1px solid #f0f0f0;">';
         html += '<span style="font-weight:bold;color:#2e7d32;">' + p.nome + '</span>';
-        html += '<span style="font-size:11px;color:#888;">' + (p.dataNascimento || '') + '</span>';
+        html += '<span style="font-size:11px;color:#888;">' + _dnBR(p.dataNascimento || '') + '</span>';
         html += '<button onclick="_pacNavegar(\'' + p.id + '\',\'' + letra + '\')" style="margin-left:auto;padding:3px 10px;font-size:11px;background:#2e7d32;color:white;border:none;border-radius:4px;cursor:pointer;">Ir</button>';
         html += '</div>';
       });
@@ -9233,7 +9240,7 @@ function _trmvIR(d){var r1=(d.reconhecimento1||{}).acertos,r2=(d.reconhecimento2
           var html = '<table class="results-table"><tr><th>Nome</th><th>Data Nasc.</th><th>ID</th></tr>';
           data.pacientes.forEach(function(p) {
             var idHash = gerarIdPacienteHash(p.nome, p.dataNascimento);
-            html += '<tr><td>' + p.nome + '</td><td>' + (p.dataNascimento || '-') + '</td><td style="font-size:10px;font-family:monospace;color:#2e7d32;">' + idHash + '</td></tr>';
+            html += '<tr><td>' + p.nome + '</td><td>' + (_dnBR(p.dataNascimento) || '-') + '</td><td style="font-size:10px;font-family:monospace;color:#2e7d32;">' + idHash + '</td></tr>';
           });
           html += '</table><p style="font-size:11px;color:#777;margin-top:5px;">Total: ' + data.pacientes.length + ' pacientes</p>';
           el.innerHTML = html;
@@ -10759,7 +10766,7 @@ function _trmvIR(d){var r1=(d.reconhecimento1||{}).acertos,r2=(d.reconhecimento2
       var pacCacheInfo = _pacientesCache.filter(function(p) { return p.id === window._historicoPacId; })[0];
       var idHashPdf = pacCacheInfo ? gerarIdPacienteHash(pacCacheInfo.nome, pacCacheInfo.dataNascimento) : '-';
       if (idHashPdf && idHashPdf !== '-') pacDados += 'ID: ' + idHashPdf;
-      if (pacCacheInfo && pacCacheInfo.dataNascimento) pacDados += (pacDados ? ' | ' : '') + 'Data Nasc.: ' + pacCacheInfo.dataNascimento;
+      if (pacCacheInfo && pacCacheInfo.dataNascimento) pacDados += (pacDados ? ' | ' : '') + 'Data Nasc.: ' + _dnBR(pacCacheInfo.dataNascimento);
       if (pacCacheInfo && pacCacheInfo.sexo) pacDados += (pacDados ? ' | ' : '') + 'Sexo: ' + pacCacheInfo.sexo;
       if (pacDados) doc.text(pacDados, 15, 26);
       doc.setFontSize(8); doc.setFont(undefined,'normal'); doc.setTextColor(100,100,100);
@@ -14090,7 +14097,7 @@ function _trmvIR(d){var r1=(d.reconhecimento1||{}).acertos,r2=(d.reconhecimento2
         var idHash = gerarIdPacienteHash(p.nome, p.dataNascimento);
         html += '<tr>';
         html += '<td>' + p.nome + '</td>';
-        html += '<td>' + (p.dataNascimento || '-') + '</td>';
+        html += '<td>' + (_dnBR(p.dataNascimento) || '-') + '</td>';
         html += '<td style="font-size:10px;font-family:monospace;color:#2e7d32;">' + idHash + '</td>';
         html += '<td>' + (p.sexo || '-') + '</td>';
         html += '<td>';
@@ -14361,7 +14368,7 @@ function _trmvIR(d){var r1=(d.reconhecimento1||{}).acertos,r2=(d.reconhecimento2
       doc.text('Paciente: ' + nome, 15, y);
       doc.setFont(undefined,'normal');
       var dadosPac = '';
-      if (_smartPacienteAtual.dataNascimento) dadosPac += 'Data Nasc.: ' + _smartPacienteAtual.dataNascimento;
+      if (_smartPacienteAtual.dataNascimento) dadosPac += 'Data Nasc.: ' + _dnBR(_smartPacienteAtual.dataNascimento);
       var smartIdHash = gerarIdPacienteHash(_smartPacienteAtual.nome, _smartPacienteAtual.dataNascimento);
       if (smartIdHash && smartIdHash !== '-') dadosPac += (dadosPac ? ' | ' : '') + 'ID: ' + smartIdHash;
       if (_smartPacienteAtual.sexo) dadosPac += (dadosPac ? ' | ' : '') + 'Sexo: ' + _smartPacienteAtual.sexo;
