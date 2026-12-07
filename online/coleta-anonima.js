@@ -485,7 +485,7 @@
 // Nao mexe em nenhuma pagina: atua so se o rodape padrao existir.
 // ============================================================
 (function () {
-    var NOVO = 'Dados an\u00f4nimos e n\u00e3o identific\u00e1veis (idade, sexo, escolaridade e resultados) podem ser utilizados para fins de pesquisa e normatiza\u00e7\u00e3o. Junto com eles \u00e9 registrado o e-mail do profissional que aplicou, para eventual diverg\u00eancia de controle: confirmar quem aplicou e validar os resultados. Nome, data de nascimento e CPF do paciente n\u00e3o s\u00e3o enviados.';
+    var NOVO = 'Resultados an\u00f4nimos e n\u00e3o identific\u00e1veis (com idade, sexo e escolaridade) podem ser utilizados para fins de pesquisa e normatiza\u00e7\u00e3o. Junto com eles \u00e9 registrado o e-mail do profissional que aplicou, para eventual diverg\u00eancia de controle: confirmar quem aplicou e validar os resultados. Nome, data de nascimento e CPF do paciente n\u00e3o s\u00e3o enviados.';
     function _avisoRodape() {
         try {
             var ds = document.getElementsByTagName('div');
