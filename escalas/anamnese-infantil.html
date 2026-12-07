@@ -54,7 +54,14 @@
         .dados-fixos h3 { color: #33691e; margin-bottom: 15px; font-size: 1.1em; }
         .dados-fixos .campo-row { margin-bottom: 10px; }
         .dados-fixos input[readonly] { background: #f0f0f0; }
-        @media print { body { background: white !important; padding: 0 !important; } .botoes { display: none !important; } .container { box-shadow: none !important; } }
+        @media print { body { background: white !important; padding: 0 !important; } .botoes { display: none !important; } .container { box-shadow: none !important; } .ap-box { display: none !important; } }
+        .so-impressao { display: none; }
+        .modo-impressao .so-impressao { display: block; }
+        .modo-impressao .campo textarea, .modo-impressao .campo input[type="text"] { display: none; }
+        .modo-impressao .campo-condicional { display: block; }
+        .modo-impressao .campo { page-break-inside: avoid; }
+        .linha-escrita { border-bottom: 1px solid #999; height: 26px; }
+        .ap-print-pergunta { font-size: 0.85em; color: #555; font-style: italic; margin-top: 8px; }
         @media (max-width: 768px) { .container { margin: 10px; border-radius: 10px; } .header { padding: 20px; } .header h1 { font-size: 1.5em; } .content { padding: 15px; } .campo-row { flex-direction: column; } .botoes { flex-direction: column; } .btn { width: 100%; } }
     </style>
 </head>
@@ -85,14 +92,14 @@
             <div class="campo" id="campoRespondente" style="margin-top:15px;">
                 <label>Quem est&#225; respondendo?</label>
                 <div class="radio-group">
-                    <label><input type="radio" name="respondente" value="M\u00e3e"><span>M&#227;e</span></label>
+                    <label><input type="radio" name="respondente" value="M&#227;e"><span>M&#227;e</span></label>
                     <label><input type="radio" name="respondente" value="Pai"><span>Pai</span></label>
-                    <label><input type="radio" name="respondente" value="Av\u00f3"><span>Av&#243;</span></label>
-                    <label><input type="radio" name="respondente" value="Av\u00f4"><span>Av&#244;</span></label>
+                    <label><input type="radio" name="respondente" value="Av&#243;"><span>Av&#243;</span></label>
+                    <label><input type="radio" name="respondente" value="Av&#244;"><span>Av&#244;</span></label>
                     <label><input type="radio" name="respondente" value="Esposa"><span>Esposa</span></label>
                     <label><input type="radio" name="respondente" value="Esposo"><span>Esposo</span></label>
-                    <label><input type="radio" name="respondente" value="Irm\u00e3"><span>Irm&#227;</span></label>
-                    <label><input type="radio" name="respondente" value="Irm\u00e3o"><span>Irm&#227;o</span></label>
+                    <label><input type="radio" name="respondente" value="Irm&#227;"><span>Irm&#227;</span></label>
+                    <label><input type="radio" name="respondente" value="Irm&#227;o"><span>Irm&#227;o</span></label>
                     <label><input type="radio" name="respondente" value="Amigo(a)"><span>Amigo(a)</span></label>
                     <label><input type="radio" name="respondente" value="Outro"><span>Outro</span></label>
                 </div>
@@ -105,7 +112,7 @@
         <!-- AVISO AO RESPONDENTE -->
         <div style="background:#fff8e1;border:2px solid #ffb300;border-radius:10px;padding:15px;margin-bottom:20px;">
             <p style="font-size:0.95em;color:#e65100;font-weight:700;margin-bottom:6px;">&#9888; Importante:</p>
-            <p style="font-size:0.88em;color:#555;line-height:1.6;">Por favor, seja o mais <strong>detalhista poss&#237;vel</strong> em suas respostas. Quanto mais informa&#231;&#245;es voc&#234; fornecer, melhor ser&#225; a avalia&#231;&#227;o. Se n&#227;o souber ou n&#227;o lembrar de alguma informa&#231;&#227;o, escreva pelo menos <strong>"N/A"</strong> (n&#227;o se aplica) ou <strong>"*"</strong> para que nenhum campo fique em branco. O formul&#225;rio s&#243; poder&#225; ser enviado quando todos os campos estiverem preenchidos.</p>
+            <p style="font-size:0.88em;color:#555;line-height:1.6;">Por favor, seja o mais <strong>detalhista poss&#237;vel</strong> em suas respostas. Quanto mais informa&#231;&#245;es voc&#234; fornecer, melhor ser&#225; a avalia&#231;&#227;o. Evite responder s&#243; <strong>"normal"</strong>, <strong>"sim"</strong>, <strong>"n&#227;o"</strong> ou <strong>"como todas as crian&#231;as"</strong>: conte como era, com exemplos. Cada detalhe ajuda muito na avalia&#231;&#227;o. Quando uma resposta ficar curta, aparecer&#225; logo abaixo uma pergunta para voc&#234; contar um pouco mais. Se n&#227;o souber ou n&#227;o lembrar, escreva <strong>"n&#227;o sei"</strong> ou <strong>"n&#227;o lembro"</strong>. O formul&#225;rio s&#243; poder&#225; ser enviado quando todos os campos estiverem preenchidos.</p>
         </div>
 
         <div class="progresso"><div class="progresso-inner" id="barraProgresso" style="width:0%;"></div></div>
@@ -126,7 +133,7 @@
 <script src="../id-paciente.js"></script>
 <script>
 var SECOES=[
-{titulo:"Dados Familiares",campos:[
+{titulo:"Dados Familiares",semDetector:true,campos:[
 {id:"nomeMae",label:"Nome da m\u00e3e",tipo:"text"},
 {id:"telMae",label:"Telefone da m\u00e3e",tipo:"text"},
 {id:"profMae",label:"Profiss\u00e3o da m\u00e3e",tipo:"text"},
@@ -139,82 +146,375 @@ var SECOES=[
 {id:"enderecoEscola",label:"Endere\u00e7o da escola",tipo:"text"},
 {id:"telEscola",label:"Telefone da escola",tipo:"text"}
 ]},
-{titulo:"1. Gesta\u00e7\u00e3o e Primeiros Meses (0-12 meses)",campos:[
-{id:"gestacao",label:"Como foi a gesta\u00e7\u00e3o?",dica:"Tranquila, intercorr\u00eancias, estresse, medicamentos, tipo de parto...",tipo:"textarea"},
-{id:"bebeTemperamento",label:"Ele(a) era um beb\u00ea 'f\u00e1cil' ou 'dif\u00edcil'?",dica:"Chorava muito, dif\u00edcil de acalmar, ou muito quieto, n\u00e3o pedia colo...",tipo:"textarea"},
-{id:"respondiaAoNome",label:"Respondia quando chamavam pelo nome? (por volta de 6-9 meses)",tipo:"radio",opcoes:["Sim","N\u00e3o","N\u00e3o lembra"]},
+{titulo:"Motivo da Avalia\u00e7\u00e3o",campos:[
+{id:"queixaAtual",label:"O que mais preocupa voc\u00ea hoje em rela\u00e7\u00e3o a ele(a)?",dica:"Conte com suas palavras: o que acontece, desde quando, e em quais lugares aparece (casa, escola, com outras pessoas).",tipo:"textarea",aprofundar:"Pode dar um exemplo de uma situa\u00e7\u00e3o recente em que isso aconteceu? Como foi?"},
+{id:"quemEncaminhou",label:"Quem sugeriu ou encaminhou para a avalia\u00e7\u00e3o?",dica:"Escola, pediatra, neurologista, a pr\u00f3pria fam\u00edlia...",tipo:"text",aprofundar:"O que essa pessoa ou a escola observou que levou a sugerir a avalia\u00e7\u00e3o?"},
+{id:"expectativa",label:"O que voc\u00ea espera desta avalia\u00e7\u00e3o?",tipo:"textarea",aprofundar:"Que perguntas voc\u00ea gostaria que a avalia\u00e7\u00e3o ajudasse a responder?"}
+]},
+{titulo:"1. Gesta\u00e7\u00e3o, Nascimento e Primeiros Meses (0-12 meses)",campos:[
+{id:"gestacao",label:"Como foi a gesta\u00e7\u00e3o?",dica:"Tranquila, intercorr\u00eancias, estresse, medicamentos, tipo de parto...",tipo:"textarea",aprofundar:"Houve algum susto, sangramento, press\u00e3o alta, diabetes, uso de rem\u00e9dio ou momento de muito estresse? Como voc\u00ea se sentia nesse per\u00edodo?"},
+{id:"semanasGestacao",label:"Nasceu com quantas semanas de gesta\u00e7\u00e3o?",dica:"Se n\u00e3o souber exatamente, diga se foi no tempo certo, antes ou depois do previsto.",tipo:"text",aprofundar:"Nasceu antes do previsto, no tempo previsto ou depois? Se lembrar, quantas semanas?"},
+{id:"tipoParto",label:"Tipo de parto",tipo:"radio",opcoes:["Normal","Ces\u00e1rea","F\u00f3rceps","N\u00e3o lembra"]},
+{id:"pesoNascer",label:"Peso ao nascer (se souber)",tipo:"text",aceitaNao:true,aprofundar:"Se lembrar, qual foi o peso aproximado?"},
+{id:"chorouAoNascer",label:"Chorou logo ao nascer?",tipo:"radio",opcoes:["Sim","N\u00e3o","N\u00e3o lembra"]},
+{id:"chorouDetalhe",label:"O que aconteceu? Precisou de algum cuidado especial logo ap\u00f3s o parto?",tipo:"text",condicional:"chorouAoNascer",valorCondicional:"N\u00e3o"},
+{id:"utiNeonatal",label:"Precisou ficar na UTI, incubadora ou tomar banho de luz?",tipo:"radio",opcoes:["Sim","N\u00e3o","N\u00e3o lembra"]},
+{id:"utiDetalhe",label:"Por quanto tempo e por qual motivo?",tipo:"text",condicional:"utiNeonatal",valorCondicional:"Sim"},
+{id:"amamentacao",label:"Como foi a amamenta\u00e7\u00e3o?",dica:"Mamou no peito? At\u00e9 quando? Teve dificuldade para pegar o peito ou sugar?",tipo:"textarea",aprofundar:"Como era a hora de mamar: ele(a) mamava bem, se cansava, engasgava, dormia mamando? At\u00e9 que idade mamou?"},
+{id:"bebeTemperamento",label:"Ele(a) era um beb\u00ea 'f\u00e1cil' ou 'dif\u00edcil'?",dica:"Chorava muito, dif\u00edcil de acalmar, ou muito quieto, n\u00e3o pedia colo...",tipo:"textarea",aprofundar:"Como era um dia comum com ele(a) beb\u00ea? Chorava muito ou pouco, dormia bem, era f\u00e1cil de acalmar?"},
+{id:"respondiaAoNome",label:"Respondia quando chamavam pelo nome? (por volta de 6-9 meses)",tipo:"radio",opcoes:["Sim","N\u00e3o","\u00c0s vezes","N\u00e3o lembra"]},
+{id:"respondiaNomeDetalhe",label:"Como era? Em que situa\u00e7\u00f5es n\u00e3o respondia?",tipo:"text",condicional:"respondiaAoNome",valorCondicional:"N\u00e3o|\u00c0s vezes"},
 {id:"estranhaDesconhecidos",label:"Estranhava pessoas desconhecidas? (por volta de 8-10 meses)",tipo:"radio",opcoes:["Sim","N\u00e3o","N\u00e3o lembra"]},
-{id:"contatoFisico",label:"Como era o contato f\u00edsico?",dica:"Gostava de colo/abra\u00e7o, ou endurecia, evitava, se arqueava...",tipo:"textarea"}
+{id:"contatoFisico",label:"Como era o contato f\u00edsico?",dica:"Gostava de colo/abra\u00e7o, ou endurecia, evitava, se arqueava...",tipo:"textarea",aprofundar:"Ele(a) pedia colo? Aceitava abra\u00e7o e carinho, ou se afastava, endurecia o corpo?"}
 ]},
 {titulo:"2. Comunica\u00e7\u00e3o e Linguagem (12 meses - 5 anos)",campos:[
-{id:"primeirasPalavras",label:"Idade das primeiras palavras",dica:"Em meses ou anos",tipo:"text"},
-{id:"primeirasFrases",label:"Idade das primeiras frases (duas palavras juntas)",dica:"Em meses ou anos",tipo:"text"},
+{id:"primeirasPalavras",label:"Idade das primeiras palavras",dica:"Em meses ou anos",tipo:"text",idade:true},
+{id:"quaisPalavras",label:"Lembra quais foram as primeiras palavras?",tipo:"text",aceitaNao:true,aprofundar:"Se lembrar, quais eram? (ex.: mam\u00e3, pap\u00e1, \u00e1gua, nomes de pessoas)"},
+{id:"primeirasFrases",label:"Idade das primeiras frases (duas palavras juntas)",dica:"Em meses ou anos",tipo:"text",idade:true},
 {id:"apontava",label:"Apontava com o dedo para pedir ou mostrar algo? (12-18 meses)",tipo:"radio",opcoes:["Sim","N\u00e3o","N\u00e3o lembra"]},
+{id:"apontavaDetalhe",label:"Como ele(a) fazia para pedir o que queria?",tipo:"text",condicional:"apontava",valorCondicional:"N\u00e3o"},
 {id:"imitavaGestos",label:"Imitava gestos (dar tchau, bater palmas)?",tipo:"radio",opcoes:["Sim","N\u00e3o","N\u00e3o lembra"]},
 {id:"ecolalia",label:"Repetia palavras ou frases fora de contexto (ecolalia)?",tipo:"radio",opcoes:["Sim","N\u00e3o","N\u00e3o lembra"]},
 {id:"ecolaliaExemplo",label:"Se sim, d\u00ea um exemplo:",tipo:"text",condicional:"ecolalia",valorCondicional:"Sim"},
-{id:"usoLinguagem",label:"Usava a linguagem para pedir, conversar? Ou mais para repetir/falar de assuntos fixos?",tipo:"textarea"},
-{id:"entendiaInstrucoes",label:"Entendia instru\u00e7\u00f5es simples sem gestos? (ex: 'pega a bola')",tipo:"radio",opcoes:["Sim","N\u00e3o","\u00c0s vezes"]}
+{id:"usoLinguagem",label:"Usava a linguagem para pedir, conversar? Ou mais para repetir/falar de assuntos fixos?",tipo:"textarea",aprofundar:"Ele(a) contava o que tinha acontecido no dia, fazia perguntas, puxava conversa? D\u00ea um exemplo."},
+{id:"entendiaInstrucoes",label:"Entendia instru\u00e7\u00f5es simples sem gestos? (ex: 'pega a bola')",tipo:"radio",opcoes:["Sim","N\u00e3o","\u00c0s vezes"]},
+{id:"entendiaDetalhe",label:"Em que situa\u00e7\u00f5es tinha dificuldade para entender?",tipo:"text",condicional:"entendiaInstrucoes",valorCondicional:"N\u00e3o|\u00c0s vezes"},
+{id:"falaHoje",label:"Como \u00e9 a fala dele(a) hoje?",dica:"Troca sons ou letras, gagueja, fala muito r\u00e1pido, \u00e9 f\u00e1cil de entender por pessoas de fora...",tipo:"textarea",aprofundar:"Pessoas de fora da fam\u00edlia entendem bem o que ele(a) fala? Troca algum som? Conta hist\u00f3rias com come\u00e7o, meio e fim?"}
 ]},
 {titulo:"3. Intera\u00e7\u00e3o Social e Brincadeiras (1-7 anos)",campos:[
-{id:"comoBrincava",label:"Como ele(a) brincava?",dica:"Sozinho, com outras crian\u00e7as, preferia adultos...",tipo:"textarea"},
+{id:"comoBrincava",label:"Como ele(a) brincava?",dica:"Sozinho, com outras crian\u00e7as, preferia adultos...",tipo:"textarea",aprofundar:"Do que mais gostava de brincar, com quem, e por quanto tempo ficava na mesma brincadeira?"},
 {id:"fazDeConta",label:"Brincava de faz de conta? (fingir que boneca comia, bloco era carro)",tipo:"radio",opcoes:["Sim","N\u00e3o","Raramente"]},
-{id:"fazDeContaDetalhe",label:"Era criativo ou sempre o mesmo roteiro?",tipo:"text",condicional:"fazDeConta",valorCondicional:"Sim"},
+{id:"fazDeContaDetalhe",label:"Era criativo ou sempre o mesmo roteiro? D\u00ea um exemplo de uma brincadeira.",tipo:"text",condicional:"fazDeConta",valorCondicional:"Sim|Raramente"},
 {id:"objetosPreferidos",label:"Tinha objetos ou brinquedos preferidos que n\u00e3o largava?",tipo:"radio",opcoes:["Sim","N\u00e3o"]},
 {id:"objetosQuais",label:"Se sim, quais?",tipo:"text",condicional:"objetosPreferidos",valorCondicional:"Sim"},
 {id:"partesObjetos",label:"Interessava-se mais por partes de objetos do que pelo todo? (girar roda, alinhar)",tipo:"radio",opcoes:["Sim","N\u00e3o"]},
-{id:"festasReunioes",label:"Como se comportava em festas ou reuni\u00f5es familiares?",tipo:"textarea"},
-{id:"empatia",label:"Demonstrava empatia? (se outra crian\u00e7a chorava, olhava, consolava ou ignorava?)",tipo:"textarea"}
+{id:"partesDetalhe",label:"O que fazia com os objetos? Por quanto tempo?",tipo:"text",condicional:"partesObjetos",valorCondicional:"Sim"},
+{id:"festasReunioes",label:"Como se comportava em festas ou reuni\u00f5es familiares?",tipo:"textarea",aprofundar:"Ele(a) se misturava com as outras crian\u00e7as, ficava perto de voc\u00ea, se incomodava com o barulho? Como reagia?"},
+{id:"empatia",label:"Demonstrava empatia? (se outra crian\u00e7a chorava, olhava, consolava ou ignorava?)",tipo:"textarea",aprofundar:"Lembra de alguma vez em que algu\u00e9m se machucou ou ficou triste perto dele(a)? O que ele(a) fez?"},
+{id:"amizadesHoje",label:"Como s\u00e3o as amizades dele(a) hoje?",dica:"Tem amigos pr\u00f3ximos, \u00e9 convidado para festas, prefere ficar sozinho, briga muito...",tipo:"textarea",aprofundar:"Tem algum amigo pr\u00f3ximo? O que costumam fazer juntos? Ele(a) \u00e9 convidado para brincar ou para festas?"}
 ]},
 {titulo:"4. Comportamentos Repetitivos e Interesses Restritos",campos:[
 {id:"movRepetitivos",label:"Tinha movimentos repetitivos? (balan\u00e7ar, bater m\u00e3os, girar, andar na ponta dos p\u00e9s)",tipo:"radio",opcoes:["Sim","N\u00e3o"]},
-{id:"movRepQuais",label:"Se sim, quais?",tipo:"text",condicional:"movRepetitivos",valorCondicional:"Sim"},
+{id:"movRepQuais",label:"Se sim, quais? Em que momentos aconteciam?",tipo:"text",condicional:"movRepetitivos",valorCondicional:"Sim"},
 {id:"rituaisRotinas",label:"Tinha rituais ou rotinas muito r\u00edgidas?",tipo:"radio",opcoes:["Sim","N\u00e3o"]},
-{id:"rituaisExemplo",label:"Se sim, d\u00ea um exemplo:",tipo:"text",condicional:"rituaisRotinas",valorCondicional:"Sim"},
+{id:"rituaisExemplo",label:"Se sim, d\u00ea um exemplo. O que acontecia quando a rotina mudava?",tipo:"text",condicional:"rituaisRotinas",valorCondicional:"Sim"},
 {id:"interessesIntensos",label:"Tinha interesses intensos e incomuns para a idade?",tipo:"radio",opcoes:["Sim","N\u00e3o"]},
 {id:"interessesQuais",label:"Se sim, quais?",tipo:"text",condicional:"interessesIntensos",valorCondicional:"Sim"},
-{id:"interessesAtrapalham",label:"Esses interesses atrapalhavam a rotina?",tipo:"radio",opcoes:["Sim","N\u00e3o"]},
+{id:"interessesAtrapalham",label:"Esses interesses atrapalhavam a rotina?",tipo:"radio",opcoes:["Sim","N\u00e3o"],condicional:"interessesIntensos",valorCondicional:"Sim"},
 {id:"sensibilidadesSensoriais",label:"Tinha sensibilidades sensoriais? (texturas, barulhos, etiquetas, luzes, cheiros)",tipo:"radio",opcoes:["Sim","N\u00e3o"]},
-{id:"sensibilidadesQuais",label:"Se sim, quais?",tipo:"text",condicional:"sensibilidadesSensoriais",valorCondicional:"Sim"},
-{id:"indiferenteDor",label:"Parecia indiferente \u00e0 dor?",tipo:"radio",opcoes:["Sim","N\u00e3o"]}
+{id:"sensibilidadesQuais",label:"Se sim, quais? Como ele(a) reagia?",tipo:"text",condicional:"sensibilidadesSensoriais",valorCondicional:"Sim"},
+{id:"indiferenteDor",label:"Parecia indiferente \u00e0 dor?",tipo:"radio",opcoes:["Sim","N\u00e3o"]},
+{id:"dorDetalhe",label:"Pode dar um exemplo?",tipo:"text",condicional:"indiferenteDor",valorCondicional:"Sim"}
 ]},
 {titulo:"5. Desenvolvimento Motor (0-5 anos)",campos:[
-{id:"sentou",label:"Sentou sem apoio com quantos meses?",tipo:"text"},
-{id:"engatinhou",label:"Engatinhou com quantos meses?",tipo:"text"},
-{id:"andou",label:"Andou sozinho com quantos meses?",tipo:"text"},
-{id:"atrasoMotor",label:"Teve algum atraso motor significativo?",tipo:"radio",opcoes:["Sim","N\u00e3o"]},
-{id:"atrasoMotorQual",label:"Se sim, qual?",tipo:"text",condicional:"atrasoMotor",valorCondicional:"Sim"},
+{id:"sentou",label:"Sentou sem apoio com quantos meses?",tipo:"text",idade:true},
+{id:"engatinhou",label:"Engatinhou com quantos meses?",dica:"Algumas crian\u00e7as n\u00e3o engatinham. Se for o caso, escreva \"n\u00e3o engatinhou\".",tipo:"text",idade:true},
+{id:"andou",label:"Andou sozinho com quantos meses?",tipo:"text",idade:true},
+{id:"atrasoMotor",label:"Teve algum atraso motor significativo?",tipo:"radio",opcoes:["Sim","N\u00e3o","N\u00e3o sei"]},
+{id:"atrasoMotorQual",label:"Se sim, qual? Fez algum acompanhamento (fisioterapia, terapia ocupacional)?",tipo:"text",condicional:"atrasoMotor",valorCondicional:"Sim"},
 {id:"descoordenado",label:"Era desastrado ou descoordenado comparado aos colegas?",tipo:"radio",opcoes:["Sim","N\u00e3o"]},
+{id:"descoordenadoDetalhe",label:"Em que tinha mais dificuldade? (correr, pular, andar de bicicleta, recortar, amarrar o t\u00eanis, escrever)",tipo:"text",condicional:"descoordenado",valorCondicional:"Sim"},
 {id:"autoagressao",label:"Tinha comportamentos autoagressivos ou agressivos com outros?",tipo:"radio",opcoes:["Sim","N\u00e3o"]},
+{id:"autoagressaoDetalhe",label:"O que fazia, com que frequ\u00eancia e em que situa\u00e7\u00f5es?",tipo:"text",condicional:"autoagressao",valorCondicional:"Sim"},
 {id:"birras",label:"Tinha birras muito intensas?",tipo:"radio",opcoes:["Sim","N\u00e3o"]},
-{id:"birrasFreq",label:"Com que frequ\u00eancia e o que desencadeava?",tipo:"text",condicional:"birras",valorCondicional:"Sim"}
+{id:"birrasFreq",label:"Com que frequ\u00eancia e o que desencadeava? Como se acalmava?",tipo:"text",condicional:"birras",valorCondicional:"Sim"}
 ]},
-{titulo:"6. Viv\u00eancia Escolar",campos:[
+{titulo:"6. Sono, Alimenta\u00e7\u00e3o e Rotina",campos:[
+{id:"sono",label:"Como \u00e9 o sono dele(a)?",dica:"Hor\u00e1rio de dormir e acordar, demora para pegar no sono, acorda \u00e0 noite, ronca, tem pesadelos, dorme sozinho...",tipo:"textarea",aprofundar:"Que horas costuma dormir e acordar? Demora para pegar no sono? Acorda durante a noite?"},
+{id:"alimentacao",label:"Como \u00e9 a alimenta\u00e7\u00e3o?",dica:"Come de tudo ou \u00e9 seletivo, recusa texturas ou cores, come muito ou pouco, engasga...",tipo:"textarea",aprofundar:"Quais alimentos ele(a) come bem e quais recusa? Sempre foi assim?"},
+{id:"desfralde",label:"Com que idade deixou a fralda (de dia e \u00e0 noite)?",dica:"Se ainda faz xixi na cama, conte tamb\u00e9m.",tipo:"text",aprofundar:"Com que idade deixou a fralda durante o dia? E \u00e0 noite? Ainda acontece algum escape?"},
+{id:"telas",label:"Como \u00e9 o uso de telas (celular, tablet, TV, videogame)?",dica:"Quantas horas por dia, o que assiste ou joga, como reage quando precisa parar...",tipo:"textarea",aprofundar:"Mais ou menos quantas horas por dia? O que mais assiste ou joga? Como ele(a) reage quando precisa desligar?"},
+{id:"autonomia",label:"Como \u00e9 a autonomia no dia a dia?",dica:"Toma banho, se veste, escova os dentes, arruma o material sozinho ou precisa de ajuda...",tipo:"textarea",aprofundar:"O que ele(a) j\u00e1 faz sozinho e em que ainda precisa de ajuda ou de muitos lembretes?"}
+]},
+{titulo:"7. Viv\u00eancia Escolar",campos:[
+{id:"anoEscolarAtual",label:"Em que ano/s\u00e9rie est\u00e1 hoje?",tipo:"text",semDetector:true},
 {id:"gostaEscola",label:"Gostava de ir \u00e0 escola?",tipo:"radio",opcoes:["Sim","N\u00e3o","Mais ou menos"]},
-{id:"desempenhoEscolar",label:"Como era o desempenho escolar?",dica:"Excelente em alguns assuntos, fraco em outros, problemas de aten\u00e7\u00e3o...",tipo:"textarea"},
-{id:"amigosEscola",label:"Tinha amigos na escola? Como era o recreio?",tipo:"textarea"},
-{id:"reclamacoesProfessores",label:"Os professores reclamavam de algo?",dica:"Inquieto, desatento, desafiador, n\u00e3o socializa, perfeccionista...",tipo:"textarea"},
-{id:"bullying",label:"Era v\u00edtima de bullying ou exclu\u00eddo?",tipo:"radio",opcoes:["Sim","N\u00e3o"]}
+{id:"gostaEscolaDetalhe",label:"O que ele(a) n\u00e3o gosta ou o que o(a) incomoda na escola?",tipo:"text",condicional:"gostaEscola",valorCondicional:"N\u00e3o|Mais ou menos"},
+{id:"desempenhoEscolar",label:"Como era o desempenho escolar?",dica:"Excelente em alguns assuntos, fraco em outros, problemas de aten\u00e7\u00e3o...",tipo:"textarea",aprofundar:"Em quais mat\u00e9rias vai melhor e em quais tem mais dificuldade? As notas mudaram ao longo dos anos?"},
+{id:"leituraEscrita",label:"Como est\u00e3o a leitura e a escrita hoje?",dica:"L\u00ea sozinho, entende o que l\u00ea, troca ou esquece letras, a letra \u00e9 leg\u00edvel, copia do quadro...",tipo:"textarea",aprofundar:"Ele(a) consegue ler um texto sozinho e contar o que entendeu? Troca ou esquece letras quando escreve?"},
+{id:"matematica",label:"E a matem\u00e1tica?",dica:"Contas, tabuada, problemas, no\u00e7\u00e3o de dinheiro e de horas...",tipo:"textarea",aprofundar:"Em que tem mais facilidade e mais dificuldade: contas, tabuada, problemas, dinheiro, horas?"},
+{id:"repetiuAno",label:"J\u00e1 repetiu algum ano?",tipo:"radio",opcoes:["Sim","N\u00e3o"]},
+{id:"repetiuDetalhe",label:"Qual ano e por qual motivo?",tipo:"text",condicional:"repetiuAno",valorCondicional:"Sim"},
+{id:"mudancasEscola",label:"Mudou de escola alguma vez?",tipo:"text",aceitaNao:true,aprofundar:"Quantas vezes e por qual motivo? Como foi a adapta\u00e7\u00e3o?"},
+{id:"apoioEscolar",label:"Recebe algum apoio na escola ou fora dela?",dica:"Refor\u00e7o, sala de recursos, professor de apoio/mediador, adapta\u00e7\u00e3o de provas...",tipo:"text",aceitaNao:true,aprofundar:"Qual apoio, desde quando, e se tem ajudado?"},
+{id:"amigosEscola",label:"Tinha amigos na escola? Como era o recreio?",tipo:"textarea",aprofundar:"No recreio, ele(a) costuma ficar com um grupo, com um amigo ou sozinho? O que fazem?"},
+{id:"reclamacoesProfessores",label:"Os professores reclamavam de algo?",dica:"Inquieto, desatento, desafiador, n\u00e3o socializa, perfeccionista...",tipo:"textarea",aceitaNao:true,aprofundar:"O que exatamente os professores diziam? Desde que ano isso aparece?"},
+{id:"bullying",label:"Era v\u00edtima de bullying ou exclu\u00eddo?",tipo:"radio",opcoes:["Sim","N\u00e3o","N\u00e3o sei"]},
+{id:"bullyingDetalhe",label:"O que acontecia e como ele(a) reagia?",tipo:"text",condicional:"bullying",valorCondicional:"Sim"}
 ]},
-{titulo:"7. Hist\u00f3rico de Sa\u00fade",campos:[
-{id:"profissionais",label:"J\u00e1 frequentou algum profissional de sa\u00fade?",dica:"Psic\u00f3logo, fono, neurologista, psiquiatra, TO...",tipo:"textarea"},
-{id:"acidentes",label:"Algum acidente importante?",tipo:"textarea"},
-{id:"perdas",label:"Alguma perda importante?",tipo:"textarea"},
-{id:"cirurgias",label:"Alguma cirurgia?",tipo:"textarea"},
-{id:"doencas",label:"Doen\u00e7as pregressas relevantes?",tipo:"textarea"},
-{id:"medicamentos",label:"Medicamentos em uso atualmente?",tipo:"textarea"}
+{titulo:"8. Hist\u00f3rico de Sa\u00fade",campos:[
+{id:"profissionais",label:"J\u00e1 frequentou algum profissional de sa\u00fade?",dica:"Psic\u00f3logo, fono, neurologista, psiquiatra, TO...",tipo:"textarea",aceitaNao:true,aprofundar:"Qual profissional, com que idade, por qual motivo e o que foi dito?"},
+{id:"visaoAudicao",label:"J\u00e1 fez exame de vista e de audi\u00e7\u00e3o?",dica:"Usa \u00f3culos? Alguma altera\u00e7\u00e3o? Teve muitas otites (dor de ouvido)?",tipo:"textarea",aceitaNao:true,aprofundar:"Quando foi o \u00faltimo exame e qual foi o resultado?"},
+{id:"convulsoes",label:"J\u00e1 teve convuls\u00e3o, desmaio ou crise com febre alta?",tipo:"radio",opcoes:["Sim","N\u00e3o","N\u00e3o sei"]},
+{id:"convulsoesDetalhe",label:"Quando, quantas vezes e se fez algum exame (eletroencefalograma, por exemplo)?",tipo:"text",condicional:"convulsoes",valorCondicional:"Sim"},
+{id:"acidentes",label:"Algum acidente importante?",dica:"Quedas com batida na cabe\u00e7a, queimaduras, fraturas...",tipo:"textarea",aceitaNao:true,aprofundar:"O que aconteceu, com que idade, e se precisou de atendimento m\u00e9dico?"},
+{id:"perdas",label:"Alguma perda importante?",dica:"Falecimentos, separa\u00e7\u00f5es, mudan\u00e7as de casa ou de cidade...",tipo:"textarea",aceitaNao:true,aprofundar:"O que aconteceu, quando, e como ele(a) reagiu?"},
+{id:"cirurgias",label:"Alguma cirurgia?",tipo:"textarea",aceitaNao:true,aprofundar:"Qual cirurgia e com que idade?"},
+{id:"doencas",label:"Doen\u00e7as pregressas relevantes?",tipo:"textarea",aceitaNao:true,aprofundar:"Qual doen\u00e7a, com que idade, e se precisou de interna\u00e7\u00e3o?"},
+{id:"medicamentos",label:"Medicamentos em uso atualmente?",tipo:"textarea",aceitaNao:true,aprofundar:"Qual medicamento, a dose, desde quando e quem receitou?"}
 ]},
-{titulo:"8. Hist\u00f3rico Familiar",campos:[
-{id:"historicoPsiq",label:"Algu\u00e9m na fam\u00edlia tem diagn\u00f3stico de TEA, TDAH, bipolar, depress\u00e3o, esquizofrenia ou outro?",tipo:"textarea"},
+{titulo:"9. Hist\u00f3rico Familiar",campos:[
+{id:"comQuemMora",label:"Com quem ele(a) mora? Como \u00e9 o dia a dia da fam\u00edlia?",dica:"Pais juntos ou separados, irm\u00e3os, av\u00f3s, quem cuida durante o dia...",tipo:"textarea",aprofundar:"Quem mora na casa e quem cuida dele(a) a maior parte do tempo?"},
+{id:"mudancasFamilia",label:"Houve mudan\u00e7as importantes na fam\u00edlia?",dica:"Separa\u00e7\u00e3o, nascimento de irm\u00e3o, mudan\u00e7a de casa, desemprego, doen\u00e7a na fam\u00edlia...",tipo:"textarea",aceitaNao:true,aprofundar:"O que mudou, quando, e como ele(a) reagiu?"},
+{id:"historicoPsiq",label:"Algu\u00e9m na fam\u00edlia tem diagn\u00f3stico de TEA, TDAH, bipolar, depress\u00e3o, esquizofrenia ou outro?",tipo:"textarea",aceitaNao:true,aprofundar:"Quem (grau de parentesco: pai, tio, av\u00f3...) e qual diagn\u00f3stico?"},
+{id:"aprendizagemFamilia",label:"Algu\u00e9m na fam\u00edlia teve dificuldade para aprender a ler, escrever ou fazer contas?",tipo:"textarea",aceitaNao:true,aprofundar:"Quem (grau de parentesco) e qual era a dificuldade?"},
 {id:"profissionalDizia",label:"Algum profissional j\u00e1 disse que ele(a) era 'diferente' ou 'estranho(a)'?",tipo:"radio",opcoes:["Sim","N\u00e3o"]},
 {id:"profissionalDiziaOque",label:"Se sim, o que disseram?",tipo:"text",condicional:"profissionalDizia",valorCondicional:"Sim"}
 ]},
-{titulo:"9. Perguntas Finais",campos:[
-{id:"resumoCrianca",label:"Se pudesse resumir seu filho(a) quando crian\u00e7a em poucas palavras, o que diria?",tipo:"textarea"},
-{id:"preocupacaoInfancia",label:"O que mais lhe preocupava quando era crian\u00e7a?",tipo:"textarea"},
-{id:"acrescentar",label:"Algo importante que gostaria de acrescentar?",tipo:"textarea"}
+{titulo:"10. Perguntas Finais",campos:[
+{id:"pontosFortes",label:"Do que ele(a) mais gosta e em que se sai bem?",tipo:"textarea",aprofundar:"Conte um pouco: o que ele(a) faz com prazer, em que se destaca, do que as pessoas elogiam?"},
+{id:"resumoCrianca",label:"Se pudesse resumir seu filho(a) quando crian\u00e7a em poucas palavras, o que diria?",tipo:"textarea",aprofundar:"O que faz voc\u00ea descrev\u00ea-lo(a) assim? Pode dar um exemplo?"},
+{id:"preocupacaoInfancia",label:"O que mais lhe preocupava quando era crian\u00e7a?",tipo:"textarea",aceitaNao:true,aprofundar:"Pode contar uma situa\u00e7\u00e3o que mostre isso?"},
+{id:"acrescentar",label:"Algo importante que gostaria de acrescentar?",tipo:"textarea",aceitaNao:true,aprofundar:"Tem algo que voc\u00ea acha importante e que n\u00e3o foi perguntado?"}
 ]}
 ];
+
+// ===== MARCOS DO DESENVOLVIMENTO (so para o profissional) =====
+// A mae responde livremente; nenhum limite ou aviso aparece para ela (evita desejabilidade).
+// No envio, se a idade informada passar da referencia, entra uma "Observacao para o profissional"
+// no PDF do painel. Referencias: OMS - WHO Motor Development Study (2006), percentil 99;
+// CDC Learn the Signs. Act Early. (2022) para a fala.
+var _MARCOS_REF = {
+    sentou: { limite: 9, ref: 'refer\u00eancia OMS: at\u00e9 9 meses' },
+    engatinhou: { limite: 13, ref: 'refer\u00eancia OMS: at\u00e9 13 meses; algumas crian\u00e7as n\u00e3o engatinham' },
+    andou: { limite: 18, ref: 'refer\u00eancia OMS: at\u00e9 18 meses' },
+    primeirasPalavras: { limite: 18, ref: 'refer\u00eancia CDC: algumas palavras aos 18 meses' },
+    primeirasFrases: { limite: 24, ref: 'refer\u00eancia CDC: frases de 2 palavras aos 24 meses' }
+};
+// Converte respostas livres ("2 anos", "1 ano e meio", "10 meses", "14") em meses. null se nao der.
+function _idadeEmMeses(txt) {
+    var t = _apSemAcento(txt).replace(',', '.');
+    if (!t || !/\d|ano|mes/.test(t)) return null;
+    var nums = { um: 1, uma: 1, dois: 2, duas: 2, tres: 3, quatro: 4, cinco: 5, seis: 6, sete: 7, oito: 8, nove: 9, dez: 10, onze: 11, doze: 12 };
+    t = t.replace(/\b(um|uma|dois|duas|tres|quatro|cinco|seis|sete|oito|nove|dez|onze|doze)\b/g, function(m) { return String(nums[m]); });
+    var anos = t.match(/(\d+(\.\d+)?)\s*ano/);
+    var meses = t.match(/(\d+(\.\d+)?)\s*mes/);
+    var total = 0, achou = false;
+    if (anos) { total += parseFloat(anos[1]) * 12; achou = true; }
+    if (/ano e meio|anos e meio/.test(t)) { total += 6; }
+    if (meses) { total += parseFloat(meses[1]); achou = true; }
+    if (!achou) {
+        var so = t.match(/^\s*(\d+(\.\d+)?)\s*$/);
+        if (so && parseFloat(so[1]) >= 5) { total = parseFloat(so[1]); achou = true; }   // numero solto = meses
+    }
+    return achou ? total : null;
+}
+function _marcarMarcos(dados) {
+    Object.keys(_MARCOS_REF).forEach(function(id) {
+        var v = dados[id];
+        if (!v) return;
+        if (id === 'engatinhou' && /nao engatinh/.test(_apSemAcento(v))) return;
+        var m = _idadeEmMeses(v);
+        if (m == null) return;
+        if (m > _MARCOS_REF[id].limite) dados[id + '_obsProf'] = 'Acima do esperado (' + _MARCOS_REF[id].ref + '). Interpretar com o contexto cl\u00ednico.';
+    });
+}
+
+// ===== APROFUNDAR RESPOSTAS VAGAS (dez/2026) =====
+// Quando a resposta e curta e generica ("normal", "como todas as criancas", "sim", "nada"...),
+// aparece logo abaixo um quadro com uma pergunta de aprofundamento ESPECIFICA daquele item.
+// O quadro precisa ser respondido (ou marcado "N\u00e3o sei / n\u00e3o lembro") para enviar.
+// O detalhe tambem passa pelo detector: escrever "normal" de novo nao vale.
+// Campos com aceitaNao:true aceitam "N\u00e3o"/"Nenhum"/"Nunca" como resposta completa
+// (ex.: cirurgias, medicamentos). "N\u00e3o sei"/"N\u00e3o lembro" escritos na resposta sempre valem.
+// Campos com idade:true (marcos) pedem uma idade aproximada quando nao ha numero.
+var _AP_VAGAS = ['normal','normais','normalzinho','normalzinha','bom','boa','bons','boas','bem','ok','okay','regular','tranquilo','tranquila','tranquilos','tranquilas','calmo','calma','comum','media','medio','razoavel','igual','igualzinho','igualzinha','ruim','mal','otimo','otima','excelente','pessimo','pessima','legal','suave','certo','facil','dificil','sim','nao','nada','nda','na','n','s','nenhum','nenhuma','varios','varias','alguns','algumas','vezes','depende','padrao','esperado','esperada','adequado','adequada','x','obs'];
+var _AP_NEUTRAS = ['e','ao','aos','muito','bastante','super','pra','para','a','o','as','os','de','do','da','dos','das','dele','dela','idade','sua','seu','como','outros','outras','outro','outra','tudo','mais','ou','menos','demais','em','na','no','nas','nos','relacao','um','uma','assim','so','ate','esta','estava','era','foi','eh','sempre','geral','normalmente','pouco','ele','ela','que','com','todo','toda','todos','todas','qualquer','mesma','mesmo','tinha','teve','tambem','ja','nunca'];
+var _AP_COMPARA = ['crianca','criancas','irmao','irmaos','irma','irmas','primo','primos','prima','primas','colegas','colega','outras','outros','qualquer','todas','todos','demais'];
+var _AP_NEGATIVAS = ['nao','nenhum','nenhuma','nada','nunca','nao tem','nao teve','nao tinha','nao toma','nao usa','nao usou','nao fez','nao houve','nao possui','nao ha','nenhuma vez','nao frequentou','nao passou'];
+
+function _apSemAcento(s) {
+    return String(s == null ? '' : s).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+}
+function _apNormalizar(s) {
+    return _apSemAcento(s).replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim();
+}
+// "Nao sei" / "Nao lembro" escritos pela pessoa: resposta valida (e informacao clinica).
+function _apNaoSabe(t) {
+    return /^(eu )?(nao|n) (sei|lembro|me lembro|recordo|me recordo|sei dizer|sei informar|tenho certeza)( (dizer|informar|bem|direito|ao certo))?$/.test(t);
+}
+
+// Devolve true quando a resposta nao traz conteudo (curta e feita so de palavras genericas)
+function _apVaga(texto, campo) {
+    campo = campo || {};
+    var bruto = String(texto == null ? '' : texto).trim();
+    if (!bruto) return false;                       // vazio e tratado pela validacao normal
+    var t = _apNormalizar(bruto);
+    if (!t) return true;                            // so simbolos: "*", "-", "..."
+    if (_apNaoSabe(t)) return false;
+    if (campo.idade) { if (/^nao\b/.test(t)) return false; return !/\d/.test(t) && !/(um|uma|dois|duas|tres|quatro|cinco|seis|sete|oito|nove|dez|onze|doze) (ano|anos|mes|meses)/.test(t) && !/(ano e meio|meio ano)/.test(t); }
+    if (campo.aceitaNao && _AP_NEGATIVAS.indexOf(t) >= 0) return false;
+    if (/^(n ?\/? ?a|nda|nada a declarar|nada consta|mais ou menos|tudo normal|tudo bem|tudo certo|sem problemas?|nada de mais|nada demais|de boa|nenhum problema|dentro do normal|dentro do esperado|na idade certa|no tempo certo)$/.test(t)) return true;
+    var pal = t.split(' ');
+    if (pal.length > 8) return false;
+    var temVaga = false, temCompara = false;
+    for (var i = 0; i < pal.length; i++) {
+        var p = pal[i];
+        if (_AP_VAGAS.indexOf(p) >= 0) { temVaga = true; }
+        else if (_AP_COMPARA.indexOf(p) >= 0) { temCompara = true; }
+        else if (_AP_NEUTRAS.indexOf(p) < 0) { return false; }   // achou palavra com conteudo
+    }
+    return temVaga || temCompara;
+}
+
+// Detalhe aceito: tem conteudo de verdade (nao e vago e tem pelo menos 4 letras)
+function _apDetalheOk(texto) {
+    var t = String(texto || '').trim();
+    if (t.length < 4) return false;
+    return !_apVaga(t, {});
+}
+
+// Texto da pergunta de aprofundamento (especifica do campo ou geral)
+function _apPergunta(campo, resposta) {
+    var r = String(resposta || '').trim();
+    if (campo.idade) return 'Se lembrar, informe a idade aproximada (ex.: "1 ano e 2 meses" ou "uns 10 meses"). Se n\u00e3o lembrar, marque a op\u00e7\u00e3o abaixo.';
+    var inicio = r.length <= 40 ? 'Voc\u00ea respondeu "' + r + '". ' : '';
+    return inicio + (campo.aprofundar || 'Pode contar com mais detalhes ou dar um exemplo de como era?');
+}
+
+// Cria (uma vez) o quadro de aprofundamento abaixo de um campo de texto e liga a deteccao
+function _apPrepararCampo(campo) {
+    var el = document.getElementById(campo.id);
+    if (!el || document.getElementById('apbox_' + campo.id)) return;
+    var box = document.createElement('div');
+    box.id = 'apbox_' + campo.id;
+    box.className = 'ap-box';
+    box.style.cssText = 'display:none;margin-top:8px;padding:10px 12px;background:#fff8e1;border-left:4px solid #ffb300;border-radius:6px;';
+    var lab = document.createElement('label');
+    lab.setAttribute('for', 'apdet_' + campo.id);
+    lab.id = 'aplab_' + campo.id;
+    lab.style.cssText = 'font-weight:600;font-size:0.9em;color:#8a5a00;display:block;margin-bottom:6px;';
+    var det = document.createElement('textarea');
+    det.id = 'apdet_' + campo.id;
+    det.rows = 2;
+    det.placeholder = 'Conte com suas palavras';
+    det.style.cssText = 'width:100%;padding:10px;border:2px solid #ffe082;border-radius:8px;font-size:15px;font-family:inherit;';
+    var linhaNs = document.createElement('label');
+    linhaNs.style.cssText = 'display:flex;align-items:center;gap:6px;margin-top:6px;font-size:0.85em;color:#6d4c00;font-weight:400;cursor:pointer;';
+    var ns = document.createElement('input');
+    ns.type = 'checkbox';
+    ns.id = 'apns_' + campo.id;
+    var nsTxt = document.createElement('span');
+    nsTxt.textContent = 'N\u00e3o sei / n\u00e3o lembro';
+    linhaNs.appendChild(ns); linhaNs.appendChild(nsTxt);
+    var aviso = document.createElement('div');
+    aviso.id = 'apav_' + campo.id;
+    aviso.style.cssText = 'display:none;margin-top:6px;font-size:0.82em;color:#c62828;';
+    box.appendChild(lab); box.appendChild(det); box.appendChild(linhaNs); box.appendChild(aviso);
+    el.parentNode.insertBefore(box, el.nextSibling);
+    var avaliar = function() {
+        var txt = el.value.trim();
+        if (_apVaga(txt, campo)) {
+            lab.textContent = _apPergunta(campo, txt);
+            box.style.display = 'block';
+        } else {
+            box.style.display = 'none';
+            aviso.style.display = 'none';
+        }
+    };
+    el.addEventListener('input', avaliar);
+    el.addEventListener('blur', avaliar);
+    ns.addEventListener('change', function() { det.disabled = ns.checked; if (ns.checked) aviso.style.display = 'none'; });
+    det.addEventListener('input', function() { if (_apDetalheOk(det.value)) aviso.style.display = 'none'; });
+    campo._apAvaliar = avaliar;
+}
+
+// Campos que recebem o detector: texto/textarea, exceto os marcados semDetector
+function _apCamposAlvo(secoes) {
+    var lista = [];
+    (secoes || []).forEach(function(s) {
+        if (s.semDetector) return;
+        (s.campos || []).forEach(function(c) {
+            if (c.semDetector) return;
+            if (c.tipo === 'text' || c.tipo === 'textarea') lista.push(c);
+        });
+    });
+    return lista;
+}
+function _apPrepararTodos(secoes) { _apCamposAlvo(secoes).forEach(_apPrepararCampo); }
+function _apReavaliarTodos(secoes) { _apCamposAlvo(secoes).forEach(function(c) { if (c._apAvaliar) c._apAvaliar(); }); }
+
+// Quadros visiveis que ainda nao foram respondidos. Retorna o primeiro elemento pendente (ou null)
+function _apPendente(secoes) {
+    var alvo = _apCamposAlvo(secoes);
+    for (var i = 0; i < alvo.length; i++) {
+        var c = alvo[i];
+        var box = document.getElementById('apbox_' + c.id);
+        if (!box || box.style.display === 'none') continue;
+        // campo condicional escondido nao conta
+        var wrap = box.closest('.campo-condicional');
+        if (wrap && !wrap.classList.contains('visivel')) continue;
+        var ns = document.getElementById('apns_' + c.id);
+        var det = document.getElementById('apdet_' + c.id);
+        if (ns && ns.checked) continue;
+        if (det && _apDetalheOk(det.value)) continue;
+        var av = document.getElementById('apav_' + c.id);
+        if (av) {
+            av.textContent = (det && det.value.trim()) ? 'Ainda ficou curto. Conte um pouco mais, ou marque "N\u00e3o sei / n\u00e3o lembro".' : 'Esta resposta ficou muito curta. Conte com suas palavras, ou marque "N\u00e3o sei / n\u00e3o lembro".';
+            av.style.display = 'block';
+        }
+        return box;
+    }
+    return null;
+}
+
+// Copia os detalhes para os dados enviados e cria as linhas "Detalhando" logo apos cada pergunta
+// no _secoesAtivas (o PDF do painel mostra na ordem, sem precisar mudar o painel).
+function _apColetar(dados, secoes) {
+    _apCamposAlvo(secoes).forEach(function(c) {
+        var box = document.getElementById('apbox_' + c.id);
+        if (!box || box.style.display === 'none') return;
+        var ns = document.getElementById('apns_' + c.id);
+        var det = document.getElementById('apdet_' + c.id);
+        var v = (ns && ns.checked) ? 'N\u00e3o sabe / n\u00e3o lembra' : (det ? det.value.replace(/\s+/g, ' ').trim() : '');
+        if (v) dados[c.id + '_det'] = v;
+        if (ns && ns.checked) dados[c.id + '_ns'] = '1';
+    });
+    if (dados._secoesAtivas) {
+        dados._secoesAtivas.forEach(function(s) {
+            var novos = [];
+            (s.campos || []).forEach(function(c) {
+                novos.push(c);
+                if (dados[c.id + '_det']) novos.push({ id: c.id + '_det', label: 'Detalhando', tipo: 'textarea' });
+                if (dados[c.id + '_obsProf']) novos.push({ id: c.id + '_obsProf', label: 'Observa\u00e7\u00e3o para o profissional', tipo: 'text' });
+            });
+            s.campos = novos;
+        });
+    }
+    return dados;
+}
+
+// Restaura os quadros a partir de um rascunho salvo
+function _apRestaurar(dados, secoes) {
+    _apReavaliarTodos(secoes);
+    _apCamposAlvo(secoes).forEach(function(c) {
+        var det = document.getElementById('apdet_' + c.id);
+        var ns = document.getElementById('apns_' + c.id);
+        if (ns && dados[c.id + '_ns']) { ns.checked = true; if (det) det.disabled = true; }
+        else if (det && dados[c.id + '_det']) { det.value = dados[c.id + '_det']; }
+    });
+}
+
+// Versao IMPRESSA: no papel o quadro nao aparece sozinho, entao imprime a pergunta de
+// aprofundamento e linhas para escrever abaixo de cada pergunta aberta.
+function _apPrepararImpressao(secoes) {
+    _apCamposAlvo(secoes).forEach(function(c) {
+        var el = document.getElementById(c.id);
+        if (!el || document.getElementById('apprint_' + c.id)) return;
+        var p = document.createElement('div');
+        p.id = 'apprint_' + c.id;
+        p.className = 'so-impressao ap-print';
+        var linhas = c.tipo === 'textarea' ? 4 : 1;
+        var h = '';
+        for (var i = 0; i < linhas; i++) h += '<div class="linha-escrita"></div>';
+        if (c.tipo === 'textarea' || c.aprofundar) {
+            h += '<div class="ap-print-pergunta">' + (c.aprofundar || 'Conte com detalhes ou d\u00ea um exemplo de como era.') + '</div>';
+            h += '<div class="linha-escrita"></div><div class="linha-escrita"></div>';
+        }
+        p.innerHTML = h;
+        el.parentNode.insertBefore(p, el.nextSibling);
+    });
+}
 
 var _chaveRascunho='';
 
@@ -255,13 +555,15 @@ h+='</div>';
 h+='</div></div>';
 });
 container.innerHTML=h;
+if(new URLSearchParams(window.location.search).get('print')){document.body.classList.add('modo-impressao');_apPrepararImpressao(SECOES);}
+else{_apPrepararTodos(SECOES);}
 }
 
 function checkCondicional(campoId){
 var selecionado=document.querySelector('input[name="'+campoId+'"]:checked');
 var valor=selecionado?selecionado.value:'';
 document.querySelectorAll('[data-condicional="'+campoId+'"]').forEach(function(el){
-if(valor===el.getAttribute('data-valor'))el.classList.add('visivel');
+if(valor&&(el.getAttribute('data-valor')||'').split('|').indexOf(valor)>=0)el.classList.add('visivel');
 else el.classList.remove('visivel');
 });
 atualizarProgresso();
@@ -298,6 +600,8 @@ if(campo.tipo==='radio'){var sel=document.querySelector('input[name="'+campo.id+
 else{var el=document.getElementById(campo.id);dados[campo.id]=el?el.value.trim():'';}
 });});
 dados._secoesAtivas=SECOES.map(function(s){return{titulo:s.titulo,campos:s.campos.map(function(c){return{id:c.id,label:c.label,tipo:c.tipo};})};});
+_marcarMarcos(dados);
+_apColetar(dados,SECOES);
 return dados;
 }
 
@@ -332,6 +636,7 @@ radios.forEach(function(r){if(r.value===dados[campo.id])r.checked=true;});
 checkCondicional(campo.id);
 }else{var el=document.getElementById(campo.id);if(el)el.value=dados[campo.id];}
 });});
+_apRestaurar(dados,SECOES);
 atualizarProgresso();
 }
 
@@ -380,7 +685,8 @@ SECOES.forEach(function(secao){
 secao.campos.forEach(function(campo){
 // Pular campos condicionais que nao estao visiveis
 if(campo.condicional){
-var condEl=document.querySelector('[data-condicional="'+campo.condicional+'"]');
+var _ce=document.getElementById(campo.id)||document.querySelector('[name="'+campo.id+'"]');
+var condEl=_ce?_ce.closest('.campo-condicional'):null;
 if(condEl&&!condEl.classList.contains('visivel'))return;
 }
 if(campo.tipo==='radio'){
@@ -399,7 +705,7 @@ if(v.secao!==secAtual){secAtual=v.secao;msg+='\n['+v.secao+']\n';}
 msg+='  - '+v.campo+'\n';
 });
 if(vazios.length>10)msg+='\n... e mais '+(vazios.length-10)+' campo(s).\n';
-msg+='\nSe n\u00e3o tiver a informa\u00e7\u00e3o, coloque pelo menos "N/A" ou "*".\nDeseja revisar?';
+msg+='\nSe n\u00e3o souber ou n\u00e3o lembrar, escreva "n\u00e3o sei" ou "n\u00e3o lembro".\nDeseja revisar?';
 if(!confirm(msg))return;
 // Scroll para o primeiro campo vazio
 var primeiroVazio=document.getElementById(vazios[0].id);
@@ -407,6 +713,8 @@ if(!primeiroVazio){var el2=document.querySelector('[name="'+vazios[0].id+'"]');i
 if(primeiroVazio)primeiroVazio.scrollIntoView({behavior:'smooth',block:'center'});
 return;
 }
+var _pend=_apPendente(SECOES);
+if(_pend){alert('Algumas respostas ficaram muito curtas. Logo abaixo delas h\u00e1 uma pergunta para voc\u00ea contar um pouco mais (ou marcar "N\u00e3o sei / n\u00e3o lembro").');_destacarCampo(_pend);return;}
 var dados=coletarTudo();
 if(!_sessionInfo){alert('Link inv\u00e1lido. Pe\u00e7a ao profissional para gerar um novo link.');return;}
 var btn=document.querySelector('.btn-primary');
