@@ -57,7 +57,14 @@
         .aviso { background: #fff8e1; border: 2px solid #ffb300; border-radius: 10px; padding: 15px; margin-bottom: 20px; }
         .aviso p:first-child { font-size: 0.95em; color: #e65100; font-weight: 700; margin-bottom: 6px; }
         .aviso p:last-child { font-size: 0.88em; color: #555; line-height: 1.6; }
-        @media print { body { background: white !important; padding: 0 !important; } .botoes { display: none !important; } .container { box-shadow: none !important; } }
+        @media print { body { background: white !important; padding: 0 !important; } .botoes { display: none !important; } .container { box-shadow: none !important; } .ap-box { display: none !important; } }
+        .so-impressao { display: none; }
+        .modo-impressao .so-impressao { display: block; }
+        .modo-impressao .campo textarea, .modo-impressao .campo input[type="text"] { display: none; }
+        .modo-impressao .campo-condicional { display: block; }
+        .modo-impressao .campo { page-break-inside: avoid; }
+        .linha-escrita { border-bottom: 1px solid #999; height: 26px; }
+        .ap-print-pergunta { font-size: 0.85em; color: #555; font-style: italic; margin-top: 8px; }
         @media (max-width: 768px) { .container { margin: 10px; border-radius: 10px; } .header { padding: 20px; } .header h1 { font-size: 1.5em; } .content { padding: 15px; } .campo-row { flex-direction: column; } .botoes { flex-direction: column; } .btn { width: 100%; } }
     </style>
 </head>
@@ -102,7 +109,7 @@
         </div>
         <div class="aviso">
             <p>&#9888; Importante:</p>
-            <p>Seja o mais <strong>detalhista poss&#237;vel</strong>. Se n&#227;o souber ou n&#227;o se aplicar, escreva <strong>"N/A"</strong>. O formul&#225;rio s&#243; ser&#225; enviado com todos os campos preenchidos.</p>
+            <p>Seja o mais <strong>detalhista poss&#237;vel</strong>. Evite responder s&#243; <strong>"normal"</strong>, <strong>"sim"</strong> ou <strong>"n&#227;o"</strong>: conte como &#233;, com exemplos. Quando uma resposta ficar curta, aparecer&#225; logo abaixo uma pergunta para voc&#234; contar um pouco mais. Se n&#227;o souber ou n&#227;o lembrar, escreva <strong>"n&#227;o sei"</strong> ou <strong>"n&#227;o lembro"</strong>. O formul&#225;rio s&#243; ser&#225; enviado com todos os campos preenchidos.</p>
         </div>
         <div class="progresso"><div class="progresso-inner" id="barraProgresso" style="width:0%;"></div></div>
         <div id="formulario"></div>
@@ -122,8 +129,9 @@
 <script src="../id-paciente.js"></script>
 <script>
 // === BANCO DE SECOES DISPONIVEIS ===
+// IDs das secoes NAO mudam (o painel guarda a escolha do profissional por esses IDs).
 var SECOES_TODAS=[
-{id:"dados_complementares",titulo:"Dados Complementares",campos:[
+{id:"dados_complementares",titulo:"Dados Complementares",semDetector:true,campos:[
 {id:"localNascimento",label:"Local de nascimento",tipo:"text"},
 {id:"profissao",label:"Profiss\u00e3o",tipo:"text"},
 {id:"religiao",label:"Religi\u00e3o",tipo:"text"},
@@ -132,51 +140,298 @@ var SECOES_TODAS=[
 {id:"diagnosticoMedico",label:"Tem diagn\u00f3stico m\u00e9dico? Se sim, qual?",tipo:"text"}
 ]},
 {id:"motivo_avaliacao",titulo:"Motivo da Avalia\u00e7\u00e3o",campos:[
-{id:"motivoAN",label:"Motivo da Avalia\u00e7\u00e3o Neuropsicol\u00f3gica",dica:"Descreva o que levou a buscar a avalia\u00e7\u00e3o, principais dificuldades observadas, h\u00e1 quanto tempo percebe e se houve mudan\u00e7a recente.",tipo:"textarea"},
-{id:"historiaSintomas",label:"Hist\u00f3ria dos sintomas",dica:"Hist\u00f3rico de doen\u00e7as neurol\u00f3gicas/psiqui\u00e1tricas, avalia\u00e7\u00f5es anteriores, medicamentos, acompanhamentos.",tipo:"textarea"}
+{id:"motivoAN",label:"Motivo da Avalia\u00e7\u00e3o Neuropsicol\u00f3gica",dica:"Descreva o que levou a buscar a avalia\u00e7\u00e3o, principais dificuldades observadas, h\u00e1 quanto tempo percebe e se houve mudan\u00e7a recente.",tipo:"textarea",aprofundar:"Pode dar um exemplo de uma situa\u00e7\u00e3o recente em que essa dificuldade apareceu? O que aconteceu?"},
+{id:"quemEncaminhou",label:"Quem sugeriu ou encaminhou para a avalia\u00e7\u00e3o?",dica:"M\u00e9dico, psic\u00f3logo, empresa, fam\u00edlia, iniciativa pr\u00f3pria...",tipo:"text",aprofundar:"O que essa pessoa observou que levou a sugerir a avalia\u00e7\u00e3o?"},
+{id:"historiaSintomas",label:"Hist\u00f3ria dos sintomas",dica:"Hist\u00f3rico de doen\u00e7as neurol\u00f3gicas/psiqui\u00e1tricas, avalia\u00e7\u00f5es anteriores, medicamentos, acompanhamentos.",tipo:"textarea",aprofundar:"Quando voc\u00ea percebeu pela primeira vez? Foi de repente ou aos poucos? Est\u00e1 igual, melhorando ou piorando?"},
+{id:"impactoDiaADia",label:"Como essas dificuldades afetam o seu dia a dia?",dica:"Trabalho, estudos, tarefas de casa, dinheiro, relacionamentos, dirigir...",tipo:"textarea",aprofundar:"O que voc\u00ea deixou de fazer, ou faz com mais dificuldade do que antes? D\u00ea um exemplo."}
 ]},
 {id:"gestacao_desenvolvimento",titulo:"Gesta\u00e7\u00e3o e Desenvolvimento",campos:[
-{id:"gestacao",label:"Como foi a gesta\u00e7\u00e3o?",dica:"Planejada? Problemas? Pr\u00e9-natal? Parto normal ou ces\u00e1rea? Peso e comprimento ao nascer? Interna\u00e7\u00e3o?",tipo:"textarea"},
-{id:"desenvolvimentoInfantil",label:"Desenvolvimento infantil",dica:"Quando come\u00e7ou a balbuciar, falar, sorrir, rolar, engatinhar, andar, comer sozinho, vestir-se? Algum atraso? Dificuldade escolar? Repetiu de ano?",tipo:"textarea"}
+{id:"gestacao",label:"Como foi a gesta\u00e7\u00e3o?",dica:"Planejada? Problemas? Pr\u00e9-natal? Parto normal ou ces\u00e1rea? Peso e comprimento ao nascer? Interna\u00e7\u00e3o?",tipo:"textarea",aprofundar:"Se souber: nasceu no tempo previsto ou antes? Houve algum problema no parto ou precisou ficar internado ao nascer?"},
+{id:"desenvolvimentoInfantil",label:"Desenvolvimento infantil",dica:"Quando come\u00e7ou a balbuciar, falar, sorrir, rolar, engatinhar, andar, comer sozinho, vestir-se? Algum atraso? Dificuldade escolar? Repetiu de ano?",tipo:"textarea",aprofundar:"Algu\u00e9m da fam\u00edlia comentava que voc\u00ea demorou ou foi r\u00e1pido para falar ou andar? Como voc\u00ea era quando crian\u00e7a?"}
+]},
+{id:"historia_escolar_profissional",titulo:"Hist\u00f3ria Escolar e Profissional",campos:[
+{id:"historiaEscolar",label:"Como foi a sua vida escolar?",dica:"Gostava de estudar, mat\u00e9rias mais f\u00e1ceis e mais dif\u00edceis, repetiu algum ano, precisou de refor\u00e7o, at\u00e9 que s\u00e9rie estudou...",tipo:"textarea",aprofundar:"Em quais mat\u00e9rias voc\u00ea ia melhor e em quais tinha mais dificuldade? Repetiu algum ano ou parou de estudar? Por qu\u00ea?"},
+{id:"trabalhoAtual",label:"Como \u00e9 o seu trabalho (ou ocupa\u00e7\u00e3o) hoje?",dica:"O que faz, h\u00e1 quanto tempo, o que \u00e9 mais f\u00e1cil e mais dif\u00edcil, se mudou algo recentemente...",tipo:"textarea",aceitaNao:true,aprofundar:"O que voc\u00ea faz no dia a dia do trabalho? Tem notado alguma dificuldade que antes n\u00e3o tinha?"},
+{id:"mudancasTrabalho",label:"Houve mudan\u00e7as importantes no trabalho ou nos estudos?",dica:"Demiss\u00e3o, afastamento, troca de fun\u00e7\u00e3o, aposentadoria, queda de rendimento...",tipo:"textarea",aceitaNao:true,aprofundar:"O que mudou, quando, e por qual motivo?"}
 ]},
 {id:"historico_familiar",titulo:"Hist\u00f3rico Familiar",campos:[
-{id:"familiarSintomas",label:"Existe algum familiar com sintomas ou tra\u00e7os parecidos?",tipo:"textarea"},
-{id:"ambienteFamiliar",label:"Como descreve seu ambiente familiar?",dica:"Calmo, agitado, etc.",tipo:"text"},
-{id:"violenciaFamiliar",label:"Existe algum tipo de viol\u00eancia familiar?",tipo:"text"}
+{id:"comQuemMora",label:"Com quem voc\u00ea mora? Como \u00e9 a rotina da casa?",tipo:"textarea",aprofundar:"Quem mora com voc\u00ea e quem ajuda no dia a dia, se for preciso?"},
+{id:"familiarSintomas",label:"Existe algum familiar com sintomas ou tra\u00e7os parecidos?",tipo:"textarea",aceitaNao:true,aprofundar:"Quem (grau de parentesco) e o que essa pessoa tem ou tinha de parecido?"},
+{id:"historicoPsiqFamilia",label:"Algu\u00e9m na fam\u00edlia tem diagn\u00f3stico de TEA, TDAH, depress\u00e3o, bipolar, dem\u00eancia, AVC, epilepsia ou outro?",tipo:"textarea",aceitaNao:true,aprofundar:"Quem (grau de parentesco: pai, m\u00e3e, irm\u00e3o, tio...) e qual diagn\u00f3stico?"},
+{id:"ambienteFamiliar",label:"Como descreve seu ambiente familiar?",dica:"Calmo, agitado, etc.",tipo:"text",aprofundar:"Como \u00e9 a conviv\u00eancia em casa? H\u00e1 conflitos frequentes, apoio, dist\u00e2ncia? D\u00ea um exemplo."},
+{id:"violenciaFamiliar",label:"Existe algum tipo de viol\u00eancia familiar?",tipo:"text",aceitaNao:true,aprofundar:"Se quiser contar: que tipo de situa\u00e7\u00e3o, e se ainda acontece? Voc\u00ea tamb\u00e9m pode conversar sobre isso pessoalmente com o profissional."}
 ]},
-{id:"comportamento_fisico",titulo:"Comportamento F\u00edsico",campos:[
-{id:"sintomasFisicos",label:"Descreva sintomas f\u00edsicos que sente",dica:"Dor de cabe\u00e7a, tontura, n\u00e1usea, cansa\u00e7o, fraqueza, incontin\u00eancia, tremores, tiques, problemas de equil\u00edbrio, etc.",tipo:"textarea"}
+{id:"comportamento_fisico",titulo:"Comportamento F\u00edsico e Sa\u00fade",campos:[
+{id:"sintomasFisicos",label:"Descreva sintomas f\u00edsicos que sente",dica:"Dor de cabe\u00e7a, tontura, n\u00e1usea, cansa\u00e7o, fraqueza, incontin\u00eancia, tremores, tiques, problemas de equil\u00edbrio, etc.",tipo:"textarea",aceitaNao:true,aprofundar:"Qual sintoma, com que frequ\u00eancia, e desde quando?"},
+{id:"saudeGeral",label:"Tem alguma doen\u00e7a ou problema de sa\u00fade?",dica:"Press\u00e3o alta, diabetes, tireoide, cora\u00e7\u00e3o, colesterol, doen\u00e7as respirat\u00f3rias...",tipo:"textarea",aceitaNao:true,aprofundar:"Qual problema, desde quando, e se est\u00e1 controlado?"},
+{id:"medicamentosAtuais",label:"Quais medicamentos usa atualmente?",dica:"Nome, dose e para que serve. Inclua rem\u00e9dios para dormir, ansiedade ou dor.",tipo:"textarea",aceitaNao:true,aprofundar:"Qual medicamento, a dose, desde quando e quem receitou?"},
+{id:"cirurgiasInternacoes",label:"J\u00e1 fez cirurgias ou ficou internado(a)?",tipo:"textarea",aceitaNao:true,aprofundar:"Qual cirurgia ou motivo da interna\u00e7\u00e3o, e quando foi?"},
+{id:"traumaCraniano",label:"J\u00e1 bateu a cabe\u00e7a com for\u00e7a, desmaiou ou ficou desacordado(a)?",tipo:"radio",opcoes:["Sim","N\u00e3o","N\u00e3o sei"]},
+{id:"traumaCranianoDetalhe",label:"Quando aconteceu, como foi, e se precisou de atendimento ou exame?",tipo:"text",condicional:"traumaCraniano",valorCondicional:"Sim"},
+{id:"convulsoes",label:"J\u00e1 teve convuls\u00e3o ou crise epil\u00e9ptica?",tipo:"radio",opcoes:["Sim","N\u00e3o","N\u00e3o sei"]},
+{id:"convulsoesDetalhe",label:"Quando, quantas vezes, e se faz tratamento?",tipo:"text",condicional:"convulsoes",valorCondicional:"Sim"},
+{id:"visaoAudicao",label:"Como est\u00e3o a vis\u00e3o e a audi\u00e7\u00e3o?",dica:"Usa \u00f3culos ou aparelho auditivo, quando foi o \u00faltimo exame...",tipo:"textarea",aceitaNao:true,aprofundar:"Usa \u00f3culos ou aparelho? Quando foi o \u00faltimo exame de vista e de audi\u00e7\u00e3o?"}
+]},
+{id:"humor_emocoes",titulo:"Humor e Emo\u00e7\u00f5es",campos:[
+{id:"humor",label:"Como voc\u00ea tem se sentido emocionalmente nas \u00faltimas semanas?",dica:"Tristeza, ansiedade, irrita\u00e7\u00e3o, des\u00e2nimo, medo, falta de prazer nas coisas...",tipo:"textarea",aprofundar:"O que voc\u00ea tem sentido com mais frequ\u00eancia? Isso atrapalha o seu dia? Desde quando?"},
+{id:"estresse",label:"Passou por alguma situa\u00e7\u00e3o muito dif\u00edcil ou estressante recentemente?",dica:"Perdas, separa\u00e7\u00e3o, problemas no trabalho, d\u00edvidas, doen\u00e7a na fam\u00edlia...",tipo:"textarea",aceitaNao:true,aprofundar:"O que aconteceu e quando? Como isso afetou voc\u00ea?"},
+{id:"acompanhamentoPsi",label:"J\u00e1 fez ou faz acompanhamento psicol\u00f3gico ou psiqui\u00e1trico?",tipo:"textarea",aceitaNao:true,aprofundar:"Com qual profissional, quando, por qual motivo, e se ajudou?"}
 ]},
 {id:"habitos_vida",titulo:"H\u00e1bitos de Vida",campos:[
-{id:"sono",label:"Como \u00e9 seu h\u00e1bito de sono?",tipo:"textarea"},
-{id:"atividadeFisica",label:"Pratica atividade f\u00edsica? Se sim, quais?",tipo:"text"},
-{id:"alimentacao",label:"Como \u00e9 sua alimenta\u00e7\u00e3o habitual?",tipo:"text"},
-{id:"alcool",label:"Faz uso de bebida alco\u00f3lica? Frequ\u00eancia e quantidade?",tipo:"text"},
-{id:"substancias",label:"Faz uso de subst\u00e2ncias il\u00edcitas? Quais e com que frequ\u00eancia?",tipo:"text"},
-{id:"tabagismo",label:"Fuma? Quantos cigarros por dia?",tipo:"text"}
+{id:"rotinaDiaria",label:"Como \u00e9 um dia comum seu, do acordar ao dormir?",tipo:"textarea",aprofundar:"Conte em ordem: o que voc\u00ea faz de manh\u00e3, \u00e0 tarde e \u00e0 noite?"},
+{id:"sono",label:"Como \u00e9 seu h\u00e1bito de sono?",dica:"Hor\u00e1rio de dormir e acordar, demora para pegar no sono, acorda \u00e0 noite, ronca, acorda cansado...",tipo:"textarea",aprofundar:"Que horas costuma dormir e acordar? Acorda durante a noite? Acorda descansado(a)?"},
+{id:"atividadeFisica",label:"Pratica atividade f\u00edsica? Se sim, quais?",tipo:"text",aceitaNao:true,aprofundar:"Qual atividade, quantas vezes por semana e h\u00e1 quanto tempo?"},
+{id:"alimentacao",label:"Como \u00e9 sua alimenta\u00e7\u00e3o habitual?",tipo:"text",aprofundar:"Quantas refei\u00e7\u00f5es faz por dia? Come de tudo, pula refei\u00e7\u00f5es, tem alguma restri\u00e7\u00e3o?"},
+{id:"telas",label:"Quanto tempo usa celular, computador ou TV por dia (fora do trabalho)?",tipo:"text",aprofundar:"Mais ou menos quantas horas por dia, e para qu\u00ea (redes sociais, v\u00eddeos, jogos)?"},
+{id:"alcool",label:"Faz uso de bebida alco\u00f3lica? Frequ\u00eancia e quantidade?",tipo:"text",aceitaNao:true,aprofundar:"Com que frequ\u00eancia (por semana) e quanto, mais ou menos, em cada vez?"},
+{id:"substancias",label:"Faz uso de subst\u00e2ncias il\u00edcitas? Quais e com que frequ\u00eancia?",tipo:"text",aceitaNao:true,aprofundar:"Qual subst\u00e2ncia, com que frequ\u00eancia e desde quando? (Essa informa\u00e7\u00e3o \u00e9 sigilosa.)"},
+{id:"tabagismo",label:"Fuma? Quantos cigarros por dia?",tipo:"text",aceitaNao:true,aprofundar:"Quantos cigarros por dia e h\u00e1 quantos anos?"}
 ]},
 {id:"socioeconomico",titulo:"Situa\u00e7\u00e3o Socioecon\u00f4mica",campos:[
 {id:"rendaFamiliar",label:"Renda familiar (soma das rendas de quem mora na casa)",tipo:"radio",opcoes:["At\u00e9 R$1.500","R$1.500 a R$3.000","R$3.000 a R$6.000","R$6.000 a R$12.000","Acima de R$12.000"]},
-{id:"tipoMoradia",label:"Que tipo de casa mora?",dica:"Apartamento, casa, s\u00edtio, etc.",tipo:"text"},
+{id:"tipoMoradia",label:"Que tipo de casa mora?",dica:"Apartamento, casa, s\u00edtio, etc.",tipo:"text",semDetector:true},
 {id:"servicosBasicos",label:"Possui acesso a servi\u00e7os b\u00e1sicos (agua, luz, internet)?",tipo:"radio",opcoes:["Sim","N\u00e3o","Parcialmente"]}
 ]},
 {id:"cognicao",titulo:"Cogni\u00e7\u00e3o",campos:[
-{id:"dificuldadesCognitivas",label:"Dificuldades cognitivas percebidas",dica:"Dificuldade de entender instru\u00e7\u00f5es, resolver problemas, planejar, mudar de plano, fazer coisas em ordem l\u00f3gica?",tipo:"textarea"}
+{id:"dificuldadesCognitivas",label:"Dificuldades cognitivas percebidas",dica:"Dificuldade de entender instru\u00e7\u00f5es, resolver problemas, planejar, mudar de plano, fazer coisas em ordem l\u00f3gica?",tipo:"textarea",aceitaNao:true,aprofundar:"Pode dar um exemplo de uma situa\u00e7\u00e3o em que isso aconteceu? Desde quando percebe?"},
+{id:"memoria",label:"Como est\u00e1 a sua mem\u00f3ria?",dica:"Esquece recados, compromissos, onde guardou objetos, o que leu ou assistiu, repete perguntas...",tipo:"textarea",aceitaNao:true,aprofundar:"O que voc\u00ea costuma esquecer? D\u00ea um exemplo recente. Algu\u00e9m perto de voc\u00ea tamb\u00e9m percebe?"},
+{id:"atencao",label:"Como est\u00e1 a sua aten\u00e7\u00e3o e concentra\u00e7\u00e3o?",dica:"Se distrai f\u00e1cil, perde o fio da conversa, n\u00e3o termina tarefas, comete erros por descuido...",tipo:"textarea",aceitaNao:true,aprofundar:"Em que situa\u00e7\u00f5es voc\u00ea mais se distrai? Isso sempre foi assim ou come\u00e7ou h\u00e1 pouco tempo?"}
 ]},
 {id:"linguagem",titulo:"Linguagem e Habilidades Num\u00e9ricas",campos:[
-{id:"dificuldadesLinguagem",label:"Dificuldades com linguagem e n\u00fameros",dica:"Encontrar palavras certas, se fazer entender, sons estranhos, expressar pensamentos, entender o que l\u00ea, escrever, dificuldades com matem\u00e1tica?",tipo:"textarea"}
+{id:"dificuldadesLinguagem",label:"Dificuldades com linguagem e n\u00fameros",dica:"Encontrar palavras certas, se fazer entender, sons estranhos, expressar pensamentos, entender o que l\u00ea, escrever, dificuldades com matem\u00e1tica?",tipo:"textarea",aceitaNao:true,aprofundar:"Pode dar um exemplo? (ex.: esquece o nome das coisas, troca palavras, erra contas ou troco)"}
 ]},
 {id:"habilidades_nao_verbais",titulo:"Habilidades N\u00e3o Verbais",campos:[
-{id:"dificuldadesNaoVerbais",label:"Dificuldades n\u00e3o verbais",dica:"Localiza\u00e7\u00e3o direita-esquerda, desenhar/copiar, vestir-se, orienta\u00e7\u00e3o espacial?",tipo:"textarea"}
+{id:"dificuldadesNaoVerbais",label:"Dificuldades n\u00e3o verbais",dica:"Localiza\u00e7\u00e3o direita-esquerda, desenhar/copiar, vestir-se, orienta\u00e7\u00e3o espacial?",tipo:"textarea",aceitaNao:true,aprofundar:"Pode dar um exemplo? (ex.: se perde em lugares conhecidos, tem dificuldade para estacionar ou montar objetos)"}
 ]},
 {id:"comportamentos_habituais",titulo:"Comportamentos Habituais",campos:[
-{id:"comportamentosHabituais",label:"Altera\u00e7\u00f5es em comportamentos habituais",dica:"Dificuldade em trajetos familiares, reconhecer pessoas/objetos, sem no\u00e7\u00e3o de tempo, mais lento, distra\u00eddo, 'd\u00e1 branco', desorientado, sensa\u00e7\u00f5es estranhas?",tipo:"textarea"}
+{id:"comportamentosHabituais",label:"Altera\u00e7\u00f5es em comportamentos habituais",dica:"Dificuldade em trajetos familiares, reconhecer pessoas/objetos, sem no\u00e7\u00e3o de tempo, mais lento, distra\u00eddo, 'd\u00e1 branco', desorientado, sensa\u00e7\u00f5es estranhas?",tipo:"textarea",aceitaNao:true,aprofundar:"O que mudou em rela\u00e7\u00e3o ao que voc\u00ea fazia antes? Desde quando? D\u00ea um exemplo."}
 ]},
 {id:"perguntas_finais",titulo:"Observa\u00e7\u00f5es Finais",campos:[
-{id:"expectativas",label:"O que espera da avalia\u00e7\u00e3o neuropsicol\u00f3gica?",tipo:"textarea"},
-{id:"acrescentar",label:"Algo importante que gostaria de acrescentar?",tipo:"textarea"}
+{id:"pontosFortes",label:"Em que voc\u00ea se sai bem? O que gosta de fazer?",tipo:"textarea",aprofundar:"Conte um pouco: atividades que faz com prazer, habilidades, o que as pessoas elogiam em voc\u00ea."},
+{id:"expectativas",label:"O que espera da avalia\u00e7\u00e3o neuropsicol\u00f3gica?",tipo:"textarea",aprofundar:"Que perguntas voc\u00ea gostaria que a avalia\u00e7\u00e3o ajudasse a responder?"},
+{id:"acrescentar",label:"Algo importante que gostaria de acrescentar?",tipo:"textarea",aceitaNao:true,aprofundar:"Tem algo que voc\u00ea acha importante e que n\u00e3o foi perguntado?"}
 ]}
 ];
+
+// Secoes efetivamente aplicadas, incluindo as perguntas extras criadas pelo profissional
+// (as extras recebem o detector com a pergunta geral de aprofundamento).
+function _apSecoesAdulto() {
+    var lista = _secoesAtivas.slice();
+    if (_perguntasExtras && _perguntasExtras.length > 0) {
+        lista.push({ titulo: 'Perguntas Adicionais', campos: _perguntasExtras.map(function(p, i) { return { id: 'extra_' + i, label: p.label, tipo: p.tipo === 'textarea' ? 'textarea' : (p.tipo === 'radio' ? 'radio' : 'text') }; }) });
+    }
+    return lista;
+}
+// Mantem as secoes na ordem do banco (mesmo que o profissional tenha salvo a escolha em outra ordem)
+function _ordenarSecoes(lista) {
+    return lista.slice().sort(function(a, b) { return SECOES_TODAS.indexOf(a) - SECOES_TODAS.indexOf(b); });
+}
+
+// ===== APROFUNDAR RESPOSTAS VAGAS (dez/2026) =====
+// Quando a resposta e curta e generica ("normal", "como todas as criancas", "sim", "nada"...),
+// aparece logo abaixo um quadro com uma pergunta de aprofundamento ESPECIFICA daquele item.
+// O quadro precisa ser respondido (ou marcado "N\u00e3o sei / n\u00e3o lembro") para enviar.
+// O detalhe tambem passa pelo detector: escrever "normal" de novo nao vale.
+// Campos com aceitaNao:true aceitam "N\u00e3o"/"Nenhum"/"Nunca" como resposta completa
+// (ex.: cirurgias, medicamentos). "N\u00e3o sei"/"N\u00e3o lembro" escritos na resposta sempre valem.
+// Campos com idade:true (marcos) pedem uma idade aproximada quando nao ha numero.
+var _AP_VAGAS = ['normal','normais','normalzinho','normalzinha','bom','boa','bons','boas','bem','ok','okay','regular','tranquilo','tranquila','tranquilos','tranquilas','calmo','calma','comum','media','medio','razoavel','igual','igualzinho','igualzinha','ruim','mal','otimo','otima','excelente','pessimo','pessima','legal','suave','certo','facil','dificil','sim','nao','nada','nda','na','n','s','nenhum','nenhuma','varios','varias','alguns','algumas','vezes','depende','padrao','esperado','esperada','adequado','adequada','x','obs'];
+var _AP_NEUTRAS = ['e','ao','aos','muito','bastante','super','pra','para','a','o','as','os','de','do','da','dos','das','dele','dela','idade','sua','seu','como','outros','outras','outro','outra','tudo','mais','ou','menos','demais','em','na','no','nas','nos','relacao','um','uma','assim','so','ate','esta','estava','era','foi','eh','sempre','geral','normalmente','pouco','ele','ela','que','com','todo','toda','todos','todas','qualquer','mesma','mesmo','tinha','teve','tambem','ja','nunca'];
+var _AP_COMPARA = ['crianca','criancas','irmao','irmaos','irma','irmas','primo','primos','prima','primas','colegas','colega','outras','outros','qualquer','todas','todos','demais'];
+var _AP_NEGATIVAS = ['nao','nenhum','nenhuma','nada','nunca','nao tem','nao teve','nao tinha','nao toma','nao usa','nao usou','nao fez','nao houve','nao possui','nao ha','nenhuma vez','nao frequentou','nao passou'];
+
+function _apSemAcento(s) {
+    return String(s == null ? '' : s).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+}
+function _apNormalizar(s) {
+    return _apSemAcento(s).replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim();
+}
+// "Nao sei" / "Nao lembro" escritos pela pessoa: resposta valida (e informacao clinica).
+function _apNaoSabe(t) {
+    return /^(eu )?(nao|n) (sei|lembro|me lembro|recordo|me recordo|sei dizer|sei informar|tenho certeza)( (dizer|informar|bem|direito|ao certo))?$/.test(t);
+}
+
+// Devolve true quando a resposta nao traz conteudo (curta e feita so de palavras genericas)
+function _apVaga(texto, campo) {
+    campo = campo || {};
+    var bruto = String(texto == null ? '' : texto).trim();
+    if (!bruto) return false;                       // vazio e tratado pela validacao normal
+    var t = _apNormalizar(bruto);
+    if (!t) return true;                            // so simbolos: "*", "-", "..."
+    if (_apNaoSabe(t)) return false;
+    if (campo.idade) { if (/^nao\b/.test(t)) return false; return !/\d/.test(t) && !/(um|uma|dois|duas|tres|quatro|cinco|seis|sete|oito|nove|dez|onze|doze) (ano|anos|mes|meses)/.test(t) && !/(ano e meio|meio ano)/.test(t); }
+    if (campo.aceitaNao && _AP_NEGATIVAS.indexOf(t) >= 0) return false;
+    if (/^(n ?\/? ?a|nda|nada a declarar|nada consta|mais ou menos|tudo normal|tudo bem|tudo certo|sem problemas?|nada de mais|nada demais|de boa|nenhum problema|dentro do normal|dentro do esperado|na idade certa|no tempo certo)$/.test(t)) return true;
+    var pal = t.split(' ');
+    if (pal.length > 8) return false;
+    var temVaga = false, temCompara = false;
+    for (var i = 0; i < pal.length; i++) {
+        var p = pal[i];
+        if (_AP_VAGAS.indexOf(p) >= 0) { temVaga = true; }
+        else if (_AP_COMPARA.indexOf(p) >= 0) { temCompara = true; }
+        else if (_AP_NEUTRAS.indexOf(p) < 0) { return false; }   // achou palavra com conteudo
+    }
+    return temVaga || temCompara;
+}
+
+// Detalhe aceito: tem conteudo de verdade (nao e vago e tem pelo menos 4 letras)
+function _apDetalheOk(texto) {
+    var t = String(texto || '').trim();
+    if (t.length < 4) return false;
+    return !_apVaga(t, {});
+}
+
+// Texto da pergunta de aprofundamento (especifica do campo ou geral)
+function _apPergunta(campo, resposta) {
+    var r = String(resposta || '').trim();
+    if (campo.idade) return 'Se lembrar, informe a idade aproximada (ex.: "1 ano e 2 meses" ou "uns 10 meses"). Se n\u00e3o lembrar, marque a op\u00e7\u00e3o abaixo.';
+    var inicio = r.length <= 40 ? 'Voc\u00ea respondeu "' + r + '". ' : '';
+    return inicio + (campo.aprofundar || 'Pode contar com mais detalhes ou dar um exemplo de como era?');
+}
+
+// Cria (uma vez) o quadro de aprofundamento abaixo de um campo de texto e liga a deteccao
+function _apPrepararCampo(campo) {
+    var el = document.getElementById(campo.id);
+    if (!el || document.getElementById('apbox_' + campo.id)) return;
+    var box = document.createElement('div');
+    box.id = 'apbox_' + campo.id;
+    box.className = 'ap-box';
+    box.style.cssText = 'display:none;margin-top:8px;padding:10px 12px;background:#fff8e1;border-left:4px solid #ffb300;border-radius:6px;';
+    var lab = document.createElement('label');
+    lab.setAttribute('for', 'apdet_' + campo.id);
+    lab.id = 'aplab_' + campo.id;
+    lab.style.cssText = 'font-weight:600;font-size:0.9em;color:#8a5a00;display:block;margin-bottom:6px;';
+    var det = document.createElement('textarea');
+    det.id = 'apdet_' + campo.id;
+    det.rows = 2;
+    det.placeholder = 'Conte com suas palavras';
+    det.style.cssText = 'width:100%;padding:10px;border:2px solid #ffe082;border-radius:8px;font-size:15px;font-family:inherit;';
+    var linhaNs = document.createElement('label');
+    linhaNs.style.cssText = 'display:flex;align-items:center;gap:6px;margin-top:6px;font-size:0.85em;color:#6d4c00;font-weight:400;cursor:pointer;';
+    var ns = document.createElement('input');
+    ns.type = 'checkbox';
+    ns.id = 'apns_' + campo.id;
+    var nsTxt = document.createElement('span');
+    nsTxt.textContent = 'N\u00e3o sei / n\u00e3o lembro';
+    linhaNs.appendChild(ns); linhaNs.appendChild(nsTxt);
+    var aviso = document.createElement('div');
+    aviso.id = 'apav_' + campo.id;
+    aviso.style.cssText = 'display:none;margin-top:6px;font-size:0.82em;color:#c62828;';
+    box.appendChild(lab); box.appendChild(det); box.appendChild(linhaNs); box.appendChild(aviso);
+    el.parentNode.insertBefore(box, el.nextSibling);
+    var avaliar = function() {
+        var txt = el.value.trim();
+        if (_apVaga(txt, campo)) {
+            lab.textContent = _apPergunta(campo, txt);
+            box.style.display = 'block';
+        } else {
+            box.style.display = 'none';
+            aviso.style.display = 'none';
+        }
+    };
+    el.addEventListener('input', avaliar);
+    el.addEventListener('blur', avaliar);
+    ns.addEventListener('change', function() { det.disabled = ns.checked; if (ns.checked) aviso.style.display = 'none'; });
+    det.addEventListener('input', function() { if (_apDetalheOk(det.value)) aviso.style.display = 'none'; });
+    campo._apAvaliar = avaliar;
+}
+
+// Campos que recebem o detector: texto/textarea, exceto os marcados semDetector
+function _apCamposAlvo(secoes) {
+    var lista = [];
+    (secoes || []).forEach(function(s) {
+        if (s.semDetector) return;
+        (s.campos || []).forEach(function(c) {
+            if (c.semDetector) return;
+            if (c.tipo === 'text' || c.tipo === 'textarea') lista.push(c);
+        });
+    });
+    return lista;
+}
+function _apPrepararTodos(secoes) { _apCamposAlvo(secoes).forEach(_apPrepararCampo); }
+function _apReavaliarTodos(secoes) { _apCamposAlvo(secoes).forEach(function(c) { if (c._apAvaliar) c._apAvaliar(); }); }
+
+// Quadros visiveis que ainda nao foram respondidos. Retorna o primeiro elemento pendente (ou null)
+function _apPendente(secoes) {
+    var alvo = _apCamposAlvo(secoes);
+    for (var i = 0; i < alvo.length; i++) {
+        var c = alvo[i];
+        var box = document.getElementById('apbox_' + c.id);
+        if (!box || box.style.display === 'none') continue;
+        // campo condicional escondido nao conta
+        var wrap = box.closest('.campo-condicional');
+        if (wrap && !wrap.classList.contains('visivel')) continue;
+        var ns = document.getElementById('apns_' + c.id);
+        var det = document.getElementById('apdet_' + c.id);
+        if (ns && ns.checked) continue;
+        if (det && _apDetalheOk(det.value)) continue;
+        var av = document.getElementById('apav_' + c.id);
+        if (av) {
+            av.textContent = (det && det.value.trim()) ? 'Ainda ficou curto. Conte um pouco mais, ou marque "N\u00e3o sei / n\u00e3o lembro".' : 'Esta resposta ficou muito curta. Conte com suas palavras, ou marque "N\u00e3o sei / n\u00e3o lembro".';
+            av.style.display = 'block';
+        }
+        return box;
+    }
+    return null;
+}
+
+// Copia os detalhes para os dados enviados e cria as linhas "Detalhando" logo apos cada pergunta
+// no _secoesAtivas (o PDF do painel mostra na ordem, sem precisar mudar o painel).
+function _apColetar(dados, secoes) {
+    _apCamposAlvo(secoes).forEach(function(c) {
+        var box = document.getElementById('apbox_' + c.id);
+        if (!box || box.style.display === 'none') return;
+        var ns = document.getElementById('apns_' + c.id);
+        var det = document.getElementById('apdet_' + c.id);
+        var v = (ns && ns.checked) ? 'N\u00e3o sabe / n\u00e3o lembra' : (det ? det.value.replace(/\s+/g, ' ').trim() : '');
+        if (v) dados[c.id + '_det'] = v;
+        if (ns && ns.checked) dados[c.id + '_ns'] = '1';
+    });
+    if (dados._secoesAtivas) {
+        dados._secoesAtivas.forEach(function(s) {
+            var novos = [];
+            (s.campos || []).forEach(function(c) {
+                novos.push(c);
+                if (dados[c.id + '_det']) novos.push({ id: c.id + '_det', label: 'Detalhando', tipo: 'textarea' });
+                if (dados[c.id + '_obsProf']) novos.push({ id: c.id + '_obsProf', label: 'Observa\u00e7\u00e3o para o profissional', tipo: 'text' });
+            });
+            s.campos = novos;
+        });
+    }
+    return dados;
+}
+
+// Restaura os quadros a partir de um rascunho salvo
+function _apRestaurar(dados, secoes) {
+    _apReavaliarTodos(secoes);
+    _apCamposAlvo(secoes).forEach(function(c) {
+        var det = document.getElementById('apdet_' + c.id);
+        var ns = document.getElementById('apns_' + c.id);
+        if (ns && dados[c.id + '_ns']) { ns.checked = true; if (det) det.disabled = true; }
+        else if (det && dados[c.id + '_det']) { det.value = dados[c.id + '_det']; }
+    });
+}
+
+// Versao IMPRESSA: no papel o quadro nao aparece sozinho, entao imprime a pergunta de
+// aprofundamento e linhas para escrever abaixo de cada pergunta aberta.
+function _apPrepararImpressao(secoes) {
+    _apCamposAlvo(secoes).forEach(function(c) {
+        var el = document.getElementById(c.id);
+        if (!el || document.getElementById('apprint_' + c.id)) return;
+        var p = document.createElement('div');
+        p.id = 'apprint_' + c.id;
+        p.className = 'so-impressao ap-print';
+        var linhas = c.tipo === 'textarea' ? 4 : 1;
+        var h = '';
+        for (var i = 0; i < linhas; i++) h += '<div class="linha-escrita"></div>';
+        if (c.tipo === 'textarea' || c.aprofundar) {
+            h += '<div class="ap-print-pergunta">' + (c.aprofundar || 'Conte com detalhes ou d\u00ea um exemplo de como era.') + '</div>';
+            h += '<div class="linha-escrita"></div><div class="linha-escrita"></div>';
+        }
+        p.innerHTML = h;
+        el.parentNode.insertBefore(p, el.nextSibling);
+    });
+}
 
 // === VARIAVEIS GLOBAIS ===
 var _chaveRascunho='';
@@ -233,13 +488,15 @@ h+='</div>';
 h+='</div></div>';
 }
 container.innerHTML=h;
+if(new URLSearchParams(window.location.search).get('print')){document.body.classList.add('modo-impressao');_apPrepararImpressao(_apSecoesAdulto());}
+else{_apPrepararTodos(_apSecoesAdulto());}
 }
 
 function checkCondicional(campoId){
 var selecionado=document.querySelector('input[name="'+campoId+'"]:checked');
 var valor=selecionado?selecionado.value:'';
 document.querySelectorAll('[data-condicional="'+campoId+'"]').forEach(function(el){
-if(valor===el.getAttribute('data-valor'))el.classList.add('visivel');
+if(valor&&(el.getAttribute('data-valor')||'').split('|').indexOf(valor)>=0)el.classList.add('visivel');
 else el.classList.remove('visivel');
 });
 atualizarProgresso();
@@ -285,6 +542,9 @@ else{var el=document.getElementById('extra_'+i);dados['extra_'+i]=el?el.value.tr
 });
 dados._secoesAtivas=_secoesAtivas.map(function(s){return{titulo:s.titulo,campos:s.campos.map(function(c){return{id:c.id,label:c.label,tipo:c.tipo};})};});
 if(_perguntasExtras.length>0)dados._perguntasExtras=_perguntasExtras;
+// As perguntas extras do profissional nao apareciam no PDF do painel (ele so le _secoesAtivas)
+if(_perguntasExtras.length>0)dados._secoesAtivas.push({titulo:'Perguntas Adicionais',campos:_perguntasExtras.map(function(p,i){return{id:'extra_'+i,label:p.label,tipo:p.tipo};})});
+_apColetar(dados,_apSecoesAdulto());
 return dados;
 }
 
@@ -322,6 +582,7 @@ if(!dados[key])return;
 if(p.tipo==='radio'){document.querySelectorAll('input[name="'+key+'"]').forEach(function(r){if(r.value===dados[key])r.checked=true;});}
 else{var el=document.getElementById(key);if(el)el.value=dados[key];}
 });
+_apRestaurar(dados,_apSecoesAdulto());
 atualizarProgresso();
 }
 
@@ -345,6 +606,7 @@ if(found)_secoesAtivas.push(found);
 }else{
 _secoesAtivas=SECOES_TODAS.slice();
 }
+_secoesAtivas=_ordenarSecoes(_secoesAtivas);
 if(_sessionInfo.extras&&Array.isArray(_sessionInfo.extras)){
 _perguntasExtras=_sessionInfo.extras;
 }
@@ -376,7 +638,7 @@ if(!resp){alert('Selecione quem est\u00e1 respondendo.');_destacarCampo(document
 // Validacao
 var vazios=[];
 _secoesAtivas.forEach(function(secao){secao.campos.forEach(function(campo){
-if(campo.condicional){var condEl=document.querySelector('[data-condicional="'+campo.condicional+'"]');if(condEl&&!condEl.classList.contains('visivel'))return;}
+if(campo.condicional){var _ce=document.getElementById(campo.id)||document.querySelector('[name="'+campo.id+'"]');var condEl=_ce?_ce.closest('.campo-condicional'):null;if(condEl&&!condEl.classList.contains('visivel'))return;}
 if(campo.tipo==='radio'){if(!document.querySelector('input[name="'+campo.id+'"]:checked'))vazios.push({secao:secao.titulo,campo:campo.label,id:campo.id});}
 else{var el=document.getElementById(campo.id);if(!el||!el.value.trim())vazios.push({secao:secao.titulo,campo:campo.label,id:campo.id});}
 });});
@@ -390,12 +652,14 @@ var msg='Existem '+vazios.length+' campo(s) sem resposta:\n\n';
 var secAtual='';
 vazios.slice(0,10).forEach(function(v){if(v.secao!==secAtual){secAtual=v.secao;msg+='\n['+v.secao+']\n';}msg+='  - '+v.campo+'\n';});
 if(vazios.length>10)msg+='\n... e mais '+(vazios.length-10)+' campo(s).\n';
-msg+='\nColoque "N/A" se n\u00e3o se aplicar.\nDeseja revisar?';
+msg+='\nSe n\u00e3o souber ou n\u00e3o lembrar, escreva "n\u00e3o sei" ou "n\u00e3o lembro".\nDeseja revisar?';
 if(!confirm(msg))return;
 var primeiroVazio=document.getElementById(vazios[0].id)||document.querySelector('[name="'+vazios[0].id+'"]');
 if(primeiroVazio){var target=primeiroVazio.closest?primeiroVazio.closest('.campo'):primeiroVazio;target.scrollIntoView({behavior:'smooth',block:'center'});}
 return;
 }
+var _pend=_apPendente(_apSecoesAdulto());
+if(_pend){alert('Algumas respostas ficaram muito curtas. Logo abaixo delas h\u00e1 uma pergunta para voc\u00ea contar um pouco mais (ou marcar "N\u00e3o sei / n\u00e3o lembro").');_destacarCampo(_pend);return;}
 var dados=coletarTudo();
 if(!_sessionInfo){alert('Link inv\u00e1lido.');return;}
 var btn=document.querySelector('.btn-primary');
@@ -425,6 +689,7 @@ if (params.get('s')) {
     fetch(_API_URL + '/get-session?id=' + params.get('s')).then(function(r){if(r.status===410){document.body.innerHTML='<div style="display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:100vh;background:linear-gradient(135deg,#e8f5e9,#c8e6c9);text-align:center;padding:20px;"><h1 style="color:#c62828;font-size:24px;margin-bottom:10px;">Este link j\u00e1 foi utilizado.</h1><p style="font-size:16px;color:#555;">Solicite um novo link ao seu avaliador.</p></div>';throw new Error("link_usado");}return r.json();}).then(function(data){if(data.sessionId){_sessionInfo=data;var nomeEl=document.getElementById('nome');var nascEl=document.getElementById('dataNascimento');var sexoEl=document.getElementById('sexo');if(nomeEl&&data.patientName)nomeEl.value=data.patientName;if(nascEl&&data.birthDate)nascEl.value=data.birthDate;if(sexoEl&&data.sex)sexoEl.value=data.sex;var escEl=document.getElementById('escolaridade');if(escEl&&data.education)escEl.value=data.education;var cpfEl=document.getElementById('cpf');if(cpfEl&&data.cpf)cpfEl.value=data.cpf;var latEl=document.getElementById('lateralidade');if(latEl&&data.laterality)latEl.value=data.laterality;if(typeof calcularIdade==='function')calcularIdade();
 // Aplicar secoes ativas e perguntas extras vindas do servidor (personalizacao da anamnese)
 if(data.secoes&&Array.isArray(data.secoes)){_secoesAtivas=[];data.secoes.forEach(function(sid){var found=SECOES_TODAS.find(function(s){return s.id===sid;});if(found)_secoesAtivas.push(found);});}else{_secoesAtivas=SECOES_TODAS.slice();}
+_secoesAtivas=_ordenarSecoes(_secoesAtivas);
 if(data.extras&&Array.isArray(data.extras)){_perguntasExtras=data.extras;}
 // Montar o formulario com as secoes escolhidas (sem isso a anamnese abriria vazia)
 gerarFormulario();

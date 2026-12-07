@@ -14840,13 +14840,23 @@ function _trmvIR(d){var r1=(d.reconhecimento1||{}).acertos,r2=(d.reconhecimento2
     function getConfigAnamnese() {
       var salvo = localStorage.getItem('anamneseConfig');
       if (!salvo) return { nomeProfissional: '', crp: '', consultorio: '', telefone: '', email: '', endereco: '', corPDF: '#00695c', corPDF2: '#2e7d32', estiloCab: 'degrade', logo: '' };
-      try { var cfg = JSON.parse(salvo); cfg.logo = localStorage.getItem('anamneseLogo') || ''; return cfg; } catch(e) { return { corPDF: '#00695c', corPDF2: '#2e7d32', estiloCab: 'degrade', logo: '' }; }
+      try {
+        var cfg = JSON.parse(salvo); cfg.logo = localStorage.getItem('anamneseLogo') || '';
+        // Secoes novas da anamnese adulta (dez/2026): quem ja tinha salvo a escolha das secoes
+        // recebe as novas marcadas UMA vez (depois pode desmarcar, e fica desmarcado).
+        if (cfg.secoesAtivas && !cfg._secoesNovas202612) {
+          ['historia_escolar_profissional', 'humor_emocoes'].forEach(function(id) { if (cfg.secoesAtivas.indexOf(id) < 0) cfg.secoesAtivas.push(id); });
+          cfg._secoesNovas202612 = true;
+          try { var _cs = JSON.parse(salvo); _cs.secoesAtivas = cfg.secoesAtivas; _cs._secoesNovas202612 = true; localStorage.setItem('anamneseConfig', JSON.stringify(_cs)); } catch (e2) {}
+        }
+        return cfg;
+      } catch(e) { return { corPDF: '#00695c', corPDF2: '#2e7d32', estiloCab: 'degrade', logo: '' }; }
     }
 
     // ===== FUNCOES ANAMNESE =====
     // Banco de secoes (espelha o anamnese.html)
-    var _SECOES_IDS=['dados_complementares','motivo_avaliacao','gestacao_desenvolvimento','historico_familiar','comportamento_fisico','habitos_vida','socioeconomico','cognicao','linguagem','habilidades_nao_verbais','comportamentos_habituais','perguntas_finais'];
-    var _SECOES_NOMES={'dados_complementares':'Dados Complementares','motivo_avaliacao':'Motivo da Avaliacao','gestacao_desenvolvimento':'Gestacao e Desenvolvimento','historico_familiar':'Historico Familiar','comportamento_fisico':'Comportamento Fisico','habitos_vida':'Habitos de Vida','socioeconomico':'Situacao Socioeconomica','cognicao':'Cognicao','linguagem':'Linguagem e Numeros','habilidades_nao_verbais':'Habilidades Nao Verbais','comportamentos_habituais':'Comportamentos Habituais','perguntas_finais':'Observacoes Finais'};
+    var _SECOES_IDS=['dados_complementares','motivo_avaliacao','gestacao_desenvolvimento','historia_escolar_profissional','historico_familiar','comportamento_fisico','humor_emocoes','habitos_vida','socioeconomico','cognicao','linguagem','habilidades_nao_verbais','comportamentos_habituais','perguntas_finais'];
+    var _SECOES_NOMES={'dados_complementares':'Dados Complementares','motivo_avaliacao':'Motivo da Avaliacao','gestacao_desenvolvimento':'Gestacao e Desenvolvimento','historia_escolar_profissional':'Historia Escolar e Profissional','historico_familiar':'Historico Familiar','comportamento_fisico':'Comportamento Fisico e Saude','humor_emocoes':'Humor e Emocoes','habitos_vida':'Habitos de Vida','socioeconomico':'Situacao Socioeconomica','cognicao':'Cognicao','linguagem':'Linguagem e Numeros','habilidades_nao_verbais':'Habilidades Nao Verbais','comportamentos_habituais':'Comportamentos Habituais','perguntas_finais':'Observacoes Finais'};
 
     function carregarSecoesCheckboxes() {
       var el = document.getElementById('secoesCheckboxes');
