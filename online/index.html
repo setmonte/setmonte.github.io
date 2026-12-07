@@ -7651,11 +7651,18 @@ function _trmvIR(d){var r1=(d.reconhecimento1||{}).acertos,r2=(d.reconhecimento2
           return h + '</table>' + (lista.length > max ? '<p style="color:#999;font-size:10px;">Mostrando ' + max + ' de ' + lista.length + ' registros.</p>' : '');
         }
         var h = '';
+        // "Ja vi": horario da ocorrencia grave mais recente que o admin ja abriu (guardado neste navegador).
+        // O selo do Monitor conta so as graves MAIS NOVAS que isso.
+        var _vistoAte = parseInt(localStorage.getItem('tentGravesVistoAte') || '0', 10) || 0;
+        var _maisRecente = 0, _qtdNovas = 0;
+        graves.forEach(function(g) { var tg = Date.parse(g.quando) || 0; if (tg > _maisRecente) _maisRecente = tg; if (tg > _vistoAte) _qtdNovas += g.n; });
         if (qtdGraves > 0) {
           card.style.background = '#ffebee'; card.style.borderColor = '#c62828';
           h += '<p style="font-weight:bold;color:#c62828;font-size:13px;margin-bottom:6px;">&#9888; ' + qtdGraves + ' ocorrencia(s) para conferir nos ultimos 7 dias</p>';
           // Lista recolhida por padrao (o aviso acima continua visivel); clique abre/recolhe.
-          h += '<details style="margin-top:4px;"><summary style="cursor:pointer;color:#c62828;font-weight:600;">Ver ocorrencias (' + graves.length + ' registro(s)) - clique para abrir ou recolher</summary>' + tabela(graves, 30) + '</details>';
+          if (_qtdNovas === 0) h += '<p style="color:#777;font-size:11px;margin:-2px 0 6px;">Todas ja vistas por voce (o selo do Monitor so volta se surgir uma nova).</p>';
+          else if (_qtdNovas < qtdGraves) h += '<p style="color:#c62828;font-size:11px;margin:-2px 0 6px;">' + _qtdNovas + ' nova(s) desde a ultima vez que voce abriu a lista.</p>';
+          h += '<details id="tentGravesDetails" style="margin-top:4px;"><summary style="cursor:pointer;color:#c62828;font-weight:600;">Ver ocorrencias (' + graves.length + ' registro(s)) - clique para abrir ou recolher</summary>' + tabela(graves, 30) + '</details>';
         } else {
           card.style.background = '#e8f5e9'; card.style.borderColor = '#2e7d32';
           h += '<p style="font-weight:bold;color:#2e7d32;margin-bottom:4px;">&#10003; Nenhuma tentativa de burla registrada nos ultimos 7 dias.</p>';
@@ -7710,7 +7717,17 @@ function _trmvIR(d){var r1=(d.reconhecimento1||{}).acertos,r2=(d.reconhecimento2
         var btn = document.querySelector('button[onclick="adminSubTab(\'monitor\')"]');
         if (btn) {
           if (!btn.getAttribute('data-rotulo')) btn.setAttribute('data-rotulo', btn.textContent);
-          btn.innerHTML = esc(btn.getAttribute('data-rotulo')) + (qtdGraves > 0 ? ' <span style="background:#c62828;color:#fff;border-radius:10px;padding:1px 7px;font-size:10px;font-weight:bold;">' + qtdGraves + '</span>' : '');
+          btn.innerHTML = esc(btn.getAttribute('data-rotulo')) + (_qtdNovas > 0 ? ' <span style="background:#c62828;color:#fff;border-radius:10px;padding:1px 7px;font-size:10px;font-weight:bold;">' + _qtdNovas + '</span>' : '');
+        }
+        // Ao ABRIR a lista de ocorrencias: marca tudo como visto e apaga o selo do Monitor.
+        var _det = document.getElementById('tentGravesDetails');
+        if (_det) {
+          _det.addEventListener('toggle', function() {
+            if (!_det.open || !_maisRecente) return;
+            localStorage.setItem('tentGravesVistoAte', String(_maisRecente));
+            _qtdNovas = 0;
+            if (btn) btn.innerHTML = esc(btn.getAttribute('data-rotulo'));
+          });
         }
       } catch (e) {
         el.innerHTML = '<span style="color:#999;">Erro ao carregar: ' + esc(e.message) + '</span>';
