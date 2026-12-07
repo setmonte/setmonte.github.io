@@ -7621,6 +7621,14 @@ function _trmvIR(d){var r1=(d.reconhecimento1||{}).acertos,r2=(d.reconhecimento2
           var cfg = ROT[cat] || { nome: cat || 'Outro', grave: true };
           if (cat === 'identidade-sem-token') { obs[d.motivo || '-'] = (obs[d.motivo || '-'] || 0) + n; return; }
           var linha = { quando: r.date, cat: cat, nome: cfg.nome, n: n, d: d };
+          // Sessao do PROPRIO admin expirada (e-mails do Sergio + "token expirado"/"sem token"):
+          // nao e tentativa de burla, e o painel aberto com login vencido. Vai para Informativos.
+          var _emailAdm = String(d.email || '').toLowerCase();
+          var _ehMeuEmail = (_emailAdm === 'setmonte@gmail.com' || _emailAdm === 'setmonte246@outlook.com');
+          if (cat === 'get-results-bloqueado' && _ehMeuEmail && /token expirado|sem token/i.test(String(d.motivo || ''))) {
+            linha.nome = 'Sua sessao de admin expirada (painel aberto com login vencido)';
+            infos.push(linha); return;
+          }
           if (cfg.grave) { graves.push(linha); qtdGraves += n; } else { infos.push(linha); }
         });
         function ordenar(a, b) { return Date.parse(b.quando) - Date.parse(a.quando); }
@@ -7646,13 +7654,14 @@ function _trmvIR(d){var r1=(d.reconhecimento1||{}).acertos,r2=(d.reconhecimento2
         if (qtdGraves > 0) {
           card.style.background = '#ffebee'; card.style.borderColor = '#c62828';
           h += '<p style="font-weight:bold;color:#c62828;font-size:13px;margin-bottom:6px;">&#9888; ' + qtdGraves + ' ocorrencia(s) para conferir nos ultimos 7 dias</p>';
-          h += tabela(graves, 30);
+          // Lista recolhida por padrao (o aviso acima continua visivel); clique abre/recolhe.
+          h += '<details style="margin-top:4px;"><summary style="cursor:pointer;color:#c62828;font-weight:600;">Ver ocorrencias (' + graves.length + ' registro(s)) - clique para abrir ou recolher</summary>' + tabela(graves, 30) + '</details>';
         } else {
           card.style.background = '#e8f5e9'; card.style.borderColor = '#2e7d32';
           h += '<p style="font-weight:bold;color:#2e7d32;margin-bottom:4px;">&#10003; Nenhuma tentativa de burla registrada nos ultimos 7 dias.</p>';
         }
         if (infos.length > 0) {
-          h += '<details style="margin-top:8px;"><summary style="cursor:pointer;color:#6a1b9a;font-weight:600;">Informativos: ' + infos.length + ' registro(s) (admin recusado, contas toleradas)</summary>' + tabela(infos, 20) + '</details>';
+          h += '<details style="margin-top:8px;"><summary style="cursor:pointer;color:#6a1b9a;font-weight:600;">Informativos: ' + infos.length + ' registro(s) (admin recusado, contas toleradas, sua sessao expirada)</summary>' + tabela(infos, 20) + '</details>';
         }
         // --- Rotas em observacao (ultimos 14 dias): quais ja podem ser fechadas (semaforo) ---
         var corte14 = Date.now() - 14 * 24 * 3600 * 1000;
