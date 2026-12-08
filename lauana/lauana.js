@@ -1,4 +1,4 @@
-/* Lauana - atendente virtual do SPM Online. Gerado por empacotar.js em 2026-12-07. Nao edite a mao. Desligar: ?semlauana na URL. */
+/* Lauana - atendente virtual do SPM Online. Gerado por empacotar.js em 2026-12-08. Nao edite a mao. Desligar: ?semlauana na URL. */
 /* lauana-nucleo.js */
 // ============================================================
 // LAUANA - NUCLEO (motor de conversa). Nao tem conhecimento aqui,
@@ -3967,6 +3967,8 @@
       saudou = true;
       var nav = (MODO === 'home') ? idiomaNavegador() : '';
       var ab = nav ? L.aberturaIdioma(E, nav, hora()) : L.abertura(E, MODO, { hora: hora(), email: emailAtual() });
+      // novidade do sistema (so no painel): a pagina passa LAUANA_CONFIG.novidade = 'texto'. Para tirar, apaga a opcao.
+      if (MODO === 'painel' && cfg.novidade && ab && ab.msgs) { ab.msgs = ab.msgs.concat([String(cfg.novidade)]); }
       if (primeira && !nav) { L.definirPendente(E, primeira); }
       entregar(ab);
     } else {
@@ -3991,6 +3993,7 @@
   (function () {
     var d = el(sh, '#dica'), jaViu = false;
     if (MODO === 'painel') { try { jaViu = !!g.sessionStorage.getItem('lauana_dica'); g.sessionStorage.setItem('lauana_dica', '1'); } catch (e) {} }
+    if (d && MODO === 'painel' && cfg.novidadeDica) { d.textContent = String(cfg.novidadeDica); }   // balaozinho anuncia a novidade
     if (d && (MODO === 'paciente' || jaViu || cfg.semDica)) { d.style.display = 'none'; }
   })();
   // ---------- visibilidade ----------
