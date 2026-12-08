@@ -3967,8 +3967,8 @@
       saudou = true;
       var nav = (MODO === 'home') ? idiomaNavegador() : '';
       var ab = nav ? L.aberturaIdioma(E, nav, hora()) : L.abertura(E, MODO, { hora: hora(), email: emailAtual() });
-      // novidade do sistema (so no painel): a pagina passa LAUANA_CONFIG.novidade = 'texto'. Para tirar, apaga a opcao.
-      if (MODO === 'painel' && cfg.novidade && ab && ab.msgs) { ab.msgs = ab.msgs.concat([String(cfg.novidade)]); }
+      // aviso de atualizacao (so no painel): se o balao do aviso esta no ar, a conversa comeca repetindo o aviso
+      if (avisoTexto && ab && ab.msgs) { ab.msgs = ab.msgs.concat([avisoTexto]); }
       if (primeira && !nav) { L.definirPendente(E, primeira); }
       entregar(ab);
     } else {
@@ -3988,13 +3988,39 @@
       var nota = L.avisoContexto(E, contextoAtual()); if (nota) { entregar(nota); }
     }, 1000);
   }
-  setTimeout(function () { var d = el(sh, '#dica'); if (d && chat.className.indexOf('on') < 0) { d.style.display = 'none'; } }, 14000);   // a dica some sozinha
+  setTimeout(function () { var d = el(sh, '#dica'); if (d && !avisoTexto && chat.className.indexOf('on') < 0) { d.style.display = 'none'; } }, 14000);   // a dica some sozinha
   // so o rostinho, sem balao de fala: no paciente sempre; no painel o balao aparece so 1 vez por sessao (nao cansar quem usa todo dia)
   (function () {
     var d = el(sh, '#dica'), jaViu = false;
     if (MODO === 'painel') { try { jaViu = !!g.sessionStorage.getItem('lauana_dica'); g.sessionStorage.setItem('lauana_dica', '1'); } catch (e) {} }
-    if (d && MODO === 'painel' && cfg.novidadeDica) { d.textContent = String(cfg.novidadeDica); }   // balaozinho anuncia a novidade
     if (d && (MODO === 'paciente' || jaViu || cfg.semDica)) { d.style.display = 'none'; }
+  })();
+  // ---------- aviso de atualizacao de um programa (so no painel) ----------
+  //  LAUANA_CONFIG.aviso = { programa: 'TFLOD', estado: 'atualizando' | 'concluido', id: 'tflod-2026-12' }
+  //  atualizando: o balao aparece 1 minuto depois de CADA login.  concluido: cada pessoa ve 1 vez (o navegador guarda) e depois a Lauana fica quieta.
+  //  O aviso so aparece quando a pessoa ja esta logada (cfg.email devolve o e-mail) e a Lauana esta visivel.
+  var avisoTexto = '';
+  (function () {
+    var av = cfg.aviso;
+    if (MODO !== 'painel' || !av || !av.programa || (av.estado !== 'atualizando' && av.estado !== 'concluido')) { return; }
+    var chave = 'lauana_aviso_ok_' + String(av.id || av.programa);
+    var tentativas = 0;
+    var vigia = setInterval(function () {
+      if (++tentativas > 1200) { clearInterval(vigia); return; }            // desiste depois de ~30 min sem login
+      var em = emailAtual(); if (!em || host.style.display === 'none') { return; }
+      clearInterval(vigia);
+      if (av.estado === 'concluido') { try { if (g.localStorage.getItem(chave)) { return; } g.localStorage.setItem(chave, '1'); } catch (e) {} }
+      var nome = L.nomeDeEmail ? L.nomeDeEmail(em) : '';
+      var ini = 'Aten\u00e7\u00e3o' + (nome ? ', ' + nome : '') + '! ';
+      avisoTexto = av.estado === 'atualizando'
+        ? ini + 'No momento o ' + av.programa + ' est\u00e1 sendo atualizado. Se voc\u00ea precisar utiliz\u00e1-lo, pode encontrar erros e deforma\u00e7\u00f5es no relat\u00f3rio. Aguarde um segundo aviso.'
+        : ini + 'O ' + av.programa + ', que estava sendo atualizado, terminou. Ele est\u00e1 ok agora.';
+      var d = el(sh, '#dica');
+      if (d && chat.className.indexOf('on') < 0) {
+        d.textContent = avisoTexto; d.style.maxWidth = '260px'; d.style.display = '';
+        setTimeout(function () { d.style.display = 'none'; d.style.maxWidth = ''; avisoTexto = ''; }, 60000);   // fica 1 minuto e some sozinho
+      }
+    }, 1500);
   })();
   // ---------- visibilidade ----------
   //  esconderSe: seletor CSS. Enquanto existir na pagina (ex.: um teste em tela cheia), a Lauana se esconde e volta depois.
