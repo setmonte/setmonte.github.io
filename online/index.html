@@ -23631,34 +23631,145 @@ function _trmvIR(d){var r1=(d.reconhecimento1||{}).acertos,r2=(d.reconhecimento2
     // Estas funcoes replicam fielmente a logica de calcularResultados/classificarDesempenho
     // do teste-tflod.html, mas recebem texto/tempo/categoria/escolaridade como parametros
     // (no teste eram variaveis globais). Assim o painel consegue recalcular o PCPM.
-    function _tflodClassificar(pcpm, categoria, escolaridade) {
+    // Faixas [Superior, Media Superior, Media, Media Inferior, Limitrofe] em PCPM por escolaridade.
+    // Usada pela classificacao e pelo grafico do laudo (linha de media).
+    function _tflodFaixas(categoria, escolaridade) {
       if (categoria === 'infantil') {
         var esc = (escolaridade || '').toLowerCase();
-        var faixas;
-        if (esc.indexOf('1o') >= 0 || esc.indexOf('1\u00ba') >= 0) { faixas = [80, 65, 53, 35, 20]; }
-        else if (esc.indexOf('2o') >= 0 || esc.indexOf('2\u00ba') >= 0) { faixas = [100, 85, 72, 50, 30]; }
-        else if (esc.indexOf('3o') >= 0 || esc.indexOf('3\u00ba') >= 0) { faixas = [120, 107, 92, 70, 45]; }
-        else if (esc.indexOf('4o') >= 0 || esc.indexOf('4\u00ba') >= 0) { faixas = [140, 125, 112, 85, 60]; }
-        else if (esc.indexOf('5o') >= 0 || esc.indexOf('5\u00ba') >= 0) { faixas = [155, 140, 127, 100, 70]; }
-        else if (esc.indexOf('6o') >= 0 || esc.indexOf('6\u00ba') >= 0) { faixas = [165, 150, 140, 110, 80]; }
-        else if (esc.indexOf('7o') >= 0 || esc.indexOf('7\u00ba') >= 0) { faixas = [170, 155, 145, 115, 85]; }
-        else { faixas = [90, 70, 50, 30, 15]; }
-        if (pcpm >= faixas[0]) return 'Superior';
-        if (pcpm >= faixas[1]) return 'M\u00e9dia Superior';
-        if (pcpm >= faixas[2]) return 'M\u00e9dia';
-        if (pcpm >= faixas[3]) return 'M\u00e9dia Inferior';
-        if (pcpm >= faixas[4]) return 'Lim\u00edtrofe';
-        return 'Insuficiente';
-      } else {
-        if (pcpm >= 180) return 'Superior';
-        if (pcpm >= 160) return 'M\u00e9dia Superior';
-        if (pcpm >= 140) return 'M\u00e9dia';
-        if (pcpm >= 110) return 'M\u00e9dia Inferior';
-        if (pcpm >= 80) return 'Lim\u00edtrofe';
-        return 'Insuficiente';
+        if (esc.indexOf('1o') >= 0 || esc.indexOf('1\u00ba') >= 0) return [80, 65, 53, 35, 20];
+        if (esc.indexOf('2o') >= 0 || esc.indexOf('2\u00ba') >= 0) return [100, 85, 72, 50, 30];
+        if (esc.indexOf('3o') >= 0 || esc.indexOf('3\u00ba') >= 0) return [120, 107, 92, 70, 45];
+        if (esc.indexOf('4o') >= 0 || esc.indexOf('4\u00ba') >= 0) return [140, 125, 112, 85, 60];
+        if (esc.indexOf('5o') >= 0 || esc.indexOf('5\u00ba') >= 0) return [155, 140, 127, 100, 70];
+        if (esc.indexOf('6o') >= 0 || esc.indexOf('6\u00ba') >= 0) return [165, 150, 140, 110, 80];
+        if (esc.indexOf('7o') >= 0 || esc.indexOf('7\u00ba') >= 0) return [170, 155, 145, 115, 85];
+        return [90, 70, 50, 30, 15];
       }
+      return [180, 160, 140, 110, 80];
     }
 
+    // Normaliza uma palavra (sem acento/pontuacao) para comparar transcricoes.
+    function _tflodNormPal(p) {
+      return String(p || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]/g, '');
+    }
+
+    // Associa a cada palavra da transcricao principal um tempo (s) usando as palavras com tempo
+    // do whisper-1. Alinha por LCS e interpola linearmente nas palavras sem par. Retorna array
+    // de tempos (fim de cada palavra) ou null se nao houver base para alinhar.
+    function _tflodTempoPorPalavra(palavrasFaladas, tempos) {
+      if (!tempos || !tempos.length || !palavrasFaladas.length) return null;
+      var a = palavrasFaladas.map(_tflodNormPal);
+      var b = tempos.map(function(x){ return _tflodNormPal(x.w); });
+      var m = a.length, n = b.length;
+      var dp = [];
+      for (var i = 0; i <= m; i++) { dp[i] = new Array(n + 1).fill(0); }
+      for (var i = 1; i <= m; i++) {
+        for (var j = 1; j <= n; j++) {
+          if (a[i-1] === b[j-1]) dp[i][j] = dp[i-1][j-1] + 1;
+          else dp[i][j] = Math.max(dp[i-1][j], dp[i][j-1]);
+        }
+      }
+      var res = new Array(m).fill(null);
+      var ii = m, jj = n;
+      while (ii > 0 && jj > 0) {
+        if (a[ii-1] === b[jj-1]) { res[ii-1] = tempos[jj-1].e; ii--; jj--; }
+        else if (dp[ii-1][jj] >= dp[ii][jj-1]) ii--;
+        else jj--;
+      }
+      // Interpola os buracos entre ancoras (ou usa o primeiro/ultimo tempo nas pontas).
+      var tFim = tempos[tempos.length - 1].e;
+      var ant = -1;
+      for (var k = 0; k <= m; k++) {
+        if (k === m || res[k] !== null) {
+          var tA = ant >= 0 ? res[ant] : 0;
+          var tB = k < m ? res[k] : tFim;
+          for (var q = ant + 1; q < k; q++) { res[q] = tA + (tB - tA) * (q - ant) / (k - ant); }
+          ant = k;
+        }
+      }
+      return res;
+    }
+
+    // Desenha o grafico de linha (palavras corretas x tempo em minutos) no PDF (jsPDF).
+    // Linhas de 0,75 mm: media (verde), media +/- DP (verde pontilhada), paciente (vermelha).
+    var _TFLOD_DP_GRAFICO = 5; // desvio-padrao provisorio (palavras/min) acima e abaixo da media
+    function _tflodDesenharGrafico(doc, x, y, w, h, res, fd) {
+      var tempo = Number(res.tempoUsado) > 0 ? Number(res.tempoUsado) : 60;
+      var faixas = _tflodFaixas(res.categoria, (fd && fd.escolaridade) || '');
+      var media = faixas[2];
+      var dp = _TFLOD_DP_GRAFICO;
+      var temposAc = res.temposAcertos || [];
+      var minutos = tempo / 60;
+      // Escala do eixo Y (palavras): maximo entre referencia e paciente, arredondado.
+      var topo = Math.max(media * minutos + dp * minutos, temposAc.length, 5);
+      var passo = topo > 100 ? 20 : (topo > 50 ? 10 : 5);
+      var yMax = Math.ceil(topo / passo) * passo;
+      // Area do desenho (deixa margem para rotulos)
+      var gx = x + 12, gy = y + 9, gw = w - 16, gh = h - 28;
+      doc.setDrawColor(200); doc.setLineWidth(0.2);
+      doc.setFillColor(250, 250, 250); doc.rect(x, y, w, h, 'FD');
+      doc.setTextColor(21, 101, 192); doc.setFont(undefined, 'bold'); doc.setFontSize(9);
+      doc.text('DESEMPENHO AO LONGO DO TEMPO', x + w / 2, y + 5, {align:'center'});
+      doc.setFont(undefined, 'normal'); doc.setFontSize(7); doc.setTextColor(80);
+      // Grade e rotulos do eixo Y
+      doc.setDrawColor(225); doc.setLineWidth(0.15);
+      for (var v = 0; v <= yMax; v += passo) {
+        var py = gy + gh - (v / yMax) * gh;
+        doc.line(gx, py, gx + gw, py);
+        doc.text(String(v), gx - 2, py + 1, {align:'right'});
+      }
+      // Rotulos do eixo X (minutos) em quartos do tempo total
+      for (var q = 0; q <= 4; q++) {
+        var px = gx + (q / 4) * gw;
+        var minQ = (minutos * q / 4);
+        doc.line(px, gy, px, gy + gh);
+        doc.text(String(Math.round(minQ * 100) / 100).replace('.', ','), px, gy + gh + 4, {align:'center'});
+      }
+      doc.setDrawColor(90); doc.setLineWidth(0.3);
+      doc.line(gx, gy, gx, gy + gh); doc.line(gx, gy + gh, gx + gw, gy + gh);
+      doc.text('Tempo (minutos)', gx + gw / 2, gy + gh + 8, {align:'center'});
+      doc.text('Palavras', x + 3, gy - 2);
+      function X(minutosVal) { return gx + (minutosVal / minutos) * gw; }
+      function Y(palavras) { return gy + gh - (Math.min(palavras, yMax) / yMax) * gh; }
+      // Referencias: reta de 0 ate (taxa * tempo)
+      doc.setLineWidth(0.75);
+      doc.setLineDashPattern([1.5, 1.5], 0); doc.setDrawColor(46, 125, 50);
+      doc.line(X(0), Y(0), X(minutos), Y((media + dp) * minutos));
+      doc.line(X(0), Y(0), X(minutos), Y(Math.max(media - dp, 0) * minutos));
+      doc.setLineDashPattern([], 0);
+      doc.line(X(0), Y(0), X(minutos), Y(media * minutos));
+      // Paciente: degraus (a cada palavra correta sobe 1)
+      doc.setDrawColor(211, 47, 47);
+      var ptX = 0, ptY = 0;
+      for (var k = 0; k < temposAc.length; k++) {
+        var tx = Math.min(temposAc[k] / 60, minutos);
+        if (tx < ptX) tx = ptX;
+        doc.line(X(ptX), Y(ptY), X(tx), Y(ptY));
+        doc.line(X(tx), Y(ptY), X(tx), Y(k + 1));
+        ptX = tx; ptY = k + 1;
+      }
+      doc.line(X(ptX), Y(ptY), X(minutos), Y(ptY));
+      // Legenda
+      var ly = y + h - 4;
+      doc.setLineWidth(0.75);
+      doc.setDrawColor(211, 47, 47); doc.line(x + 3, ly, x + 11, ly);
+      doc.setTextColor(60); doc.text('Paciente', x + 12, ly + 1);
+      doc.setDrawColor(46, 125, 50); doc.line(x + 30, ly, x + 38, ly);
+      doc.text('Media (' + media + ' PCPM)', x + 39, ly + 1);
+      doc.setLineDashPattern([1.5, 1.5], 0); doc.line(x + 70, ly, x + 78, ly); doc.setLineDashPattern([], 0);
+      doc.text('+/-' + dp, x + 79, ly + 1);
+      doc.setLineWidth(0.2); doc.setDrawColor(0); doc.setTextColor(0);
+    }
+
+    function _tflodClassificar(pcpm, categoria, escolaridade) {
+      var faixas = _tflodFaixas(categoria, escolaridade);
+      if (pcpm >= faixas[0]) return 'Superior';
+      if (pcpm >= faixas[1]) return 'M\u00e9dia Superior';
+      if (pcpm >= faixas[2]) return 'M\u00e9dia';
+      if (pcpm >= faixas[3]) return 'M\u00e9dia Inferior';
+      if (pcpm >= faixas[4]) return 'Lim\u00edtrofe';
+      return 'Insuficiente';
+    }
     function _tflodClassificarErro(original, falada) {
       if (!falada || falada === '(omitida)') return 'omissao';
       var trocas = [['p','b'],['t','d'],['f','v'],['c','g'],['k','g'],['s','z'],['x','j'],['ch','j'],['lh','li'],['nh','ni']];
@@ -23676,7 +23787,7 @@ function _trmvIR(d){var r1=(d.reconhecimento1||{}).acertos,r2=(d.reconhecimento2
     }
 
     // Recalcula o resultado completo do TFLOD a partir da transcricao + texto/tempo/categoria salvos.
-    function _tflodRecalcular(transcricao, textoUsado, tempoUsado, categoria, versaoTexto, escolaridade) {
+    function _tflodRecalcular(transcricao, textoUsado, tempoUsado, categoria, versaoTexto, escolaridade, palavrasTempos) {
       if (typeof transcricao !== 'string') transcricao = '';
       var palavrasTexto = String(textoUsado || '').split(/\s+/).filter(function(p){ return p.length > 0; });
       // Normaliza sem acentos (mesma regra do teste-tflod.html): evita "PCPM zero" falso
@@ -23732,6 +23843,36 @@ function _trmvIR(d){var r1=(d.reconhecimento1||{}).acertos,r2=(d.reconhecimento2
         if (erros[k].tipo === 'omissao' && erros[k].posicao > ultimaPosAlcancada) naoAlcancadas++;
         else errosReais.push(erros[k]);
       }
+      // Curva do grafico: instante (s) de cada palavra correta (match), em ordem crescente.
+      var temposAcertos = null;
+      try {
+        var tPal = _tflodTempoPorPalavra(palavrasFaladas, palavrasTempos);
+        if (tPal) {
+          temposAcertos = [];
+          for (var k = 0; k < alinhamento.length; k++) {
+            if (alinhamento[k].tipo === 'match') {
+              var tt = tPal[alinhamento[k].posF - 1];
+              if (isFinite(tt)) temposAcertos.push(Math.round(tt * 10) / 10);
+            }
+          }
+          temposAcertos.sort(function(x, y) { return x - y; });
+        }
+      } catch (eCurva) { temposAcertos = null; }
+      // Curva do grafico: instante (s) de cada palavra correta (match), em ordem crescente.
+      var temposAcertos = null;
+      try {
+        var tPal = _tflodTempoPorPalavra(palavrasFaladas, palavrasTempos);
+        if (tPal) {
+          temposAcertos = [];
+          for (var k = 0; k < alinhamento.length; k++) {
+            if (alinhamento[k].tipo === 'match') {
+              var tt = tPal[alinhamento[k].posF - 1];
+              if (isFinite(tt)) temposAcertos.push(Math.round(tt * 10) / 10);
+            }
+          }
+          temposAcertos.sort(function(x, y) { return x - y; });
+        }
+      } catch (eCurva) { temposAcertos = null; }
       var pcpm = Math.round(acertos * (60 / _tempo));
       var cat = categoria || 'adulto';
       var classificacao = _tflodClassificar(pcpm, cat, escolaridade);
@@ -23740,7 +23881,7 @@ function _trmvIR(d){var r1=(d.reconhecimento1||{}).acertos,r2=(d.reconhecimento2
         textoUsado: textoUsado, categoria: cat, versaoTexto: versaoTexto || '', transcricao: transcricao,
         totalPalavrasTexto: palavrasTexto.length, totalPalavrasLidas: totalLidas, palavrasAlcancadas: ultimaPosAlcancada,
         naoAlcancadas: naoAlcancadas, acertos: acertos, erros: errosReais, pctErros: pctErros, pcpm: pcpm,
-        tempoUsado: _tempo, classificacao: classificacao
+        tempoUsado: _tempo, classificacao: classificacao, temposAcertos: temposAcertos
       };
     }
 
@@ -23834,6 +23975,7 @@ function _trmvIR(d){var r1=(d.reconhecimento1||{}).acertos,r2=(d.reconhecimento2
       try {
         // 1. Transcrever audio via Whisper, com ate 3 tentativas (forca maior/congestionamento).
         var transcricao = '';
+        var palavrasTemposTflod = null;
         var tentativas = 0;
         var ultimoErroRede = false;
         while (tentativas < 3 && !transcricao) {
@@ -23843,10 +23985,11 @@ function _trmvIR(d){var r1=(d.reconhecimento1||{}).acertos,r2=(d.reconhecimento2
             var resp = await fetch(API_URL + '/transcribe-audio', {
               method: 'POST',
               headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({ audioBase64: audioB64, sessionId: r.sessionId || '' })
+              body: JSON.stringify({ audioBase64: audioB64, sessionId: r.sessionId || '', comTempos: true })
             });
             var data = await resp.json();
             transcricao = data.text || '';
+            if (data.palavrasTempos) palavrasTemposTflod = data.palavrasTempos;
           } catch(eRede) {
             ultimoErroRede = true; // provavel internet baixa / conexao caiu
           }
@@ -23863,7 +24006,7 @@ function _trmvIR(d){var r1=(d.reconhecimento1||{}).acertos,r2=(d.reconhecimento2
 
         if (podeRecalcular) {
           // 2a. Recalcular resultado completo (PCPM, erros, classificacao)
-          var resultado = _tflodRecalcular(transcricao, textoUsado, tempoUsado, categoria, versaoTexto, escolaridade);
+          var resultado = _tflodRecalcular(transcricao, textoUsado, tempoUsado, categoria, versaoTexto, escolaridade, palavrasTemposTflod);
           _tflodBotaoEstado(btn, 'salvando');
           await fetch(API_URL + '/save-result', {
             method: 'POST',
@@ -23901,7 +24044,7 @@ function _trmvIR(d){var r1=(d.reconhecimento1||{}).acertos,r2=(d.reconhecimento2
           // Abaixo disso, nao chutamos - avisamos que nao foi possivel identificar com seguranca.
           var SIM_MINIMA = 0.55;
           if (ident && ident.similaridade >= SIM_MINIMA && duracao > 0) {
-            var resultado2 = _tflodRecalcular(transcricao, ident.texto, duracao, catInf, ident.versao, escolaridade);
+            var resultado2 = _tflodRecalcular(transcricao, ident.texto, duracao, catInf, ident.versao, escolaridade, palavrasTemposTflod);
             resultado2.recuperado = true;
             resultado2.similaridadeTexto = Math.round(ident.similaridade * 100);
             _tflodBotaoEstado(btn, 'salvando');
@@ -24120,6 +24263,23 @@ function _trmvIR(d){var r1=(d.reconhecimento1||{}).acertos,r2=(d.reconhecimento2
       if (res.erros && res.erros.length > 0) {
         doc.setTextColor(192, 40, 40); doc.setFontSize(10); doc.setFont(undefined, 'bold');
         doc.text('ANALISE DE ERROS', ml, y); y += 6;
+        // Grafico a direita da lista de erros (x=88..195), so se houver curva com tempos.
+        var _grafPag = 0, _grafFim = 0;
+        if (res.temposAcertos && res.temposAcertos.length >= 0 && res.temposAcertos.length === (res.acertos || 0)) {
+          try {
+            _grafPag = doc.internal.getCurrentPageInfo().pageNumber;
+            _tflodDesenharGrafico(doc, 88, y - 6, 107, 80, res, fd);
+            _grafFim = y - 6 + 80 + 4;
+          } catch (eGraf) { _grafPag = 0; }
+        }        // Grafico a direita da lista de erros (x=88..195), so se houver curva com tempos.
+        var _grafPag = 0, _grafFim = 0;
+        if (res.temposAcertos && res.temposAcertos.length > 0) {
+          try {
+            _grafPag = doc.internal.getCurrentPageInfo().pageNumber;
+            _tflodDesenharGrafico(doc, 88, y - 6, 107, 80, res, fd);
+            _grafFim = y - 6 + 80 + 4;
+          } catch (eGraf) { _grafPag = 0; }
+        }
         doc.setTextColor(0); doc.setFont(undefined, 'normal'); doc.setFontSize(9);
         var tiposErro = {};
         for (var i = 0; i < res.erros.length; i++) {
@@ -24141,6 +24301,10 @@ function _trmvIR(d){var r1=(d.reconhecimento1||{}).acertos,r2=(d.reconhecimento2
         }
         if (res.erros.length > 25) { doc.text('  ... e mais ' + (res.erros.length - 25) + ' erros', ml, y); y += 4; }
         y += 4;
+        // Nao deixa o texto seguinte invadir o grafico (se a lista terminou antes dele).
+        if (_grafPag && doc.internal.getCurrentPageInfo().pageNumber === _grafPag && y < _grafFim) y = _grafFim;
+        // Nao deixa o texto seguinte invadir o grafico (se a lista terminou antes dele).
+        if (_grafPag && doc.internal.getCurrentPageInfo().pageNumber === _grafPag && y < _grafFim) y = _grafFim;
       }
 
       // Parecer da IA
