@@ -2395,6 +2395,13 @@
   I('por_que_cidade', ['por que cidade', 'porque cidade', 'para que cidade', 'pra que cidade', 'cidade para que', 'por que perguntar cidade', 'guardar cidade', 'cidade guardar', 'precisar cidade', 'por que saber cidade'],
     ['\u00c9 s\u00f3 curiosidade nossa: o S\u00e9rgio gosta de saber de onde o pessoal vem. \ud83d\ude0a Guardo apenas a cidade, sem o seu nome e sem outros dados. Se preferir n\u00e3o dizer, tudo bem, \u00e9 s\u00f3 falar.'], { m: ['home'], p: 8 });
 
+  // ---- perguntas que ela nao soube responder (08/12/2026) ----
+  // "E para TDAH?" (pergunta curta, sem verbo): indica as escalas e reforca o profissional
+  I('tdah_curto', ['tdah', 'para tdah', 'e para tdah', 'e tdah', 'servir tdah', 'tdah ter'],
+    ['Para TDAH temos escalas de rastreio: ASRS-18 (adultos), SNAP-IV (5 a 17 anos, respondida por pais ou professores) e Conners (6 a 18 anos, pais). Est\u00e3o no cat\u00e1logo de escalas: https://setmonte.github.io/escalas/.',
+     'Mas o melhor caminho \u00e9 procurar um profissional (neuropsic\u00f3logo, psic\u00f3logo ou m\u00e9dico). As escalas apontam sinais, n\u00e3o fecham diagn\u00f3stico: quem avalia o caso inteiro e interpreta o resultado \u00e9 ele.'], { p: 4, m: ['home', 'painel', 'paciente'] });
+  // "Como os dados sao tratados?": mesma resposta de privacidade, com mais jeitos de perguntar
+  add('privacidade', ['dado tratar', 'tratar dado', 'tratamento dado', 'dado ser tratado', 'como dado', 'o que fazer dado', 'dado guardar', 'guardar dado', 'onde dado', 'dado armazenar']);
   // ---- glossario extra ----
   L.glos.push({ id: 'neuropsicologia', nomes: ['neuropsicologia', 'neuropsicologica', 'neuropsicologico'],
     t: ['Neuropsicologia estuda a rela\u00e7\u00e3o entre o c\u00e9rebro e o comportamento. A avalia\u00e7\u00e3o neuropsicol\u00f3gica usa entrevistas, escalas e testes para entender como a pessoa usa aten\u00e7\u00e3o, mem\u00f3ria, linguagem, planejamento e outras fun\u00e7\u00f5es no dia a dia.',
