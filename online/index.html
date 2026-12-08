@@ -23692,7 +23692,7 @@ function _trmvIR(d){var r1=(d.reconhecimento1||{}).acertos,r2=(d.reconhecimento2
 
     // Desenha o grafico de linha (palavras corretas x tempo em minutos) no PDF (jsPDF).
     // Linhas de 0,75 mm: media (verde), media +/- DP (verde pontilhada), paciente (vermelha).
-    var _TFLOD_DP_GRAFICO = 5; // desvio-padrao provisorio (palavras/min) acima e abaixo da media
+    var _TFLOD_DP_GRAFICO = 10; // desvio-padrao provisorio (palavras/min) acima e abaixo da media
     function _tflodDesenharGrafico(doc, x, y, w, h, res, fd) {
       var tempo = Number(res.tempoUsado) > 0 ? Number(res.tempoUsado) : 60;
       var faixas = _tflodFaixas(res.categoria, (fd && fd.escolaridade) || '');
@@ -23733,10 +23733,12 @@ function _trmvIR(d){var r1=(d.reconhecimento1||{}).acertos,r2=(d.reconhecimento2
       function Y(palavras) { return gy + gh - (Math.min(palavras, yMax) / yMax) * gh; }
       // Referencias: reta de 0 ate (taxa * tempo)
       doc.setLineWidth(0.75);
-      doc.setLineDashPattern([1.5, 1.5], 0); doc.setDrawColor(46, 125, 50);
+      // Media +/- DP: pontilhado PRETO em pontos (traco de tamanho 0 + ponta redonda = bolinhas)
+      doc.setLineCap('round'); doc.setLineDashPattern([0, 1.6], 0); doc.setDrawColor(0, 0, 0);
       doc.line(X(0), Y(0), X(minutos), Y((media + dp) * minutos));
       doc.line(X(0), Y(0), X(minutos), Y(Math.max(media - dp, 0) * minutos));
-      doc.setLineDashPattern([], 0);
+      doc.setLineDashPattern([], 0); doc.setLineCap('butt');
+      doc.setDrawColor(46, 125, 50);
       doc.line(X(0), Y(0), X(minutos), Y(media * minutos));
       // Paciente: degraus (a cada palavra correta sobe 1)
       doc.setDrawColor(211, 47, 47);
@@ -23756,7 +23758,7 @@ function _trmvIR(d){var r1=(d.reconhecimento1||{}).acertos,r2=(d.reconhecimento2
       doc.setTextColor(60); doc.text('Paciente', x + 12, ly + 1);
       doc.setDrawColor(46, 125, 50); doc.line(x + 30, ly, x + 38, ly);
       doc.text('Media (' + media + ' PCPM)', x + 39, ly + 1);
-      doc.setLineDashPattern([1.5, 1.5], 0); doc.line(x + 70, ly, x + 78, ly); doc.setLineDashPattern([], 0);
+      doc.setDrawColor(0, 0, 0); doc.setLineCap('round'); doc.setLineDashPattern([0, 1.6], 0); doc.line(x + 70, ly, x + 78, ly); doc.setLineDashPattern([], 0); doc.setLineCap('butt');
       doc.text('+/-' + dp, x + 79, ly + 1);
       doc.setLineWidth(0.2); doc.setDrawColor(0); doc.setTextColor(0);
     }
