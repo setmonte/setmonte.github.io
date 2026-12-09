@@ -1,4 +1,4 @@
-/* Lauana - atendente virtual do SPM Online. Gerado por empacotar.js em 2026-12-08. Nao edite a mao. Desligar: ?semlauana na URL. */
+/* Lauana - atendente virtual do SPM Online. Gerado por empacotar.js em 2026-12-09. Nao edite a mao. Desligar: ?semlauana na URL. */
 /* lauana-nucleo.js */
 // ============================================================
 // LAUANA - NUCLEO (motor de conversa). Nao tem conhecimento aqui,
@@ -3787,6 +3787,309 @@
     Q('Como apago resultados de escalas?', ['apagar', 'apagar selecionados', 'excluir resultados', 'deletar resultados', 'remover resultado', 'limpar resultados'],
       ['Na lista de resultados, marque os que quer remover e clique em "Apagar Selecionados". Se for preciso guardar, use "Exportar Excel" antes.'])
   ]);
+})(typeof window !== 'undefined' ? window : global);
+
+/* kb-vendas.js */
+// ============================================================
+// LAUANA - "VENDEDORA" (carregado POR ULTIMO). Decisao do Sergio em 08/12/2026:
+//  1) Pergunta por hipotese/demanda ("o que voces tem para personalidade e humor?"):
+//     ela mostra o que temos (escalas + testes/programas), com 1 linha do que cada um mede,
+//     em vez de "nao posso recomendar". A escolha final continua sendo do profissional.
+//  2) "Voces oferecem X?" / "vantagens e limitacoes de X": ficha de vendas, com vantagens e
+//     limitacoes REAIS (tiradas dos manuais e das fichas; nada inventado). Nao fala de concorrente.
+//  3) Programas ocultos (Pfister, NEO PI-R, SRS-2, ETDAH-Pais, Vineland-3) ficam FORA.
+//  4) Aviso de rastreio, no tom combinado com o Sergio.
+//  So nos modos 'home' e 'painel'. No modo paciente nada muda.
+// ============================================================
+(function (g) {
+  'use strict';
+  var L = g.LAU;
+  var BASE = 'https://setmonte.github.io/';
+  var CATALOGO = BASE + 'escalas/';
+
+  var AVISO = 'Devo informar que os programas e instrumentos citados aqui s\u00e3o de rastreio, baseados em artigos cient\u00edficos, mas ainda n\u00e3o t\u00eam valida\u00e7\u00e3o emp\u00edrica. Servem para rastrear a hip\u00f3tese que voc\u00ea levantou. Os resultados s\u00e3o coletados de forma an\u00f4nima, para levantamentos populacionais, ok?! \ud83d\ude09 A escolha final \u00e9 sua, conforme o caso.';
+  L.AVISO_RASTREIO = AVISO;
+
+  function nrm(t) { return String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, ' ').trim(); }
+  function ent(id) { for (var i = 0; i < L.ents.length; i++) { if (L.ents[i].id === id) { return L.ents[i]; } } return null; }
+  function esc(id) { for (var i = 0; i < L.escalas.length; i++) { if (L.escalas[i].id === id) { return L.escalas[i]; } } return null; }
+  // artigo certo para cada programa (a BAE, a Anamnese, o TFLOD...)
+  var FEM = { bae: 1, brpi: 1, bafc: 1, anamnese: 1, agenda: 1 };
+  function art(id) { return FEM[id] ? 'a' : 'o'; }
+  function minus(t) { t = String(t || '').trim(); return t ? t.charAt(0).toLowerCase() + t.slice(1) : t; }
+  function semPonto(t) { return String(t || '').trim().replace(/[.!?]+$/, ''); }
+
+  // ---------- testes e programas: 1 linha cada (fonte: fichas de kb-testes.js e manuais) ----------
+  var PROG = {
+    tecfe: ['Fun\u00e7\u00f5es Executivas', 'fun\u00e7\u00f5es executivas (flexibilidade mental, forma\u00e7\u00e3o de conceitos e controle inibit\u00f3rio), de 6,5 a 89 anos. Liberado s\u00f3 para psic\u00f3logos com CRP conferido'],
+    tte: ['Fun\u00e7\u00f5es Executivas', 'trilhas A e B: velocidade de processamento, aten\u00e7\u00e3o visual e flexibilidade, a partir de 8 anos (normas provis\u00f3rias)'],
+    bae: ['Aten\u00e7\u00e3o', '5 tipos de aten\u00e7\u00e3o (concentrada, sustentada, alternada, dividida e seletiva), a partir de 6 anos, s\u00f3 em computador'],
+    tpvset: ['Percep\u00e7\u00e3o', 'percep\u00e7\u00e3o visual r\u00e1pida, busca visual e controle inibit\u00f3rio, a partir de 6 anos (explorat\u00f3rio, gratuito)'],
+    trmv: ['Mem\u00f3ria', 'mem\u00f3ria visual de reconhecimento, a partir de 6 anos, cerca de 4 minutos'],
+    taav: ['Mem\u00f3ria', 'aprendizagem e armazenamento visual, com curva de aprendizagem e evoca\u00e7\u00e3o tardia, a partir de 6 anos'],
+    corsi: ['Mem\u00f3ria', 'mem\u00f3ria de trabalho visuoespacial, a partir de 6 anos (normas provis\u00f3rias)'],
+    tref: ['Percep\u00e7\u00e3o', 'processamento e escaneamento de rostos, a partir de 6 anos (experimental)'],
+    tflod: ['Linguagem', 'flu\u00eancia leitora em voz alta (palavras corretas por minuto), a partir de 6 anos'],
+    tetaylor: ['Visuoconstrutivo', 'Figura Complexa de Taylor: constru\u00e7\u00e3o visuoespacial e mem\u00f3ria visual, de 19 a 98 anos (aplica\u00e7\u00e3o local)'],
+    tetaylorsimp: ['Visuoconstrutivo', 'Figura de Taylor simplificada, para adultos e idosos com baixa escolaridade (aplica\u00e7\u00e3o local)'],
+    ideia: ['Intelig\u00eancia e AH/SD', 'criatividade e pensamento divergente, respondido em voz alta, a partir de 6 anos'],
+    brpi: ['Intelig\u00eancia e AH/SD', 'processamento da intelig\u00eancia em 4 m\u00f3dulos, a partir de 6 anos'],
+    bafc: ['Intelig\u00eancia e AH/SD', 'funcionamento cognitivo (mem\u00f3ria operacional, velocidade, intelig\u00eancia verbal e n\u00e3o verbal), a partir de 8 anos (cortes provis\u00f3rios)'],
+    prat: ['Reabilita\u00e7\u00e3o', 'treino de aten\u00e7\u00e3o visual, gratuito'],
+    reocupa: ['Reabilita\u00e7\u00e3o', 'reabilita\u00e7\u00e3o na linha da Terapia Ocupacional, com situa\u00e7\u00f5es do dia a dia lidas em voz alta'],
+    lermais: ['Reabilita\u00e7\u00e3o', 'treino de leitura em voz alta, a partir de 6 anos'],
+    smart: ['Reabilita\u00e7\u00e3o', 're\u00fane os resultados do paciente e prop\u00f5e metas de reabilita\u00e7\u00e3o com IA']
+  };
+
+  // ---------- mapa por demanda / hipotese (so o que esta visivel no site) ----------
+  // k: comecos de palavra (texto normalizado, sem acento). escs: escalas gratuitas. progs: testes/programas do painel.
+  var DEM = [
+    { id: 'personalidade', t: 'personalidade', k: ['personalidade', 'borderline', 'narcisis', 'antissocial', 'histrion', 'esquizotip', 'esquizoide', 'paranoide', 'evitativ', 'esquemas', 'terapia do esquema', 'regulacao emocional', 'desregulacao emocional'],
+      escs: ['ert', 'qcp', 'bsl23', 'ysqs3', 'ysql3', 'smi', 'ders'] },
+    { id: 'humor', t: 'humor (depress\u00e3o e bipolaridade)', k: ['humor', 'depress', 'bipolar', 'mania', 'hipomania', 'distimi'],
+      escs: ['phq9', 'dass21', 'ertTb'] },
+    { id: 'ansiedade', t: 'ansiedade', k: ['ansiedade', 'ansios', 'panico', 'fobia', 'timidez'],
+      escs: ['gad7', 'dass21', 'scared', 'escasi', 'sasc'] },
+    { id: 'estresse', t: 'estresse e trauma', k: ['estresse', 'stress', 'trauma', 'tept', 'pos traumatico'],
+      escs: ['pss10', 'pcl5', 'dass21'] },
+    { id: 'tdah', t: 'TDAH', k: ['tdah', 'hiperativ', 'desatenc', 'deficit de atencao', 'impulsiv', 'tod', 'opositor'],
+      escs: ['asrs18', 'snap4', 'conners', 'erndp', 'ernda', 'erndprof'], progs: ['bae', 'tte'] },
+    { id: 'autismo', t: 'autismo (TEA)', k: ['autis', 'tea', 'asperger', 'espectro autista', 'camuflagem'],
+      escs: ['mchat', 'teaR', 'aq10', 'raads', 'catq', 'bapq', 'rbq', 'teaah', 'erndp'], progs: ['tref'] },
+    { id: 'toc', t: 'TOC', k: ['toc', 'obsess', 'compuls'], escs: ['cybocs'] },
+    { id: 'neurodes', t: 'neurodesenvolvimento', k: ['neurodesenvolvimento'], escs: ['erndp', 'ernda', 'erndprof', 'tdi'] },
+    { id: 'infantil', t: 'comportamento infantil', k: ['comportamento infantil', 'birra', 'conduta', 'agressiv'], escs: ['cbcl', 'sdq', 'snap4', 'conners'] },
+    { id: 'aprendizagem', t: 'aprendizagem e leitura', k: ['aprendizagem', 'dislexi', 'discalculi', 'leitura', 'escrita', 'fluencia', 'alfabetiz'],
+      escs: ['dislexia', 'dizcalc'], progs: ['tflod', 'lermais'] },
+    { id: 'memoria', t: 'mem\u00f3ria', k: ['memoria', 'esquec', 'amnes'], progs: ['trmv', 'taav', 'corsi', 'tetaylor', 'bafc'] },
+    { id: 'atencao', t: 'aten\u00e7\u00e3o', k: ['atencao', 'concentrac', 'distrai', 'distracao'], escs: ['asrs18', 'snap4'], progs: ['bae', 'tte', 'tpvset', 'prat'] },
+    { id: 'executivas', t: 'fun\u00e7\u00f5es executivas', k: ['funcoes executivas', 'funcao executiva', 'executiv', 'flexibilidade cognitiva', 'flexibilidade mental', 'planejamento', 'controle inibitorio'],
+      escs: ['brief2'], progs: ['tecfe', 'tte'] },
+    { id: 'inteligencia', t: 'intelig\u00eancia', k: ['inteligencia', 'qi', 'deficiencia intelectual', 'tdi', 'raciocinio', 'intelectual'], escs: ['tdi'], progs: ['brpi', 'bafc'] },
+    { id: 'ahsd', t: 'altas habilidades / superdota\u00e7\u00e3o', k: ['altas habilidades', 'superdota', 'ahsd', 'criativ', 'dupla excepcionalidade'],
+      escs: ['qiiahsd', 'renzulli', 'sobre', 'teaah'], progs: ['ideia', 'brpi'] },
+    { id: 'percepcao', t: 'percep\u00e7\u00e3o e visuoconstru\u00e7\u00e3o', k: ['percepcao', 'visuoespacial', 'visuoconstru', 'reconhecimento facial', 'rostos', 'prosopagnosia'],
+      progs: ['tpvset', 'tref', 'tetaylor'] },
+    { id: 'idoso', t: 'idosos e decl\u00ednio cognitivo', k: ['idoso', 'envelhecimento', 'demencia', 'declinio cognitivo', 'alzheimer', 'comprometimento cognitivo'],
+      escs: ['whodas'], progs: ['trmv', 'taav', 'tetaylor', 'tetaylorsimp', 'tte'] },
+    { id: 'reabilitacao', t: 'reabilita\u00e7\u00e3o', k: ['treino cognitivo', 'estimulacao cognitiva'], progs: ['prat', 'reocupa', 'lermais', 'smart'] },
+    { id: 'sono', t: 'sono', k: ['sono', 'insonia'], escs: ['isi'] },
+    { id: 'alcool', t: '\u00e1lcool', k: ['alcool', 'bebida', 'alcoolismo'], escs: ['audit'] },
+    { id: 'sexual', t: 'comportamento sexual compulsivo', k: ['sexual compulsiv', 'compulsao sexual', 'hipersexual', 'pornografia'], escs: ['csbd19', 'csbd7', 'hdsi'] },
+    { id: 'casais', t: 'relacionamento conjugal', k: ['casal', 'casais', 'conjugal', 'casamento'], escs: ['das', 'eppc'] },
+    { id: 'trabalho', t: 'trabalho e burnout', k: ['burnout', 'ocupacional', 'trabalho'], escs: ['ertvt'] },
+    { id: 'funcionalidade', t: 'funcionalidade', k: ['funcionalidade do paciente', 'funcionalidade da pessoa', 'funcionamento adaptativo', 'incapacidade'], escs: ['whodas'] }
+  ];
+  DEM.forEach(function (d) { d.re = new RegExp('\\b(' + d.k.map(function (k) { return k.replace(/ /g, '\\s'); }).join('|') + ')'); });
+
+  // faixa etaria pedida na pergunta (filtra as escalas que nao servem)
+  function faixa(n) {
+    if (/\b(bebe|bebes|lactente)/.test(n)) { return 'bebe'; }
+    if (/\b(crianca|criancas|infantil|filho|filha|filhos|aluno|alunos|escola|escolar)/.test(n)) { return 'crianca'; }
+    if (/\b(adolescente|adolescentes|adolescencia|jovem)/.test(n)) { return 'adolescente'; }
+    if (/\b(idoso|idosos|idosa|terceira idade)/.test(n)) { return 'idoso'; }
+    if (/\b(adulto|adultos|adulta)/.test(n)) { return 'adulto'; }
+    return '';
+  }
+  function serveFaixa(quem, f) {
+    var q = nrm(quem);
+    if (f === 'adulto' || f === 'idoso') { return !/(crianca|bebe|filhos|alunos|adolescentes de)/.test(q); }
+    if (f === 'crianca') { return !/(maiores de 18|a partir de 16|a partir de 12|adolescentes de 13|bebe|adultos)/.test(q); }
+    if (f === 'adolescente') { return !/(maiores de 18|a partir de 16|bebe|6 a 12|5 a 12|adultos)/.test(q); }
+    if (f === 'bebe') { return /bebe/.test(q); }
+    return true;
+  }
+
+  function linhaEscala(s) { return '\u2022 ' + s.sigla + ': ' + minus(semPonto(s.desc)) + ' (' + s.quem + ')'; }
+  function linhaProg(id) {
+    var e = ent(id), p = PROG[id]; if (!e || !p) { return null; }
+    return '\u2022 ' + e.nome + ' (aba ' + p[0] + '): ' + p[1];
+  }
+
+  function respDemandas(lista, f, E) {
+    var msgs = [], usadosE = {}, usadosP = {}, nomes = [];
+    var intro = lista.length > 1
+      ? '\u00d3timo, vou te mostrar o que temos para ' + lista.map(function (d) { return d.t; }).join(' e para ') + '. \ud83d\ude0a'
+      : '\u00d3timo, para ' + lista[0].t + ' temos estas op\u00e7\u00f5es: \ud83d\ude0a';
+    if (f) { intro += ' (separei as que servem para ' + (f === 'crianca' ? 'crian\u00e7as' : f === 'bebe' ? 'beb\u00eas' : f === 'adolescente' ? 'adolescentes' : f === 'idoso' ? 'idosos' : 'adultos') + ')'; }
+    msgs.push(intro);
+    lista.forEach(function (d) {
+      var le = [], lp = [];
+      (d.escs || []).forEach(function (id) {
+        var s = esc(id); if (!s || usadosE[id]) { return; }
+        if (f && !serveFaixa(s.quem, f)) { return; }
+        usadosE[id] = 1; le.push(linhaEscala(s)); nomes.push(s.sigla);
+      });
+      (d.progs || []).forEach(function (id) {
+        if (usadosP[id]) { return; }
+        var l = linhaProg(id); if (!l) { return; }
+        usadosP[id] = 1; lp.push(l); nomes.push(ent(id).nome);
+      });
+      if (!le.length && !lp.length) { return; }
+      var b = (lista.length > 1 ? '\ud83d\udccc ' + d.t.charAt(0).toUpperCase() + d.t.slice(1) + '\n' : '');
+      if (le.length) { b += 'Escalas gratuitas:\n' + le.join('\n'); }
+      if (lp.length) { b += (le.length ? '\n\n' : '') + 'Testes e programas do painel:\n' + lp.join('\n'); }
+      msgs.push(b);
+    });
+    if (msgs.length === 1) { return null; }
+    var temEsc = Object.keys(usadosE).length > 0;
+    msgs.push((temEsc ? 'As escalas ficam no cat\u00e1logo (' + CATALOGO + ') e no painel; ' : '') + 'no painel voc\u00ea gera o link para o paciente responder de casa ou aplica ali mesmo, e o relat\u00f3rio em PDF volta para voc\u00ea.');
+    msgs.push(AVISO);
+    E.ultimoTipo = 'tema'; E.falhas = 0; E.ofereceu = null;
+    E.ultimo = { id: 'demanda:' + lista.map(function (d) { return d.id; }).join('+'), s: nomes.join(', ') };
+    var chips = ['Como gerar o link?'];
+    var primeiroProg = Object.keys(usadosP)[0];
+    if (primeiroProg) { chips.push('Quanto custa ' + art(primeiroProg) + ' ' + ent(primeiroProg).nome + '?'); }
+    chips.push('Quais escalas existem?');
+    return L.resp(msgs, chips, { id: 'demanda:' + lista[0].id });
+  }
+
+  // ---------- fichas de vendas (vantagens e limitacoes reais) ----------
+  var FICHA = {
+    prontuario: {
+      oi: 'Temos sim! \ud83d\ude0a \u00c9 o Prontu\u00e1rio IA, na aba Prontu\u00e1rio do painel: ele grava a sess\u00e3o enquanto voc\u00ea conversa, transcreve o que \u00e9 falado e a IA organiza o texto nos t\u00f3picos que voc\u00ea escolher.',
+      vant: ['poupa o tempo de digitar: a conversa vira um registro cl\u00ednico estruturado',
+             'voc\u00ea cria perfis de t\u00f3picos para cada tipo de atendimento (por exemplo: Anamnese, Devolutiva, Sess\u00e3o), com t\u00f3picos como Queixa, Hist\u00f3rico e Conduta',
+             'tamb\u00e9m funciona sem gravar: voc\u00ea cola anota\u00e7\u00f5es antigas e a IA s\u00f3 organiza',
+             'antes de ir para a IA, os dados passam por anonimiza\u00e7\u00e3o',
+             'o texto \u00e9 todo edit\u00e1vel; voc\u00ea salva em HTML ou copia para o seu prontu\u00e1rio'],
+      lim: ['o texto \u00e9 um rascunho: voc\u00ea revisa antes de salvar, porque nomes e termos t\u00e9cnicos podem sair trocados',
+            'a qualidade depende do \u00e1udio: ambiente silencioso e microfone perto ajudam muito',
+            'funciona melhor no Chrome do computador; no celular Android a transcri\u00e7\u00e3o vai em trechos, e algum trecho pode ficar marcado como n\u00e3o transcrito',
+            '\u00e9 preciso o consentimento do paciente para gravar',
+            'cada sess\u00e3o usa 1 cr\u00e9dito'] },
+    anamnese: {
+      oi: 'Temos sim! \ud83d\ude0a A Anamnese fica na aba Anamnese do painel: \u00e9 o question\u00e1rio da hist\u00f3ria cl\u00ednica (queixas, desenvolvimento, sa\u00fade, vida escolar, familiar e social), que o paciente ou o respons\u00e1vel responde de casa, e as respostas voltam organizadas para voc\u00ea. Tem dois tipos: Personalizada (voc\u00ea monta) e Infantil (modelo pronto, respondido pelos respons\u00e1veis).',
+      vant: ['voc\u00ea chega \u00e0 primeira sess\u00e3o j\u00e1 conhecendo o caso: envia antes e poupa tempo de consulta',
+             'o envio \u00e9 por link ou WhatsApp, e o respons\u00e1vel responde no celular ou computador, sem instalar nada',
+             'na Personalizada voc\u00ea marca as se\u00e7\u00f5es que quer, edita as perguntas e cria novas (por exemplo, uma anamnese de idoso com queixa de mem\u00f3ria fica mais curta e focada que a infantil, e isso aumenta a ades\u00e3o de quem responde)',
+             'as respostas aparecem sozinhas na se\u00e7\u00e3o Resultados, e voc\u00ea gera o PDF para o prontu\u00e1rio, sem papel perdido',
+             'o PDF sai com o seu cabe\u00e7alho: nome, CRP, consult\u00f3rio e telefones',
+             'tamb\u00e9m d\u00e1 para preencher ali mesmo, na consulta, ou imprimir'],
+      lim: ['complementa a entrevista, n\u00e3o a substitui: vale revisar as respostas com a fam\u00edlia na consulta, porque s\u00e3o o relato de quem preencheu',
+            'a Infantil \u00e9 um modelo fixo (para mudar perguntas, use a Personalizada)',
+            'depende de quem recebe o link responder: se a fam\u00edlia n\u00e3o preencher, nada chega ao painel',
+            'tem dados pessoais e de sa\u00fade: envie o link s\u00f3 ao pr\u00f3prio paciente ou respons\u00e1vel e trate as respostas com o sigilo da \u00e9tica profissional e da LGPD',
+            'a interpreta\u00e7\u00e3o e a conduta continuam com voc\u00ea'] },
+    agenda: {
+      oi: 'Temos sim! \ud83d\ude0a A Agenda cl\u00ednica fica na aba Agenda do painel: voc\u00ea marca consultas e v\u00ea o m\u00eas, a semana e o dia.',
+      vant: ['sincroniza com o Google Calendar',
+             'voc\u00ea pode compartilhar a agenda com colegas de confian\u00e7a',
+             'envia lembretes pelo Telegram, sem custo, na v\u00e9spera de cada atendimento',
+             'o paciente \u00e9 cadastrado uma vez e usado em todo o painel'],
+      lim: ['os lembretes autom\u00e1ticos s\u00e3o pelo Telegram'] }
+  };
+  var RE_FICHA = {
+    prontuario: /\b(prontuario|transcrev|transcricao da sessao|vai digitando|digita enquanto|digitando enquanto|anota sozinho|anotacao automatica|grava a sessao|gravar a sessao|gravar sessao|registro clinico|evolucao clinica|ditado|escriba)/,
+    anamnese: /\b(anamnese|historia clinica|entrevista inicial)/,
+    agenda: /\b(agenda|agendamento|marcar consulta|lembrete de consulta)/
+  };
+  var RE_OFERTA = /\b(voces|vcs|vc|voce|o site|o painel|tem|teria|tem como|oferece|oferecem|ofertam|possui|possuem|disponibiliz|servico|existe|vantage|limitac|desvantage|vale a pena|diferencial|pontos fortes|pros e contras|outro site|um site|concorr)/;
+  var RE_VL = /\b(vantage|limitac|desvantage|vale a pena|pontos fortes|pontos fracos|pros e contras|diferencia)/;
+
+  function itens(t, lista) { return t + '\n' + lista.map(function (x) { return '\u2022 ' + x.charAt(0).toUpperCase() + x.slice(1) + '.'; }).join('\n'); }
+  function respFicha(id, E) {
+    var f = FICHA[id], e = ent(id);
+    var msgs = [f.oi, itens('\u2705 Vantagens:', f.vant), itens('\u26a0\ufe0f Limita\u00e7\u00f5es (para voc\u00ea saber antes):', f.lim)];
+    var semCredito = !!(e && /n\u00e3o mostra cobran\u00e7a/.test(e.preco || ''));
+    if (e && e.preco) { msgs.push(e.preco); }
+    msgs.push('Quer experimentar? Tem tudo no manual: ' + BASE + 'online/manual-' + id + '.html');
+    E.ent = e; E.ultimoTipo = 'ent'; E.falhas = 0; E.ofereceu = null; E.ultimo = { id: 'ficha:' + id, s: f.oi };
+    var nm = e ? e.nome : id, a = art(id);
+    var ch = ['Como funciona ' + a + ' ' + nm + '?'];
+    if (!semCredito) { ch.push('Quanto custa ' + a + ' ' + nm + '?'); }
+    ch.push('Falar com o S\u00e9rgio');
+    return L.resp(msgs, ch, { id: 'ficha:' + id });
+  }
+  // ficha automatica para os testes/programas (vantagens gerais + limitacoes que a propria ficha registra)
+  function respFichaTeste(e, E) {
+    var p = PROG[e.id]; if (!p) { return null; }
+    var vant = ['aplica\u00e7\u00e3o por link (o paciente faz de casa) ou ali mesmo, no navegador, sem instalar nada'];
+    if (e.disp && /local/.test(nrm(e.disp))) { vant = ['aplica\u00e7\u00e3o no seu computador, com o cron\u00f4metro e a pontua\u00e7\u00e3o feitos pelo sistema']; }
+    vant.push('o resultado volta para o painel, com relat\u00f3rio em PDF' + (/\bIA\b/.test(e.extra || '') ? ' e an\u00e1lise por IA' : ''));
+    if (e.idade) { vant.push(minus(semPonto(e.idade))); }
+    if (e.dur) { vant.push(minus(semPonto(e.dur))); }
+    var lim = [];
+    var frases = String(e.extra || '').match(/[^.!?]+[.!?]/g) || [];
+    frases.forEach(function (fr) { if (/provis|experimental|sem valida|explorat|coleta|CRP|restrit|sens\u00edvel|n\u00e3o d\u00e1 nota|n\u00e3o \u00e9 um teste/i.test(fr)) { lim.push(minus(semPonto(fr))); } });
+    if (e.disp && /(s\u00f3|precisa|local|microfone)/i.test(e.disp)) { lim.push(minus(semPonto(e.disp))); }
+    lim.push('\u00e9 um instrumento de rastreio, sem valida\u00e7\u00e3o emp\u00edrica formal');
+    var msgs = ['Temos sim! \ud83d\ude0a ' + art(e.id).toUpperCase() + ' ' + e.nome + ' fica na aba ' + p[0] + ' do painel e avalia ' + p[1] + '.',
+      itens('\u2705 Vantagens:', vant), itens('\u26a0\ufe0f Limita\u00e7\u00f5es (para voc\u00ea saber antes):', lim)];
+    if (e.preco) { msgs.push(e.preco); }
+    E.ent = e; E.ultimoTipo = 'ent'; E.falhas = 0; E.ofereceu = null; E.ultimo = { id: 'ficha:' + e.id, s: e.oque };
+    return L.resp(msgs, ['Quanto custa ' + art(e.id) + ' ' + e.nome + '?', 'Como gerar o link?', 'Falar com o S\u00e9rgio'], { id: 'ficha:' + e.id });
+  }
+
+  // ---------- deteccao ----------
+  var RE_PEDIDO = /\b(o que (voces|vcs|vc|voce|o site|o painel)?\s?(tem|tens|oferece|oferecem|possui|possuem|disponibiliza)|tem (algo|alguma|algum|escala|escalas|teste|testes|instrumento|instrumentos|programa|programas)|que (escala|escalas|instrumento|instrumentos|teste|testes|programa|programas)|qual|quais|utilizar|usar|aplicar|avaliar|avaliacao|investigar|rastrear|rastreio|hipotese|suspeita|demanda|indica|indicar|recomenda|opcoes|para (estes|esses|esse|este) casos?)/;
+  var RE_ASPECTO = /\b(custa|preco|valor|credito|creditos|pagar|pagamento|quanto tempo|demora|duracao|como gerar|gerar link|como aplico|como aplicar o)/;
+  var RE_CRISE = /\b(suicid|me matar|quero morrer|nao aguento|desesper|me machucar|automutila|estou em crise)/;
+  var RE_EU = /\b(tenho|estou com|sou|sinto|acho que tenho|sera que tenho|eu tenho)\b/;
+  var RE_PROF = /\b(paciente|pacientes|cliente|clientes|crianca|filho|filha|aluno|caso|casos|hipotese|avaliar|avaliacao|investigar|rastrear|demanda|utilizar|aplicar|instrumento|instrumentos|escala|escalas|teste|testes|programa|programas)/;
+
+  function citaPeloNome(n) {
+    var i, j, e;
+    for (i = 0; i < L.ents.length; i++) { e = L.ents[i]; for (j = 0; j < (e.nomes || []).length; j++) { if (new RegExp('\\b' + nrm(e.nomes[j]).replace(/ /g, '\\s') + '\\b').test(n)) { return e; } } }
+    for (i = 0; i < L.escalas.length; i++) { e = L.escalas[i]; if (new RegExp('\\b' + nrm(e.sigla).replace(/ /g, '\\s') + '\\b').test(n)) { return e; } }
+    return null;
+  }
+
+  L.vendas = function (texto, E, modo) {
+    if (modo === 'paciente' || E.flow) { return null; }
+    var n = nrm(texto);
+    if (!n || RE_CRISE.test(n)) { return null; }
+    // 1) "voces oferecem prontuario que digita enquanto converso?" / "vantagens da agenda"
+    var k;
+    var outroAssunto = /\b(como (uso|usar|funciona o|funciona a|abro|abrir|faco)|exemplo|modelo|amostra|pronta)/.test(n);
+    for (k in RE_FICHA) { if (RE_FICHA.hasOwnProperty(k) && RE_FICHA[k].test(n) && RE_OFERTA.test(n) && !RE_ASPECTO.test(n) && !outroAssunto) { return respFicha(k, E); } }
+    var citado = citaPeloNome(n);
+    if (citado && citado.oque && RE_VL.test(n)) { var rf = respFichaTeste(citado, E); if (rf) { return rf; } }
+    // 2) pergunta por demanda/hipotese
+    if (RE_ASPECTO.test(n) || !RE_PEDIDO.test(n)) { return null; }
+    if (citado) { return null; }                              // citou um teste/escala pelo nome: a resposta de sempre e melhor
+    var achados = [];
+    DEM.forEach(function (d) { var m = d.re.exec(n); if (m) { achados.push({ d: d, pos: m.index }); } });
+    if (!achados.length) { return null; }
+    // pagina inicial: frase em 1a pessoa sobre si ("acho que tenho depressao") sem jeito de profissional fica com a regra de sempre
+    if (modo === 'home' && RE_EU.test(n) && !RE_PROF.test(n)) { return null; }
+    achados.sort(function (a, b) { return a.pos - b.pos; });
+    var lista = achados.map(function (a) { return a.d; });
+    // um tema so, que ja tem resposta "cruzada" completa (preco, aba, manual): a resposta de sempre vale,
+    // a menos que ela bloqueie por engano (ver L.processar abaixo)
+    if (lista.length === 1 && RICOS[lista[0].id]) { return { soSeBloquear: true, lista: lista, f: faixa(n) }; }
+    return respDemandas(lista, faixa(n), E);
+  };
+  var RICOS = { executivas: 1, atencao: 1, memoria: 1, aprendizagem: 1, ahsd: 1, inteligencia: 1, percepcao: 1, reabilitacao: 1 };
+
+  var procAntes = L.processar;
+  L.processar = function (texto, E, modo) {
+    var r = null;
+    try { r = L.vendas(String(texto == null ? '' : texto).slice(0, 500), E, modo); } catch (e) { r = null; }
+    if (r && !r.soSeBloquear) { E.turnos = (E.turnos || 0) + 1; if (E.aguardandoNome) { E.aguardandoNome = false; } return r; }
+    var base = procAntes.apply(this, arguments);
+    // a regra do paciente ("o que tenho?") pegou a pergunta do profissional por engano: mostra o que temos
+    if (r && r.soSeBloquear && base && base.id === 'clinico') {
+      var r2 = respDemandas(r.lista, r.f, E); if (r2) { return r2; }
+    }
+    return base;
+  };
+
+  // "qual escala usar?" sem dizer o tema: em vez de "nao posso recomendar", pede a demanda
+  var rec = L.porId('recomendar_teste');
+  if (rec) {
+    rec.a = ['Me conta a hip\u00f3tese ou a demanda (por exemplo: "TDAH em crian\u00e7a", "personalidade", "mem\u00f3ria em idoso") que eu te mostro tudo o que temos para ela, entre escalas e programas. \ud83d\ude0a'];
+    rec.c = ['TDAH em crian\u00e7a', 'Personalidade e humor', 'Mem\u00f3ria em idoso', 'Autismo em adulto'];
+  }
+  // a frase antiga "quem escolhe o instrumento..." vira o aviso combinado
+  var montar = L.montarTema;
+  if (montar) {
+    L.montarTema = function (t, modo) {
+      var r = montar.apply(this, arguments);
+      if (r && r.msgs) { r.msgs = r.msgs.map(function (m) { return /^Quem escolhe o instrumento mais adequado/.test(m) ? AVISO : m; }); }
+      return r;
+    };
+  }
 })(typeof window !== 'undefined' ? window : global);
 
 // ============================================================
