@@ -1,4 +1,4 @@
-/* Lauana - atendente virtual do SPM Online. Gerado por empacotar.js em 2026-12-09. Nao edite a mao. Desligar: ?semlauana na URL. */
+/* Lauana - atendente virtual do SPM Online. Gerado por empacotar.js em 2026-12-10. Nao edite a mao. Desligar: ?semlauana na URL. */
 /* lauana-nucleo.js */
 // ============================================================
 // LAUANA - NUCLEO (motor de conversa). Nao tem conhecimento aqui,
@@ -4062,12 +4062,116 @@
   };
   var RICOS = { executivas: 1, atencao: 1, memoria: 1, aprendizagem: 1, ahsd: 1, inteligencia: 1, percepcao: 1, reabilitacao: 1 };
 
+  // ---------- perguntas de legalidade / CFP (textos aprovados pelo Sergio em 08/12/2026) ----------
+  // Tom calmo e educativo. "vou processar/denunciar" continua indo para a regra 'ameaca' (Sergio).
+  var W = L.WHATS;
+  var LEGAL = {
+    legalizado: ['\u00c9 um projeto do neuropsic\u00f3logo S\u00e9rgio Teixeira Monte (CRP 14/05739-9), de Campo Grande (MS), que responde pelo site com o seu registro profissional. As escalas s\u00e3o gratuitas, e o painel \u00e9 gratuito para conhecer tudo antes de pagar qualquer coisa.',
+                 'Para quest\u00f5es de cadastro ou nota fiscal, fale direto com ele: ' + W + '.'],
+    licenca: ['Os instrumentos daqui n\u00e3o s\u00e3o testes psicol\u00f3gicos do SATEPSI e n\u00e3o s\u00e3o vendidos como tal. As escalas s\u00e3o gratuitas.',
+              'Os cr\u00e9ditos de alguns instrumentos, os que usam an\u00e1lise por IA, cobrem apenas os custos dessa an\u00e1lise e da literatura cient\u00edfica necess\u00e1ria para criar os instrumentos.'],
+    cfp: ['\u00d3tima pergunta, e \u00e9 bom perguntar! \ud83d\ude0a N\u00e3o existe uma autoriza\u00e7\u00e3o ou um certificado do CFP para sites e plataformas. O que o CFP faz \u00e9 regulamentar o trabalho do psic\u00f3logo com tecnologias digitais (Resolu\u00e7\u00e3o CFP 09/2024) e avaliar os testes psicol\u00f3gicos pelo SATEPSI (Resolu\u00e7\u00e3o CFP 31/2022).',
+          'Os instrumentos daqui n\u00e3o s\u00e3o testes do SATEPSI e n\u00e3o se apresentam como tal: s\u00e3o instrumentos de rastreio, baseados em artigos cient\u00edficos e sem valida\u00e7\u00e3o emp\u00edrica. Na avalia\u00e7\u00e3o psicol\u00f3gica, eles podem entrar como fonte complementar, ao lado das fontes fundamentais (testes favor\u00e1veis do SATEPSI, entrevista, anamnese e observa\u00e7\u00e3o), e nunca no lugar delas.',
+          'O site \u00e9 do neuropsic\u00f3logo S\u00e9rgio Teixeira Monte (CRP 14/05739-9). Se quiser conversar sobre isso, fale com ele: ' + W + '.'],
+    online: ['Pode, sim! O trabalho do psic\u00f3logo com tecnologias digitais \u00e9 regulamentado pela Resolu\u00e7\u00e3o CFP 09/2024, que inclusive dispensou o antigo cadastro no e-Psi. Ela pede cuidados como sigilo e avalia\u00e7\u00e3o de que o atendimento online \u00e9 adequado ao caso.',
+             'Os instrumentos daqui entram como rastreio e fonte complementar, e a responsabilidade t\u00e9cnica e \u00e9tica continua com o profissional.']
+  };
+  var RE_LEGAL = {
+    legalizado: /\b(legalizad|legalizac|regularizad|regularizac|empresa registrada|site registrado|tem registro|registro da empresa|site (e|eh) legal|voces sao legais|sao legais)/,
+    licenca: /\b(licenc|comercializ|direito de vender|pode vender|podem vender|autorizac\w* para vender|direitos autorais|(cobrar|cobra|cobram|cobrando|vender|vendem) (por|pelos?|pelas?|os|as)? ?(teste|testes|escala|escalas|instrumento|instrumentos))/,
+    cfp: /\b(satepsi|homologad|(cfp|conselho federal|conselho regional|conselho de psicologia)\b.*\b(autoriz|aprov|reconhec|permit|regul|certific|favorav|valid|deixa|aceita|sabe)|(autoriz|aprovad|reconhecid|permitid|certificad|validad)\w*\b.*\b(cfp|conselho federal|conselho regional|conselho de psicologia))/,
+    online: /\b(pode (usar|aplicar|fazer)\b.*\b(online|on line|a distancia|pela internet|remot)|(avaliacao|teste|testes|aplicacao|atendimento) (online|on line|a distancia|remota)\b.*\b(permitid|pode|legal|autorizad)|(e|eh) (legal|permitido|ilegal|proibido) (usar|aplicar|fazer)|(nao e|e) ilegal\b.*\b(teste|escala|site|usar|aplicar))/
+  };
+  // "legal" (= bacana) nao pode virar "ilegal" (ameaca): so casa a palavra exata
+  L.semFuzzy.ilegal = 1; L.semFuzzy.legal = 1;
+  // "que legal!", "achei o site muito legal" = elogio
+  var elo = L.porId('elogio_bot');
+  if (elo && elo.k) { ['que legal', 'muito legal', 'achei legal', 'site legal', 'bem legal', 'super legal', 'legal demais'].forEach(function (x) { if (elo.k.indexOf(x) < 0) { elo.k.push(x); } }); delete elo._k; }
+  var RE_AMEACA = /\b(processar|processo|denunciar|denuncia|advogado|procon|policia|justica|tribunal|reclame aqui|ministerio publico|crime|ilegal|abusivo|propaganda enganosa)\b/;
+  // monta os baloes de legalidade para um texto normalizado (ou null)
+  function legalMsgs(n) {
+    var ordem = ['cfp', 'online', 'licenca', 'legalizado'], achou = [], msgs = [], k, i;
+    for (i = 0; i < ordem.length; i++) { k = ordem[i]; if (RE_LEGAL[k].test(n)) { achou.push(k); } }
+    if (!achou.length) { return null; }
+    var visto = {};
+    achou.forEach(function (key) { LEGAL[key].forEach(function (m) { if (!visto[m]) { visto[m] = 1; msgs.push(m); } }); });
+    // o contato com o Sergio aparece uma vez so, no fim
+    var cont = msgs.filter(function (m) { return m.indexOf(W) >= 0; });
+    msgs = msgs.filter(function (m) { return m.indexOf(W) < 0; }).concat(cont.slice(0, 1));
+    return { msgs: msgs, ids: achou };
+  }
+  L.legal = function (texto, E, modo) {
+    if (modo === 'paciente' || E.flow) { return null; }
+    var n = nrm(texto);
+    if (!n || RE_AMEACA.test(n)) { return null; }
+    var lg = legalMsgs(n); if (!lg) { return null; }
+    E.ultimoTipo = 'intent'; E.falhas = 0; E.ofereceu = null; E.ultimo = { id: 'legal:' + lg.ids.join('+'), s: lg.msgs[0] };
+    return L.resp(lg.msgs, ['O que \u00e9 rastreio?', 'Quanto custa?', 'Falar com o S\u00e9rgio'], { id: 'legal:' + lg.ids[0] });
+  };
+
+  // ---------- "ameaca": pergunta x reclamacao ----------
+  var PALAVRAS_AMEACA = ['reclame aqui', 'ministerio publico', 'boletim de ocorrencia', 'acao judicial', 'propaganda enganosa', 'entrar na justica', 'vou processar',
+    'procon', 'advogado', 'advogada', 'processar', 'processo', 'justica', 'denunciar', 'denuncia', 'policia', 'tribunal', 'ouvidoria', 'consumidor', 'ilegal', 'crime', 'abusivo', 'lesar'];
+  var RE_PERGUNTA = /^(como|por que|porque|pq|qual|quais|onde|quando|quem|o que|oque|pode|posso|podem|voces|vcs|e verdade|tem|existe|isso|esse|essa|sera)\b/;
+  function respAmeaca(texto, E, modo, base) {
+    var n = nrm(texto);
+    var pergunta = /\?/.test(texto) || RE_PERGUNTA.test(n);
+    // sem gravacao (Etapa 1 / paciente): nada e registrado, entao ela nao promete avisar nem oferece recado
+    var grava = !(L.config && L.config.gravar === false);
+    var AVISA = grava
+      ? ' Tamb\u00e9m vou deixar o S\u00e9rgio sabendo, t\u00e1? Se preferir falar direto com ele, \u00e9 s\u00f3 chamar no ' + W + '.'
+      : ' Se preferir falar direto com o S\u00e9rgio, \u00e9 s\u00f3 chamar no ' + W + '.';
+    var abre = pergunta
+      ? 'Boa pergunta, e fico feliz que voc\u00ea perguntou! \ud83d\ude0a Vou te contar o que eu sei.' + AVISA
+      : 'Poxa, sinto muito por isso! \ud83d\udc9a Vou te contar o que eu sei sobre o assunto.' + AVISA;
+    // tira as palavras "de ameaca" e ve o que a Lauana sabe sobre o resto do assunto (num estado copiado, sem efeito colateral)
+    var limpo = ' ' + n + ' ';
+    PALAVRAS_AMEACA.forEach(function (p) { limpo = limpo.split(' ' + p + ' ').join(' '); });
+    limpo = limpo.replace(/\s+/g, ' ').trim();
+    var sub = null;
+    // pergunta sobre legalidade ("nao e crime cobrar por teste?"): a resposta de legalidade vem primeiro
+    var lg = (modo !== 'paciente') ? legalMsgs(n) : null;
+    if (lg) { sub = { msgs: lg.msgs, chips: ['O que \u00e9 rastreio?'], id: 'legal:' + lg.ids[0] }; }
+    if (!sub && limpo.split(' ').length >= 2) {
+      var E2 = JSON.parse(JSON.stringify(E)); E2._interno = true;
+      sub = procAntes.call(L, limpo, E2, modo);
+      if (!sub || sub.sem || /^(ameaca|nao-sei|golpe|raiva_generica|ofensa|vazio|simbolos|clinico)$/.test(sub.id || '')) { sub = null; }
+    }
+    var msgs, chips;
+    if (sub) {
+      // o WhatsApp ja foi dado na abertura: tira a repeticao do resto da resposta
+      var resto = sub.msgs.map(function (m) {
+        return String(m).replace(/\s*(pelo|no|pela mensagem do site ou pelos contatos dele:)?\s*WhatsApp \(67\) 98423-3444/g, '').replace(/\s+([.,])/g, '$1').replace(/:\s*\./g, '.').trim();
+      }).filter(function (m) { return m.length > 0; });
+      msgs = [abre].concat(resto);
+      chips = []; (sub.chips || []).concat(['Falar com o S\u00e9rgio']).forEach(function (c) { if (chips.indexOf(c) < 0 && chips.length < 3) { chips.push(c); } });
+      E.ofereceu = sub.acao ? null : (E.ofereceu || null);
+    } else {
+      if (grava) {
+        msgs = ['Poxa, sinto muito que chegou a esse ponto! \ud83d\udc9a Vou deixar o S\u00e9rgio sabendo, t\u00e1? Se preferir falar direto com ele, \u00e9 s\u00f3 chamar no ' + W + '. Se quiser, me conta o que aconteceu, que eu deixo um recado bem detalhado para ele.'];
+        chips = ['Deixar recado ao S\u00e9rgio', 'Falar com o S\u00e9rgio']; E.ofereceu = 'recado';
+      } else {
+        msgs = ['Poxa, sinto muito que chegou a esse ponto! \ud83d\udc9a O melhor caminho \u00e9 falar direto com o S\u00e9rgio, que \u00e9 o respons\u00e1vel pelo site: \u00e9 s\u00f3 chamar no ' + W + '.'];
+        chips = ['Falar com o S\u00e9rgio']; E.ofereceu = null;
+      }
+    }
+    return L.resp(msgs, chips, { id: 'ameaca', neutro: true, subId: sub ? sub.id : '' });
+  }
+
   var procAntes = L.processar;
   L.processar = function (texto, E, modo) {
     var r = null;
+    try { r = L.legal(String(texto == null ? '' : texto).slice(0, 500), E, modo); } catch (e0) { r = null; }
+    if (r) { E.turnos = (E.turnos || 0) + 1; if (E.aguardandoNome) { E.aguardandoNome = false; } return r; }
     try { r = L.vendas(String(texto == null ? '' : texto).slice(0, 500), E, modo); } catch (e) { r = null; }
     if (r && !r.soSeBloquear) { E.turnos = (E.turnos || 0) + 1; if (E.aguardandoNome) { E.aguardandoNome = false; } return r; }
     var base = procAntes.apply(this, arguments);
+    // "ameaca" (procon, advogado, processo, ilegal...): acolhe, avisa que o Sergio sera informado,
+    // da o contato direto e DEPOIS responde o que sabe sobre o assunto (decisao do Sergio, 08/12/2026).
+    // O id continua 'ameaca', entao o contador de conversa sensivel do Admin continua registrando.
+    if (base && base.id === 'ameaca') {
+      try { var ra = respAmeaca(String(texto == null ? '' : texto).slice(0, 500), E, modo, base); if (ra) { return ra; } } catch (eA) {}
+    }
     // a regra do paciente ("o que tenho?") pegou a pergunta do profissional por engano: mostra o que temos
     if (r && r.soSeBloquear && base && base.id === 'clinico') {
       var r2 = respDemandas(r.lista, r.f, E); if (r2) { return r2; }
