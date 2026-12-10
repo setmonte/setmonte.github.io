@@ -3676,6 +3676,9 @@ function _trmvIR(d){var r1=(d.reconhecimento1||{}).acertos,r2=(d.reconhecimento2
       var idade = hoje.getFullYear() - nasc.getFullYear();
       if (hoje.getMonth() < nasc.getMonth() || (hoje.getMonth() === nasc.getMonth() && hoje.getDate() < nasc.getDate())) idade--;
       if (idade > 130) return 'Data de nascimento invalida (mais de 130 anos). Verifique o ano digitado.';
+      // Menos de 1 ano: quase sempre a data de hoje escolhida por engano (caso TPV-SET 09/12/2026).
+      // Nenhum instrumento do site atende menores de 1 ano (o M-CHAT comeca em 16 meses).
+      if (idade < 1) return 'Verifique a data de nascimento: o paciente teria menos de 1 ano.';
       if (ano < 1890) return 'Ano de nascimento invalido (' + ano + '). Verifique a digitacao.';
       if (ano > hoje.getFullYear()) return 'Ano de nascimento no futuro (' + ano + '). Verifique a digitacao.';
       return null;
