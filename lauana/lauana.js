@@ -4234,6 +4234,7 @@
     '.rosto{width:70px;height:70px;border-radius:50%;background:#eaf3fb;border:3px solid #1a5276;box-shadow:0 4px 14px rgba(0,0,0,.3);overflow:hidden;flex:none}',
     '.rosto svg{width:100%;height:100%;display:block}',
     '.dica{background:#fff;color:#1a3b52;border-radius:14px 14px 4px 14px;padding:8px 12px;font-size:13px;line-height:1.35;box-shadow:0 3px 12px rgba(0,0,0,.25);max-width:180px;text-align:left;animation:sobe .4s ease both}',
+    '.dica .x{margin-left:8px;cursor:pointer;opacity:.55;font-weight:bold;padding:0 3px}.dica .x:hover{opacity:1}',
     '.balao:focus-visible,.fechar:focus-visible,.chips button:focus-visible,.env:focus-visible,.cena button:focus-visible{outline:3px solid #f5a623;outline-offset:2px}',
     '.chat{position:fixed;right:18px;bottom:18px;width:360px;max-width:calc(100vw - 16px);height:520px;max-height:calc(100vh - 24px);background:#fff;border-radius:16px;box-shadow:0 10px 36px rgba(0,0,0,.4);display:none;flex-direction:column;overflow:hidden;z-index:2147483001}',
     '.chat.on{display:flex;animation:sobe .25s ease both}',
@@ -4384,10 +4385,16 @@
       // aviso de atualizacao (so no painel): se o balao do aviso esta no ar, a conversa comeca repetindo o aviso
       if (avisoTexto && ab && ab.msgs) { ab.msgs = ab.msgs.concat([avisoTexto]); }
       if (primeira && !nav) { L.definirPendente(E, primeira); }
-      entregar(ab);
+      // avisos proativos (so no painel): entram logo depois da saudacao, com os botoes de atalho
+      if (MODO === 'painel' && avisosPend.length && !primeira && ab && ab.msgs) {
+        var lista0 = avisosPend; avisosPend = []; esconderBolha();
+        ab.msgs = ab.msgs.concat(lista0.map(function (a) { return a.msg || a.bolha; }));
+        mostrar(ab, function () { acoesAvisos(lista0); });
+      } else { entregar(ab); }
     } else {
       var nota = (MODO === 'painel' && L.avisoContexto) ? L.avisoContexto(E, contextoAtual()) : null;
       if (primeira) { enviar(primeira); } else if (nota) { entregar(nota); }
+      else if (MODO === 'painel' && avisosPend.length && !ocupado) { entregarAvisosNoChat(); }
     }
     setTimeout(function () { inp.focus(); }, 60);
   }
@@ -4435,6 +4442,96 @@
         setTimeout(function () { d.style.display = 'none'; d.style.maxWidth = ''; avisoTexto = ''; }, 60000);   // fica 1 minuto e some sozinho
       }
     }, 1500);
+  })();
+  // ---------- avisos proativos do painel (a Lauana puxa assunto) ----------
+  //  A pagina informa:  cfg.avisos(email, opcoes) -> Promise com lista de { id, prio, bolha, msg, acoes:[{rotulo,destino}], aoMostrar }
+  //                     cfg.irPara(destino)       -> leva o profissional ao lugar certo do painel
+  //  Cuidados: no maximo 2 avisos por entrada (1 vez por login), cada um com "x" para dispensar (nao volta por 24 h),
+  //  nunca cita paciente, e qualquer falha aqui fica em silencio (nunca atrapalha o painel).
+  var avisosPend = [], bolhaTimer = null, bolhaAtual = null, retornos = 0;
+  function dispensado(id) { try { var v = g.localStorage.getItem('lauana_disp_' + id); return !!v && (Date.now() - Number(v)) < 86400000; } catch (e) { return false; } }
+  function dispensar(id) { try { g.localStorage.setItem('lauana_disp_' + id, String(Date.now())); } catch (e) {} }
+  function irPara(dest) { try { if (typeof cfg.irPara === 'function') { cfg.irPara(dest); } } catch (e) {} }
+  function tirarDaFila(id) { avisosPend = avisosPend.filter(function (a) { return a.id !== id; }); }
+  function esconderBolha() { clearTimeout(bolhaTimer); bolhaAtual = null; var d = el(sh, '#dica'); if (d) { d.style.display = 'none'; d.style.maxWidth = ''; } }
+  function mostrarBolha(item, ms, depois) {
+    var d = el(sh, '#dica');
+    if (!d || chat.className.indexOf('on') >= 0 || host.style.display === 'none') { if (depois) { depois(); } return; }
+    clearTimeout(bolhaTimer); bolhaAtual = item;
+    d.textContent = item.bolha;
+    var x = criar('span', 'x', '\u00d7'); x.setAttribute('role', 'button'); x.setAttribute('aria-label', 'Dispensar este aviso'); x.title = 'Dispensar';
+    x.onclick = function (ev) { ev.stopPropagation(); ev.preventDefault(); dispensar(item.id); tirarDaFila(item.id); esconderBolha(); if (depois) { depois(); } };
+    d.appendChild(x); d.style.maxWidth = '260px'; d.style.display = '';
+    bolhaTimer = setTimeout(function () { esconderBolha(); if (depois) { depois(); } }, ms || 14000);
+  }
+  function sequenciaBolhas(lista, i) {
+    if (i >= lista.length) { return; }
+    var it = lista[i];
+    if (avisosPend.indexOf(it) < 0) { sequenciaBolhas(lista, i + 1); return; }   // ja foi para o chat ou foi dispensado
+    mostrarBolha(it, 14000, function () { sequenciaBolhas(lista, i + 1); });
+  }
+  function acoesAvisos(lista) {
+    var box = criar('div', 'chips');
+    lista.forEach(function (a) {
+      (a.acoes || []).forEach(function (ac) {
+        var b = criar('button', '', ac.rotulo); b.type = 'button';
+        b.onclick = function () { fechar(); irPara(ac.destino); };
+        box.appendChild(b);
+      });
+    });
+    var bd = criar('button', '', 'Dispensar avisos'); bd.type = 'button';
+    bd.onclick = function () { lista.forEach(function (a) { dispensar(a.id); }); if (box.parentNode) { box.parentNode.removeChild(box); } addMsg('Tudo bem, dispensei esses avisos. \ud83d\ude0a', 'bot'); };
+    box.appendChild(bd); msgs.appendChild(box); rolar();
+  }
+  function entregarAvisosNoChat() {
+    if (!avisosPend.length) { return; }
+    var lista = avisosPend; avisosPend = []; esconderBolha();
+    mostrar({ msgs: lista.map(function (a) { return a.msg || a.bolha; }), chips: [] }, function () { acoesAvisos(lista); });
+  }
+  // A pagina tambem pode empurrar um aviso so de bolha (dica da aba, ajuda quando o profissional fica parado). Devolve false se nao coube agora.
+  g.lauanaAvisar = function (item) {
+    try {
+      if (MODO !== 'painel' || !item || !item.id || !item.bolha) { return false; }
+      if (dispensado(item.id) || bolhaAtual || avisosPend.length || chat.className.indexOf('on') >= 0 || host.style.display === 'none' || avisoTexto) { return false; }
+      avisosPend = [item];
+      mostrarBolha(item, 12000, function () { tirarDaFila(item.id); });
+      return true;
+    } catch (e) { return false; }
+  };
+  (function () {
+    if (MODO !== 'painel' || typeof cfg.avisos !== 'function') { return; }
+    var t0 = Date.now(), tent = 0, oculta = 0, jaMostrados = {};
+    function coletar(em, opc, chaveSessao) {
+      var p; try { p = Promise.resolve(cfg.avisos(em, opc || {})); } catch (e) { return; }
+      p.then(function (lista) {
+        if (!lista || !lista.length) { return; }
+        lista = lista.filter(function (a) { return a && a.id && a.bolha && !dispensado(a.id) && !jaMostrados[a.id]; });
+        lista.sort(function (a, b) { return (a.prio || 9) - (b.prio || 9); });
+        lista = lista.slice(0, 2);                                              // no maximo 2 por vez
+        if (!lista.length) { return; }
+        if (chaveSessao) { try { g.sessionStorage.setItem(chaveSessao, '1'); } catch (e) {} }
+        lista.forEach(function (a) { jaMostrados[a.id] = true; try { if (a.aoMostrar) { a.aoMostrar(); } } catch (e) {} });
+        avisosPend = avisosPend.concat(lista);
+        if (chat.className.indexOf('on') >= 0 && !ocupado) { entregarAvisosNoChat(); } else { sequenciaBolhas(lista.slice(), 0); }
+      }, function () {});
+    }
+    var vigia = setInterval(function () {
+      if (++tent > 1200) { clearInterval(vigia); return; }                       // desiste depois de ~30 min sem login
+      var em = emailAtual();
+      if (!em || host.style.display === 'none' || avisoTexto || Date.now() - t0 < 15000) { return; }
+      clearInterval(vigia);
+      var chave = 'lauana_avisos_' + em;                                          // 1 vez por entrada (por login)
+      try { if (g.sessionStorage.getItem(chave)) { return; } } catch (e) {}
+      setTimeout(function () { coletar(em, {}, chave); }, 2500);                  // deixa creditos e dados carregarem
+    }, 1500);
+    // voltou para a aba depois de 15 min: so avisa se algo MUDOU (ex.: resultado novo). No maximo 3 vezes por visita.
+    document.addEventListener('visibilitychange', function () {
+      if (document.visibilityState === 'hidden') { oculta = Date.now(); return; }
+      if (!oculta || Date.now() - oculta < 900000 || retornos >= 3) { return; }
+      var em = emailAtual(); if (!em) { return; }
+      retornos++; oculta = 0;
+      coletar(em, { retorno: true }, null);
+    });
   })();
   // ---------- visibilidade ----------
   //  esconderSe: seletor CSS. Enquanto existir na pagina (ex.: um teste em tela cheia), a Lauana se esconde e volta depois.
