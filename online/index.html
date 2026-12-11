@@ -4203,7 +4203,44 @@ function _trmvIR(d){var r1=(d.reconhecimento1||{}).acertos,r2=(d.reconhecimento2
         if (!r.ok) { el.textContent = 'N\u00e3o consegui carregar (c\u00f3digo ' + r.status + '). Saia e entre de novo no painel.'; return; }
         var l = d.lista || [];
         if (!l.length) { el.textContent = (filtro === 'todos') ? 'Nenhum pedido ainda.' : 'Nenhum pedido pendente.'; return; }
-        var h = '';
+        window._crpLista = l;
+        _crpRender();
+      } catch (e) { el.textContent = 'Erro de conex\u00e3o.'; }
+    }
+    // Lista de pedidos agrupada por letra inicial do nome (mesmo modelo da aba Pacientes)
+    function _crpFiltrarLetra(letra) {
+      window._crpLetra = letra || '';
+      _crpRender();
+    }
+    function _crpRender() {
+      var el = document.getElementById('crpAdminLista');
+      if (!el) return;
+      var todos = (window._crpLista || []).slice().sort(function(a, b) { return String(a.nome || '').localeCompare(String(b.nome || ''), 'pt-BR'); });
+      var grupos = {};
+      todos.forEach(function(p) {
+        var lt = String(p.nome || '?').trim().charAt(0).toUpperCase();
+        lt = lt.normalize ? lt.normalize('NFD').replace(/[\u0300-\u036f]/g, '') : lt;
+        if (!/[A-Z]/.test(lt)) lt = '#';
+        if (!grupos[lt]) grupos[lt] = [];
+        grupos[lt].push(p);
+      });
+      var letras = Object.keys(grupos).sort();
+      var sel = window._crpLetra || '';
+      if (sel && !grupos[sel]) sel = '';
+      if (letras.length === 1) sel = letras[0];
+      var h = '';
+      if (letras.length > 1) {
+        h += '<div style="display:flex;gap:3px;flex-wrap:wrap;margin-bottom:10px;padding:8px;background:#fff8e1;border-radius:8px;border:1px solid #ffcc80;align-items:center;">';
+        h += '<span style="font-size:11px;color:#555;margin-right:8px;">' + todos.length + ' pedidos</span>';
+        letras.forEach(function(lt) {
+          var ativo = sel === lt;
+          h += '<button onclick="_crpFiltrarLetra(\'' + (ativo ? '' : lt) + '\')" style="padding:6px 12px;border-radius:6px;font-size:12px;font-weight:bold;cursor:pointer;' + (ativo ? 'border:none;background:#ef6c00;color:white;box-shadow:0 2px 4px rgba(0,0,0,0.2);' : 'background:white;color:#ef6c00;border:1px solid #ffcc80;') + '">' + lt + ' <span style="font-size:10px;opacity:0.7;">(' + grupos[lt].length + ')</span></button>';
+        });
+        h += '</div>';
+      }
+      if (!sel) { el.innerHTML = h; return; }
+      var l = grupos[sel] || [];
+      {
         for (var i = 0; i < l.length; i++) {
           var x = l[i];
           var cor = x.status === 'aprovado' ? '#2e7d32' : (x.status === 'recusado' ? '#c62828' : '#ef6c00');
@@ -4217,7 +4254,7 @@ function _trmvIR(d){var r1=(d.reconhecimento1||{}).acertos,r2=(d.reconhecimento2
           h += '</div></div>';
         }
         el.innerHTML = h;
-      } catch (e) { el.textContent = 'Erro de conex\u00e3o.'; }
+      }
     }
     async function crpAdminDecidir(btn, decisao) {
       var em = btn.getAttribute('data-em');
