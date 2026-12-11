@@ -1783,7 +1783,7 @@
               <button class="admin-sub-btn" onclick="adminSubTab('usuarios')">Usuarios</button>
               <button class="admin-sub-btn" onclick="adminSubTab('creditos')">Creditos</button>
               <button class="admin-sub-btn" onclick="adminSubTab('resultados')">Resultados</button>
-              <button class="admin-sub-btn" onclick="adminSubTab('ferramentas')">Ferramentas</button>
+              <button class="admin-sub-btn" onclick="adminSubTab('ferramentas');if(!window._lauResumoOk&&typeof carregarLauana==='function')carregarLauana();">Ferramentas</button>
               <button class="admin-sub-btn" onclick="adminSubTab('crp');crpAdminCarregar();">CRP (TECFE)</button>
             </div>
 
@@ -2039,6 +2039,14 @@
 
             <!-- SUB-ABA: Ferramentas -->
             <div id="adminSub_ferramentas" class="admin-sub-content" style="display:none;">
+          <!-- Lauana: resumo "alguem interagiu com ela?" (usa o mesmo carregamento do cartao de recados) -->
+          <div id="adminLauanaResumo" style="background:#e3f1fb;border:2px solid #1a5276;border-radius:10px;padding:15px;margin:10px 0;">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;gap:8px;">
+              <p style="font-size:13px;font-weight:bold;color:#1a5276;">&#128172; Lauana &#8212; algu&#233;m interagiu com ela?</p>
+              <button onclick="carregarLauana()" class="btn btn-blue" style="padding:6px 14px;font-size:12px;">Atualizar</button>
+            </div>
+            <div id="adminLauanaResumoTxt" style="font-size:12px;color:#444;line-height:1.6;">Carregando...</div>
+          </div>
           <div style="background:#e8eaf6;border:2px solid #3949ab;border-radius:10px;padding:15px;margin:10px 0;">
             <p style="font-size:13px;font-weight:bold;color:#3949ab;margin-bottom:8px;">📊 Google Analytics</p>
             <a href="https://analytics.google.com/analytics/web/#/a353783983p487544248/reports/explorer?params=_u..nav%3Dmaui&ruid=all-pages-and-screens,business-objectives,examine-user-behavior&collectionId=business-objectives&r=all-pages-and-screens" target="_blank" class="btn btn-blue" style="padding:10px 20px;font-size:13px;text-decoration:none;display:inline-block;">📈 Abrir Google Analytics</a>
@@ -8302,7 +8310,37 @@ function _trmvIR(d){var r1=(d.reconhecimento1||{}).acertos,r2=(d.reconhecimento2
         _renderLauana(box, d);
       } catch (e) { box.textContent = 'Erro de conex\u00e3o ao carregar a Lauana. Tente "Atualizar".'; }
     }
+    // Resumo para a aba Ferramentas: houve interacao com a Lauana? (so contagens e datas, nunca o texto das conversas)
+    function _renderLauanaResumo(d) {
+      var el = document.getElementById('adminLauanaResumoTxt');
+      if (!el) { return; }
+      window._lauResumoOk = true;
+      el.textContent = '';
+      var recados = d.recados || [], sem = d.semResposta || [], sens = d.sensiveis || [], cids = d.cidades || [], idis = d.idiomas || [];
+      var novos = recados.filter(function (r) { return !r.lido; }).length;
+      var nSens = 0; sens.forEach(function (s) { nSens += (s.n || 0); });
+      var nCid = 0; cids.forEach(function (c) { nCid += (c.n || 0); });
+      var nIdi = 0; idis.forEach(function (x) { nIdi += (x.n || 0); });
+      var ultima = '';
+      recados.concat(sem).forEach(function (x) { if (x.data && x.data > ultima) { ultima = x.data; } });
+      sens.forEach(function (s) { if (s.ultimo && s.ultimo > ultima) { ultima = s.ultimo; } });
+      var total = recados.length + sem.length + nSens + nCid + nIdi;
+      if (!total) {
+        el.appendChild(_lauEl('p', 'Ainda n\u00e3o. Ningu\u00e9m deixou recado, nem fez uma pergunta que ela n\u00e3o soubesse responder.', 'font-weight:bold;color:#777;margin:2px 0 6px;'));
+      } else {
+        el.appendChild(_lauEl('p', 'Sim, houve intera\u00e7\u00e3o.' + (ultima ? ' \u00daltima com data: ' + _lauQuando(ultima) + '.' : ''), 'font-weight:bold;color:#2e7d32;margin:2px 0 6px;'));
+        var linhas = [];
+        linhas.push('Recados: ' + recados.length + (novos ? ' (' + novos + ' ainda n\u00e3o lidos)' : ''));
+        linhas.push('Perguntas que ela n\u00e3o soube responder: ' + sem.length);
+        linhas.push('Conversas sens\u00edveis: ' + nSens);
+        linhas.push('Visitantes que contaram a cidade: ' + nCid);
+        linhas.push('Visitantes de outros idiomas: ' + nIdi);
+        linhas.forEach(function (t) { el.appendChild(_lauEl('div', '\u2022 ' + t, 'margin-left:6px;')); });
+      }
+      el.appendChild(_lauEl('p', 'Aten\u00e7\u00e3o: conversas comuns, que a Lauana respondeu sem d\u00favida, n\u00e3o deixam registro. Aqui aparecem s\u00f3 recados, perguntas sem resposta, assuntos sens\u00edveis, cidade e idioma. Os detalhes est\u00e3o no cart\u00e3o da aba Mensagens.', 'font-size:11px;color:#78909c;margin-top:8px;'));
+    }
     function _renderLauana(box, d) {
+      try { _renderLauanaResumo(d); } catch (e) {}
       box.textContent = '';
       var recados = (d.recados || []).slice().sort(function (a, b) { return (a.lido === b.lido) ? String(b.data).localeCompare(String(a.data)) : (a.lido ? 1 : -1); });
       var novos = recados.filter(function (r) { return !r.lido; }).length;
