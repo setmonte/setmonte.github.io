@@ -160,6 +160,8 @@
         <div id="funcExecTab" class="tab-content">
           <div class="sub-tab-bar">
             <button class="sub-tab-btn active" id="subTabTecfe" onclick="switchSubTab('funcExec','tecfe')">TECFE</button>
+            <button class="sub-tab-btn hidden" id="subTabTecfe64" onclick="switchSubTab('funcExec','tecfe64')">TECFE-64</button>
+            <button class="sub-tab-btn hidden" id="subTabTecfeMini" onclick="switchSubTab('funcExec','tecfeMini')">TECFE-Mini</button>
             <button class="sub-tab-btn" id="subTabTte" onclick="switchSubTab('funcExec','tte')">TTE</button>
           </div>
           <!-- Sub-aba TECFE -->
@@ -191,6 +193,46 @@
               <button class="btn btn-blue" onclick="showResults()">Resultados</button>
               <a href="#" class="btn btn-orange" onclick="document.getElementById('plansSection').classList.toggle('hidden');return false;">Comprar Creditos</a>
               <a href="manual-tecfe.html" target="_blank" class="btn" style="background:#607d8b;color:#fff;">&#128212; Manual T&#233;cnico</a>
+            </div>
+          </div>
+          <!-- Sub-aba TECFE-64 &mdash; versao curta (oculta: so admin) -->
+          <div id="subTecfe64Content" class="sub-tab-content">
+            <div class="credits-box">
+              <div class="number" id="tecfe64CreditsCount">-</div>
+              <div class="label">creditos TECFE-64 disponiveis</div>
+            </div>
+            <div style="background:#e3f2fd;border:1px solid #90caf9;border-radius:8px;padding:12px;margin:10px 0;font-size:0.82em;color:#0d47a1;line-height:1.6;">
+              <strong>&#129504; TECFE-64 &mdash; versao curta</strong><br>
+              Versao <strong>curta</strong> do TECFE, inspirada no WCST-64 (Kongs, Thompson, Iverson e Heaton, 2000).<br>
+              <strong>Administracao:</strong> 64 cartas (1 baralho). Criterio de 10 acertos consecutivos por categoria. Encerra ao completar 6 categorias ou esgotar as 64 cartas.<br>
+              <strong>Indicada para:</strong> criancas e adolescentes ate 15 anos e idosos de 60 a 75 anos. | <strong>Metricas:</strong> categorias, erros perseverativos, falhas em manter o set.
+            </div>
+            <div style="background:#fff8e1;border:1px solid #ffe082;border-radius:8px;padding:10px 12px;margin:0 0 10px 0;font-size:0.85em;color:#5d4037;line-height:1.5;">
+              <strong>Versao experimental em testes (so voce ve esta aba).</strong> Sem normas proprias: os escores sao descritivos. Tem creditos proprios (separados do TECFE; 1 credito por aplicacao) e a mesma liberacao por CRP do TECFE.
+            </div>
+            <div class="btn-row">
+              <button class="btn btn-green" onclick="showNewTestVersao('curta')">Nova Aplicacao</button>
+              <button class="btn btn-blue" onclick="showResults()">Resultados</button>
+            </div>
+          </div>
+          <!-- Sub-aba TECFE-Mini &mdash; versao mini (oculta: so admin) -->
+          <div id="subTecfeMiniContent" class="sub-tab-content">
+            <div class="credits-box">
+              <div class="number" id="tecfeminiCreditsCount">-</div>
+              <div class="label">creditos TECFE-Mini disponiveis</div>
+            </div>
+            <div style="background:#f3e5f5;border:1px solid #ce93d8;border-radius:8px;padding:12px;margin:10px 0;font-size:0.82em;color:#4a148c;line-height:1.6;">
+              <strong>&#129504; TECFE-Mini &mdash; versao mini</strong><br>
+              Versao <strong>mini</strong> do TECFE, inspirada na M-WCST (Nelson, 1976).<br>
+              <strong>Administracao:</strong> 48 cartas sem ambiguidade. Criterio de 6 acertos consecutivos. A primeira regra e a que o paciente escolhe na primeira resposta; ele e avisado quando a regra muda (cor, forma e numero, duas vezes = 6 categorias).<br>
+              <strong>Indicada para:</strong> criancas de 6 a 11 anos e pessoas com comprometimento neurologico. | <strong>Metricas:</strong> categorias, erros perseverativos (pela resposta anterior), falhas em manter o set.
+            </div>
+            <div style="background:#fff8e1;border:1px solid #ffe082;border-radius:8px;padding:10px 12px;margin:0 0 10px 0;font-size:0.85em;color:#5d4037;line-height:1.5;">
+              <strong>Versao experimental em testes (so voce ve esta aba).</strong> Sem normas proprias: os escores sao descritivos. Tem creditos proprios (separados do TECFE; 1 credito por aplicacao) e a mesma liberacao por CRP do TECFE.
+            </div>
+            <div class="btn-row">
+              <button class="btn btn-green" onclick="showNewTestVersao('mini')">Nova Aplicacao</button>
+              <button class="btn btn-blue" onclick="showResults()">Resultados</button>
             </div>
           </div>
           <!-- Sub-aba TTE -->
@@ -3618,6 +3660,10 @@
   <script src="tecfe-v7-engine.js"></script>
   <script src="tecfe-v7-ai.js"></script>
   <script src="tecfe-v7-pdf.js"></script>
+<script src="tecfe-var-cards.js"></script>
+<script src="tecfe-var-engine.js"></script>
+<script src="tecfe-var-ai.js"></script>
+<script src="tecfe-var-pdf.js"></script>
   <script src="bae/libs/pdfmake.min.js"></script>
   <script src="bae/libs/vfs_fonts.js"></script>
   <script src="bae/libs/chart.min.js"></script>
@@ -3982,6 +4028,8 @@ function _trmvIR(d){var r1=(d.reconhecimento1||{}).acertos,r2=(d.reconhecimento2
       // Mostrar aba Depoimentos e Admin apenas para admin
       if (currentUser === 'setmonte@gmail.com') {
         document.getElementById('tabDepoimentos').classList.remove('hidden');
+        var _stv1 = document.getElementById('subTabTecfe64'); if (_stv1) _stv1.classList.remove('hidden');
+        var _stv2 = document.getElementById('subTabTecfeMini'); if (_stv2) _stv2.classList.remove('hidden');
         document.getElementById('tabAdmin').classList.remove('hidden');
         document.getElementById('tabReabilitacao').classList.remove('hidden');
         document.getElementById('tabProgramasOcultos').classList.remove('hidden');
@@ -4056,6 +4104,7 @@ function _trmvIR(d){var r1=(d.reconhecimento1||{}).acertos,r2=(d.reconhecimento2
         document.getElementById('trmvCreditsCount').textContent = data.trmvCredits || 0;
         document.getElementById('taavCreditsCount').textContent = data.taavCredits || 0;
         document.getElementById('trefCreditsCount').textContent = data.trefCredits || 0;
+        _atualizarCreditosVersoes(data);
         var tflodEl = document.getElementById('tflodCreditsCount');
         if (tflodEl) tflodEl.textContent = data.tflodCredits || 0;
         var ideiaEl = document.getElementById('ideiaCreditsCount');
@@ -4120,6 +4169,7 @@ function _trmvIR(d){var r1=(d.reconhecimento1||{}).acertos,r2=(d.reconhecimento2
         var el3 = document.getElementById('trmvCreditsCount'); if (el3) el3.textContent = data.trmvCredits || 0;
         var el4 = document.getElementById('taavCreditsCount'); if (el4) el4.textContent = data.taavCredits || 0;
         var el5 = document.getElementById('trefCreditsCount'); if (el5) el5.textContent = data.trefCredits || 0;
+        _atualizarCreditosVersoes(data);
         var el6 = document.getElementById('tflodCreditsCount'); if (el6) el6.textContent = data.tflodCredits || 0;
         var el6b = document.getElementById('ideiaCreditsCount'); if (el6b) el6b.textContent = data.ideiaCredits || 0;
         var el6r = document.getElementById('reocupaCreditsCount'); if (el6r) el6r.textContent = data.reocupaCredits || 0;
@@ -4281,11 +4331,36 @@ function _trmvIR(d){var r1=(d.reconhecimento1||{}).acertos,r2=(d.reconhecimento2
       } catch (e) { alert('Erro de conex\u00e3o.'); btn.disabled = false; }
     }
 
+    // Mostra o saldo proprio de cada versao (TECFE-64 e TECFE-Mini)
+    function _atualizarCreditosVersoes(data) {
+      var a = document.getElementById('tecfe64CreditsCount'); if (a) a.textContent = (data && data.tecfe64Credits) || 0;
+      var b = document.getElementById('tecfeminiCreditsCount'); if (b) b.textContent = (data && data.tecfeminiCredits) || 0;
+    }
+    // Versao do TECFE em uso no formulario de Nova Aplicacao: '' (completo), 'curta' (TECFE-64) ou 'mini' (TECFE-Mini)
+    window._tecfeVersao = '';
+    var _TECFE_PAGINAS = { '': 'teste.html', 'curta': 'teste-tecfe-curto.html', 'mini': 'teste-tecfe-mini.html' };
+    var _TECFE_ROTULOS = { '': 'Nova Aplicacao', 'curta': 'Nova Aplicacao - TECFE-64 (curta)', 'mini': 'Nova Aplicacao - TECFE-Mini' };
+    function _tecfeAjustarTitulo() {
+      var h = document.querySelector('#newTestSection h2');
+      if (h) h.textContent = _TECFE_ROTULOS[window._tecfeVersao] || _TECFE_ROTULOS[''];
+    }
+    async function showNewTestVersao(v) {
+      // Versoes experimentais: so o admin
+      if (currentUser !== 'setmonte@gmail.com') return;
+      window._tecfeVersao = (v === 'curta' || v === 'mini') ? v : '';
+      var sec = document.getElementById('newTestSection');
+      // sempre abre (nao alterna) para nao fechar ao trocar de versao
+      if (sec.classList.contains('hidden')) { await showNewTest(); }
+      _tecfeAjustarTitulo();
+    }
     async function showNewTest() {
       if (document.getElementById('newTestSection').classList.contains('hidden')) {
         if (!(await _tecfeLiberado(true))) return;
       }
+      // Botao Nova Aplicacao do TECFE completo: volta para a versao completa
+      if (event && event.target && event.target.id === 'btnNewTest') { window._tecfeVersao = ''; }
       document.getElementById('newTestSection').classList.toggle('hidden');
+      _tecfeAjustarTitulo();
       document.getElementById('resultsSection').classList.add('hidden');
       if (typeof _preencherProfissionalNosFormularios === 'function') _preencherProfissionalNosFormularios();
     }
@@ -4323,7 +4398,7 @@ function _trmvIR(d){var r1=(d.reconhecimento1||{}).acertos,r2=(d.reconhecimento2
             html += '<td>' + date + '</td>';
             html += '<td>' + nome + '</td>';
             html += '<td style="font-size:10px;font-family:monospace;color:#2e7d32;">' + idPac + '</td>';
-            html += '<td>' + (d.status || '-') + '</td>';
+            html += '<td>' + (d.status || '-') + ((stats.versaoNome && stats.versao !== 'completa') ? ' <span style="font-size:10px;color:#6a1b9a;">(' + stats.versaoNome + ')</span>' : '') + '</td>';
             html += '<td>' + (stats.completedCategories != null ? stats.completedCategories : '-') + '</td>';
             html += '<td>' + (stats.pctErrors != null ? stats.pctErrors.toFixed(1) : '-') + '</td>';
             html += '<td>' + tempo + '</td>';
@@ -4354,7 +4429,8 @@ function _trmvIR(d){var r1=(d.reconhecimento1||{}).acertos,r2=(d.reconhecimento2
       if (_dnErr) { alert(_dnErr); return; }
       var _btnTecfe = event && event.target ? event.target : null;
       if (!(await _tecfeLiberado(true))) return;
-      if (!_confirmarCredito(1, 'TECFE')) return;
+      var _nomeCred = (window._tecfeVersao === 'curta') ? 'TECFE-64' : (window._tecfeVersao === 'mini') ? 'TECFE-Mini' : 'TECFE';
+      if (!_confirmarCredito(1, _nomeCred)) return;
       var btn = _btnTecfe;
       btnLoading(btn);
       try {
@@ -4365,9 +4441,9 @@ function _trmvIR(d){var r1=(d.reconhecimento1||{}).acertos,r2=(d.reconhecimento2
         } else {
           var respCheck = await fetch(API_URL + '/credits?email=' + encodeURIComponent(currentUser));
           var dataCheck = await respCheck.json();
-          var disponiveis = dataCheck.credits || 0;
+          var disponiveis = (window._tecfeVersao === 'curta') ? (dataCheck.tecfe64Credits || 0) : (window._tecfeVersao === 'mini') ? (dataCheck.tecfeminiCredits || 0) : (dataCheck.credits || 0);
           if (disponiveis < 1) {
-            alert('Creditos insuficientes. Necessario: 1 | Disponivel: ' + disponiveis);
+            alert('Creditos insuficientes (' + _nomeCred + '). Necessario: 1 | Disponivel: ' + disponiveis);
             btnReset(btn);
             return;
           }
@@ -4385,7 +4461,8 @@ function _trmvIR(d){var r1=(d.reconhecimento1||{}).acertos,r2=(d.reconhecimento2
           evaluator: document.getElementById('onEvaluator').value,
           crp: document.getElementById('onCrp').value,
           email: currentUser,
-          pacienteId: document.getElementById('tecfeSelPac').value || ''
+          pacienteId: document.getElementById('tecfeSelPac').value || '',
+          versao: (currentUser === 'setmonte@gmail.com') ? (window._tecfeVersao || '') : ''
         };
         await fetch(API_URL + '/save-result', {
           method: 'POST',
@@ -4401,11 +4478,11 @@ function _trmvIR(d){var r1=(d.reconhecimento1||{}).acertos,r2=(d.reconhecimento2
             body: JSON.stringify(sessionData)
           });
           var _rjO = await _rsO.json();
-          if (_rjO.id) { generatedLink = 'https://setmonte.github.io/online/teste.html?s=' + _rjO.id; }
+          if (_rjO.id) { generatedLink = 'https://setmonte.github.io/online/' + (_TECFE_PAGINAS[sessionData.versao || ''] || 'teste.html') + '?s=' + _rjO.id; }
         } catch(e) {}
         if (!generatedLink) {
           var params = safeBtoa(JSON.stringify(sessionData));
-          generatedLink = 'https://setmonte.github.io/online/teste.html?d=' + encodeURIComponent(params);
+          generatedLink = 'https://setmonte.github.io/online/' + (_TECFE_PAGINAS[sessionData.versao || ''] || 'teste.html') + '?d=' + encodeURIComponent(params);
         }
         if (abrirLocal) { window.open(generatedLink, '_blank'); }
         else { document.getElementById('sessionLink').textContent = generatedLink; document.getElementById('linkResult').classList.remove('hidden'); }
@@ -4476,10 +4553,13 @@ function _trmvIR(d){var r1=(d.reconhecimento1||{}).acertos,r2=(d.reconhecimento2
         if (!stats.tempo && stats.totalTime) { var tt = Number(stats.totalTime); stats.tempo = Math.floor(tt/60) + 'min ' + Math.floor(tt%60) + 's'; }
         stats.status = d.status || stats.status || 'completo';
         var laudoIA = null;
+        var _vTecfe = stats.versao || d.versao || '';
+        var _ehVar = (_vTecfe === 'curta' || _vTecfe === 'mini');
+        if (_ehVar && !stats.versao) { stats.versao = _vTecfe; stats.versaoNome = d.versaoNome || (_vTecfe === 'curta' ? 'TECFE-64' : 'TECFE-Mini'); stats.totalCartas = _vTecfe === 'curta' ? 64 : 48; stats.consecutivos = _vTecfe === 'curta' ? 10 : 6; stats.maxCategorias = 6; }
         try {
           if (stats.trialsPerformed > 0) {
             // Chamar IA via Lambda proxy (chave segura no servidor)
-            var aiPrompt = 'Voce e um neuropsicologo experiente. Gere um LAUDO CLINICO breve (max 8 linhas) do TECFE.\n' +
+            var aiPrompt = _ehVar ? TECFEAIV.buildPrompt(fd, stats, false) : 'Voce e um neuropsicologo experiente. Gere um LAUDO CLINICO breve (max 8 linhas) do TECFE.\n' +
               'Idade: ' + fd.idade + ', Escolaridade: ' + fd.escolaridade + ', Sexo: ' + (fd.sexo || 'N/I') + '\n' +
               'Tentativas: ' + stats.trialsPerformed + '/128, Categorias: ' + stats.completedCategories + '/6\n' +
               'Erros: ' + stats.totalErrors + ' (' + stats.pctErrors.toFixed(1) + '%), Persev: ' + stats.persevErrors + ' (' + stats.pctPersevErr.toFixed(1) + '%)\n' +
@@ -4530,10 +4610,10 @@ function _trmvIR(d){var r1=(d.reconhecimento1||{}).acertos,r2=(d.reconhecimento2
           else if (stats.completedCategories >= 3) estrategia = 'Parcialmente sistematica - formou conceitos com dificuldade em transicoes';
           else estrategia = 'Tentativa e erro - explorou hipoteses de forma limitada';
         }
-        var doc = WCSTPDF.generate(fd, stats, false, [], laudoTexto, estrategia);
+        var doc = (_ehVar ? WCSTPDFV : WCSTPDF).generate(fd, stats, false, [], laudoTexto, estrategia);
         var ts = new Date().toISOString().replace(/[-:T]/g,'').slice(0,12);
         var nome = (fd.nome || 'paciente').replace(/\s+/g, '_');
-        var fname = 'TECFE_' + nome + '_' + ts + '.pdf';
+        var fname = (_ehVar ? (_vTecfe === 'curta' ? 'TECFE-64' : 'TECFE-MINI') : 'TECFE') + '_' + nome + '_' + ts + '.pdf';
         doc.save(fname);
         // Resetar todos os botoes
         document.querySelectorAll('.results-table button').forEach(function(b) { b.textContent = 'PDF'; b.disabled = false; });
@@ -10636,7 +10716,8 @@ function _trmvIR(d){var r1=(d.reconhecimento1||{}).acertos,r2=(d.reconhecimento2
               // TECFE (ou registro antigo sem tipo mas com stats do TECFE)
               var s = (d.stats && typeof d.stats === 'object') ? d.stats : {};
               var tecP = [];
-              tecP.push('Cat:' + (s.completedCategories||0) + '/6');
+              if (s.versaoNome && s.versao !== 'completa') tecP.push(s.versaoNome);
+              tecP.push('Cat:' + (s.completedCategories||0) + '/' + (s.maxCategorias || 6));
               if (s.pctErrors !== undefined) tecP.push('Err:' + Number(s.pctErrors).toFixed(1) + '%');
               if (s.perseverativeErrors !== undefined) tecP.push('Persev:' + s.perseverativeErrors);
               if (s.failuresSet !== undefined) tecP.push('FMS:' + s.failuresSet);
@@ -14088,7 +14169,7 @@ function _trmvIR(d){var r1=(d.reconhecimento1||{}).acertos,r2=(d.reconhecimento2
       }
       else if (tp === 'tecfe') {
         var s = d.stats || {};
-        det = 'Categorias: ' + (s.completedCategories||0) + '/6, Erros: ' + (s.pctErrors?Number(s.pctErrors).toFixed(1):'0') + '%, Perseverativos: ' + (s.perseverativeErrors||0);
+        det = (s.versaoNome && s.versao !== 'completa' ? s.versaoNome + ' - ' : '') + 'Categorias: ' + (s.completedCategories||0) + '/' + (s.maxCategorias || 6) + ', Erros: ' + (s.pctErrors?Number(s.pctErrors).toFixed(1):'0') + '%, Perseverativos: ' + (s.perseverativeErrors||0);
       }
       else {
         // Instrumento desconhecido (criado no futuro): fallback generico com dados reais.

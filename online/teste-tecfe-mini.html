@@ -1,0 +1,350 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <script async src="https://www.googletagmanager.com/gtag/js?id=G-QY1N9587DG"></script>
+    <script>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}gtag('js',new Date());gtag('config','G-QY1N9587DG');</script>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>TECFE-Mini Online</title>
+  <link rel="icon" href="../favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="tecfe-v7-styles.css">
+  <script>window.TECFE_CFG = {"id":"mini","tipo":"tecfemini","nome":"TECFE-Mini","totalCartas":48,"consecutivos":6,"maxCategorias":6,"decks":1,"modo":"nelson","avisoMudanca":true};</script>
+  <script src="libs/jspdf.umd.min.js"></script>
+  <script src="libs/jspdf.plugin.autotable.min.js"></script>
+  <script>
+    // Bloquear QUALQUER download no PC do paciente
+    window._isOnlineTest = true;
+    var _origSave = window.jspdf.jsPDF.prototype.save;
+    window.jspdf.jsPDF.prototype.save = function() {
+      if (window._isOnlineTest) return;
+      _origSave.apply(this, arguments);
+    };
+  </script>
+  <style>
+    #activationPage { display: none !important; }
+  </style>
+</head>
+<body>
+
+  <!-- Ativacao vazia para o main.js nao dar erro -->
+  <div id="activationPage" style="display:none;">
+    <div class="machine-id" id="machineId">---</div>
+    <input type="text" id="licenseKey">
+    <button class="btn-demo" id="btnDemo"></button>
+  </div>
+
+  <!-- PAGINA DE CAPA / FORMULARIO (escondida, preenchida automaticamente) -->
+  <div id="coverPage">
+    <div class="logo-container">
+      <img src="l.png" alt="STM" class="logo-img">
+    </div>
+    <h1>TECFE-Mini Online <span id="appVersion"></span></h1>
+    <p class="instructions">
+      Voce vera 4 cartas modelo e abaixo varias cartas resposta.
+      Clique em uma carta resposta para seleciona-la (borda laranja),
+      depois clique na carta modelo que deseja combinar.
+      O objetivo e combinar as cartas com base em um padrao que voce
+      deve descobrir usando os avisos "Acertou" e "Errou". A regra vai mudar durante o teste e voce sera avisado quando isso acontecer. Boa sorte!
+    </p>
+    <div class="identification" style="display:none;">
+      <div class="identification-row">
+        <label>Nome: <input type="text" id="patientName"></label>
+        <label>Idade: <input type="text" id="ageDisplay" readonly></label>
+        <label>Data Nasc: <input type="date" id="birthDate"></label>
+        <label>CPF: <input type="text" id="cpf" maxlength="14"></label>
+      </div>
+      <div class="identification-row">
+        <label>Sexo: <select id="sex"><option value="">-</option><option value="Masculino">Masculino</option><option value="Feminino">Feminino</option><option value="Outro">Outro</option></select></label>
+        <label>Lateralidade: <select id="laterality"><option value="">-</option><option value="Destro">Destro</option><option value="Canhoto">Canhoto</option><option value="Ambidestro">Ambidestro</option></select></label>
+        <label>Escolaridade: <select id="education"><option value="">-</option><option value="1o ano EF">1o ano EF</option><option value="2o ano EF">2o ano EF</option><option value="3o ano EF">3o ano EF</option><option value="4o ano EF">4o ano EF</option><option value="5o ano EF">5o ano EF</option><option value="6o ano EF">6o ano EF</option><option value="7o ano EF">7o ano EF</option><option value="8o ano EF">8o ano EF</option><option value="9o ano EF">9o ano EF</option><option value="1o ano EM">1o ano EM</option><option value="2o ano EM">2o ano EM</option><option value="3o ano EM">3o ano EM</option><option value="Superior completo">Superior completo</option><option value="Superior incompleto">Superior incompleto</option><option value="Pos-graduacao">Pos-graduacao</option><option value="Mestrado">Mestrado</option><option value="Doutorado">Doutorado</option></select></label>
+        <label>Profissao: <input type="text" id="profession"></label>
+      </div>
+      <div class="identification-row">
+        <label>Avaliador: <input type="text" id="evaluator"></label>
+        <label>CRP: <input type="text" id="crp" maxlength="10"></label>
+      </div>
+    </div>
+    <div>
+      <button id="startButton" onclick="startTest()">Iniciar Teste</button>
+    </div>
+    <div id="historicoAlerta" style="display:none;"></div>
+  </div>
+
+  <!-- PAGINA DO TESTE -->
+  <div id="testPage">
+    <button id="exitButton" onclick="exitTest()">Sair</button>
+    <h1>TECFE-Mini Online <span id="testVersion"></span></h1>
+    <script src="tecfe-var-cards.js"></script>
+    <div class="stimulus-container" id="stimulusCards"></div>
+    <script>
+      (function() {
+        var sc = WCSTCardsV.stimulusCards;
+        var container = document.getElementById('stimulusCards');
+        for (var i = 0; i < sc.length; i++) {
+          var div = document.createElement('div');
+          div.className = 'card droppable';
+          div.setAttribute('data-cor', sc[i].cor);
+          div.setAttribute('data-forma', sc[i].forma);
+          div.setAttribute('data-numero', sc[i].numero);
+          div.innerHTML = WCSTCardsV.generateSVG(sc[i].forma, sc[i].cor, sc[i].numero);
+          container.appendChild(div);
+        }
+      })();
+    </script>
+    <div class="response-container" id="responseCards"></div>
+    <div id="feedback"></div>
+  </div>
+
+  <!-- SCRIPTS (mesma ordem do desktop) -->
+  <script src="tecfe-v7-ui.js"></script>
+  <script src="tecfe-var-engine.js"></script>
+  <script src="tecfe-var-ai.js"></script>
+  <script src="tecfe-var-pdf.js"></script>
+  <script>
+    // Habilitar fullscreen para versao online
+    WCSTUI.enterFullscreen = function() {
+      var el = document.documentElement;
+      if (el.requestFullscreen) el.requestFullscreen();
+      else if (el.webkitRequestFullscreen) el.webkitRequestFullscreen();
+      else if (el.msRequestFullscreen) el.msRequestFullscreen();
+    };
+    WCSTUI.exitFullscreen = function() {
+      if (document.exitFullscreen) document.exitFullscreen();
+      else if (document.webkitExitFullscreen) document.webkitExitFullscreen();
+      else if (document.msExitFullscreen) document.msExitFullscreen();
+    };
+    // Sobrescrever save do PDF para nao abrir dialogo de salvamento
+    WCSTPDFV.save = function(doc, fname) { return Promise.resolve({ success: true }); };
+    // Interceptar IA para separar laudo/estrategia
+    window._onlineEstrategia = null;
+    var _origGenerateReport = TECFEAIV.generateReport;
+    TECFEAIV.generateReport = function(formData, stats, abandoned) {
+      return _origGenerateReport(formData, stats, abandoned).then(function(result) {
+        if (result && typeof result === 'object') {
+          window._onlineEstrategia = result.estrategia || null;
+          return result.laudo || '';
+        }
+        return result;
+      });
+    };
+    // Interceptar generate do PDF para passar estrategia
+    var _origGenerate = WCSTPDFV.generate;
+    WCSTPDFV.generate = function(formData, stats, abandoned, historico, laudoIA, estrategia) {
+      return _origGenerate(formData, stats, abandoned, historico, laudoIA, estrategia || window._onlineEstrategia);
+    };
+  </script>
+  <script src="tecfe-var-main.js"></script>
+
+  <script>
+    // Sobrescrever afterSave para nao voltar ao formulario
+    if (typeof afterSave === 'function') {
+      var _origAfterSave = afterSave;
+      afterSave = function() {};
+    }
+    // Capturar status do teste via exitTest
+    var _origExitTest = window.exitTest;
+    window.exitTest = function() {
+      window._testStatus = 'abandonado';
+      if (_origExitTest) _origExitTest();
+    };
+  </script>
+
+  <script>
+    // Sobrescrever comportamento pos-teste para versao online
+    (function() {
+      var API_URL = 'https://ccdzxqdclufzryxzgtvq7t5wsi0javug.lambda-url.sa-east-1.on.aws';
+      var sessionData = {};
+      var _params = new URLSearchParams(window.location.search);
+
+      // Preenche os campos do formulario a partir de sessionData (comum aos modos ?s= e ?d=)
+      function _preencherCamposTECFE() {
+        window._onlineSession = sessionData;
+        window._testStatus = 'aguardando';
+        document.getElementById('patientName').value = sessionData.patientName || '';
+        document.getElementById('birthDate').value = sessionData.birthDate || '';
+        document.getElementById('cpf').value = sessionData.cpf || '';
+        document.getElementById('sex').value = sessionData.sex || '';
+        document.getElementById('laterality').value = sessionData.laterality || '';
+        document.getElementById('education').value = sessionData.education || '';
+        document.getElementById('evaluator').value = sessionData.evaluator || '';
+        document.getElementById('crp').value = sessionData.crp || '';
+        var evt = new Event('change');
+        document.getElementById('birthDate').dispatchEvent(evt);
+      }
+
+      if (_params.get('s')) {
+        // MODO LINK CURTO: busca os dados da sessao no servidor
+        fetch(API_URL + '/get-session?id=' + _params.get('s')).then(function(r){
+          if (r.status === 410) {
+            document.body.innerHTML = '<div style="text-align:center;padding:50px;font-size:18px;color:#c62828;">Este link j\u00e1 foi utilizado.<br>Solicite um novo link ao seu avaliador.</div>';
+            throw new Error('link_usado');
+          }
+          return r.json();
+        }).then(function(data){
+          if (data && data.sessionId) {
+            sessionData = {
+              sessionId: data.sessionId, email: data.email || '', patientName: data.patientName || '',
+              birthDate: data.birthDate || '', cpf: data.cpf || '', sex: data.sex || '',
+              laterality: data.laterality || data.lateralidade || '', education: data.education || '',
+              evaluator: data.evaluator || '', crp: data.crp || '', pacienteId: data.pacienteId || '', obs: data.obs || ''
+            };
+            _preencherCamposTECFE();
+          } else {
+            document.body.innerHTML = '<div style="text-align:center;padding:50px;font-size:18px;color:#c62828;">Link invalido ou expirado.<br>Solicite um novo link ao seu avaliador.</div>';
+          }
+        }).catch(function(){});
+      } else {
+        // MODO LEGADO: dados embutidos no proprio link (?d=)
+        try {
+          var d = _params.get('d');
+          if (d) sessionData = JSON.parse(atob(decodeURIComponent(d)));
+        } catch(e) {}
+        if (!sessionData.sessionId) {
+          document.body.innerHTML = '<div style="text-align:center;padding:50px;font-size:18px;color:#c62828;">Link invalido ou expirado.<br>Solicite um novo link ao seu avaliador.</div>';
+          return;
+        }
+        _preencherCamposTECFE();
+      }
+
+      // Sobrescrever a funcao global de salvar PDF
+      var origSavePDF = null;
+      if (typeof window.API !== 'undefined' && window.API) {
+        origSavePDF = window.API.save_pdf;
+      }
+
+      // Interceptar o jsPDF save para capturar o PDF e enviar ao banco
+      var _origJsPDFSave = null;
+      window.addEventListener('load', function() {
+        // PDF bloqueado via jsPDF.save override no topo do arquivo
+
+        var testStarted = false;
+
+        // Observar quando o teste termina (testPage fica hidden)
+        var observer = new MutationObserver(function(mutations) {
+          if (!testStarted) return;
+          mutations.forEach(function(m) {
+            if (m.target.id === 'testPage' && m.target.style.display === 'none') {
+              sendResultToServer();
+            }
+            if (m.target.id === 'coverPage' && m.target.style.display !== 'none') {
+              showEndScreen();
+            }
+          });
+        });
+        observer.observe(document.getElementById('testPage'), { attributes: true, attributeFilter: ['style'] });
+        observer.observe(document.getElementById('coverPage'), { attributes: true, attributeFilter: ['style'] });
+
+        // Iniciar teste quando paciente clicar no botao (verificar se sessao ja foi usada)
+        setTimeout(async function() {
+          // No modo ?s= os dados chegam via fetch (assincrono). Espera o sessionData ficar pronto.
+          var _tentativas = 0;
+          while (!sessionData.sessionId && _tentativas < 50) {
+            await new Promise(function(res){ setTimeout(res, 100); });
+            _tentativas++;
+          }
+          if (!sessionData.sessionId) return;
+          try {
+            var resp = await fetch('https://ccdzxqdclufzryxzgtvq7t5wsi0javug.lambda-url.sa-east-1.on.aws/session-status?sessionId=' + encodeURIComponent(sessionData.sessionId));
+            var data = await resp.json();
+            if (data.status !== 'aguardando' && data.status !== 'not_found') {
+              document.body.innerHTML = '<div style="display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:100vh;background:linear-gradient(135deg,#e8f5e9,#c8e6c9);text-align:center;padding:20px;"><img src="l.png" style="height:80px;margin-bottom:20px;"><h1 style="color:#c62828;font-size:24px;margin-bottom:10px;">Este link ja foi utilizado.</h1><p style="font-size:16px;color:#555;">Solicite um novo link ao seu avaliador.</p></div>';
+              return;
+            }
+          } catch(e) {}
+          // Mostrar pagina de instrucoes e aguardar clique do paciente
+          document.getElementById('coverPage').style.display = 'flex';
+          document.getElementById('startButton').addEventListener('click', async function() {
+            // Verificar e descontar credito antes de iniciar (fail-closed).
+            // Admin nao consome. Se nao houver email na sessao, bloqueia.
+            var _em = sessionData.email || '';
+            // Trava anti-desconto-duplo (2026-11-14): so cobra UMA vez por carregamento da pagina,
+            // mesmo com clique duplo ou novo clique apos erro de validacao do formulario.
+            if (window._tecfeCobrado || window._tecfeCobrando) return;
+            if (_em !== 'setmonte@gmail.com') {
+              if (!_em) { alert('Sessao invalida (sem identificacao). Solicite um novo link ao seu avaliador.'); return; }
+              try {
+                window._tecfeCobrando = true;
+                var _cr = await fetch(API_URL + '/use-credit', {
+                  method: 'POST',
+                  headers: {'Content-Type': 'application/json'},
+                  body: JSON.stringify({email: _em, tipo: window.TECFE_CFG.tipo})
+                });
+                if (!_cr.ok) { window._tecfeCobrando = false; var _ce = ''; try { var _cj = await _cr.json(); _ce = (_cj && _cj.error) || ''; } catch (_e1) {} if (_ce === 'crp_nao_liberado') { alert('Este teste nao pode ser iniciado agora. Fale com o seu avaliador.'); } else { alert('Creditos insuficientes ou nao foi possivel verificar. Consulte seu avaliador.'); } return; }
+                window._tecfeCobrado = true; window._tecfeCobrando = false;
+              } catch(e) {
+                window._tecfeCobrando = false;
+                alert('Nao foi possivel verificar seus creditos. Verifique a conexao e tente novamente.'); return;
+              }
+            }
+            setTimeout(function() { testStarted = true; }, 1000);
+          });
+        }, 500);
+      });
+
+      async function sendResultToServer() {
+        try {
+          var stats = WCSTEngineV.computeStats();
+          // Coleta anonima
+          if (stats) {
+            window._escalaDados = {escala:'TECFE-MINI', escore:stats.persevErrors, classificacao:stats.completedCategories+' categorias', dominios:{Categorias:stats.completedCategories, Tentativas:stats.trialsPerformed, ErrosPersev:stats.persevErrors, ErrosNaoPersev:stats.nonPersevErrors, NivelConceitual:Math.round(stats.pctConceptual)}};
+          }
+          // Coleta anonima via sendBeacon (garante envio antes de showEndScreen destruir DOM)
+          try{var _cUrl='https://script.google.com/macros/s/AKfycbzYl7-ageXnHHyvrKMb6iS_7gX2l6ZBngPpbCHNfj7YYbXylcZ_vQ9iJkrbko8ICPcW/exec';var _idadeVal=null;if(sessionData&&sessionData.birthDate){var _nasc=new Date(sessionData.birthDate);var _hj=new Date();_idadeVal=_hj.getFullYear()-_nasc.getFullYear();if(_hj.getMonth()<_nasc.getMonth()||(_hj.getMonth()===_nasc.getMonth()&&_hj.getDate()<_nasc.getDate()))_idadeVal--;}if(_idadeVal&&window._escalaDados&&window._escalaDados.escala){var _ed=window._escalaDados;var _domStr='Categorias:'+_ed.dominios.Categorias+'; Tentativas:'+_ed.dominios.Tentativas+'; ErrosPersev:'+_ed.dominios.ErrosPersev+'; ErrosNaoPersev:'+_ed.dominios.ErrosNaoPersev+'; NivelConceitual:'+_ed.dominios.NivelConceitual;var _pkt={email:sessionData.email||'',escala:_ed.escala,idade:_idadeVal,sexo:sessionData.sex||'',escolaridade:sessionData.education||'',pontuacao:(_ed.escore!==undefined&&_ed.escore!==null)?parseFloat(_ed.escore).toFixed(2):'',dominios:_domStr,classificacao:_ed.classificacao||''};navigator.sendBeacon(_cUrl,JSON.stringify(_pkt));window._jaEnviou=true;}}catch(e){}
+          var fd = {
+            patientName: sessionData.patientName || '',
+            birthDate: sessionData.birthDate || '',
+            cpf: sessionData.cpf || '',
+            sex: sessionData.sex || '',
+            laterality: sessionData.laterality || '',
+            education: sessionData.education || '',
+            evaluator: sessionData.evaluator || '',
+            crp: sessionData.crp || '',
+            age: document.getElementById('ageDisplay') ? document.getElementById('ageDisplay').value : '',
+            pacienteId: sessionData.pacienteId || ''
+          };
+          var elapsed = stats ? stats.totalTime : 0;
+          var min = Math.floor(elapsed / 60);
+          var sec = Math.floor(elapsed % 60);
+          var tempo = min + 'min ' + sec + 's';
+          var status = 'completo';
+          if (window._testStatus === 'abandonado') status = 'abandonado';
+          else if (!stats) status = 'erro';
+          else if (stats.completedCategories >= window.TECFE_CFG.maxCategorias) status = 'completo';
+          else if (stats.trialsPerformed >= window.TECFE_CFG.totalCartas) status = 'parcial';
+          else status = 'abandonado';
+
+          var _idPac = '';
+          if (sessionData.patientName && sessionData.birthDate) {
+            var _n = sessionData.patientName.normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-zA-Z]/g,'').toLowerCase();
+            var _pref = _n.substring(0, 3);
+            var _raw = sessionData.birthDate + '+' + _pref;
+            var _h = 5381;
+            for (var _i = 0; _i < _raw.length; _i++) _h = ((_h << 5) + _h) + _raw.charCodeAt(_i);
+            _idPac = 'P' + Math.abs(_h).toString(36).toUpperCase();
+          }
+
+          await fetch(API_URL + '/save-result', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              sessionId: sessionData.sessionId,
+              email: sessionData.email,
+              tipo: window.TECFE_CFG.tipo,
+              idPaciente: _idPac,
+              data: { stats: stats, formData: fd, status: status, tempo: tempo, date: new Date().toISOString(), versao: window.TECFE_CFG.id, versaoNome: window.TECFE_CFG.nome }
+            })
+          });
+        } catch(e) {
+          console.error('Erro ao enviar resultado:', e);
+        }
+      }
+
+      function showEndScreen() {
+        document.body.innerHTML = '<div style="display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:100vh;background:linear-gradient(135deg,#e8f5e9,#c8e6c9);text-align:center;padding:20px;"><img src="l.png" style="height:80px;margin-bottom:20px;"><h1 style="color:#2e7d32;font-size:28px;margin-bottom:10px;">Teste finalizado!</h1><p style="font-size:16px;color:#555;margin-bottom:5px;">Obrigado pela sua participacao.</p><p style="font-size:16px;color:#555;">Os resultados foram enviados ao avaliador.</p><p style="margin-top:30px;font-size:14px;color:#888;">Voce pode fechar esta janela.</p></div>';
+        var s=document.createElement('script');s.src='auto-close.js';s.onload=function(){if(window._autoFechar)_autoFechar();};document.body.appendChild(s);
+      }
+    })();
+  </script>
+<script src="coleta-anonima.js"></script>
+</body>
+</html>
