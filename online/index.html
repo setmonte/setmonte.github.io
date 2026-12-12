@@ -11042,9 +11042,9 @@ function _trmvIR(d){var r1=(d.reconhecimento1||{}).acertos,r2=(d.reconhecimento2
           else if (n >= 30) emAndamento.push({ escala: esc, n: n, ultimo: ultimoUso(dados) });
           else coletando.push({ escala: esc, n: n, ultimo: ultimoUso(dados) });
         });
-        // Ordena os blocos pelo ultimo dia de uso (mais recente primeiro)
-        emAndamento.sort(function(a, b) { return (b.ultimo - a.ultimo) || (b.n - a.n); });
-        coletando.sort(function(a, b) { return (b.ultimo - a.ultimo) || (b.n - a.n); });
+        // Ordena os blocos por N (maior primeiro) para virar um ranking claro
+        emAndamento.sort(function(a, b) { return b.n - a.n; });
+        coletando.sort(function(a, b) { return b.n - a.n; });
         var html = '';
         html += '<p style="font-size:11px;color:#888;margin-bottom:8px;">Total de registros na planilha: ' + (linhas.length - 1) + ' | Instrumentos distintos: ' + Object.keys(escalas).length + '</p>';
         if (prontas.length > 0) {
@@ -11071,28 +11071,39 @@ function _trmvIR(d){var r1=(d.reconhecimento1||{}).acertos,r2=(d.reconhecimento2
           }
           html += '</div>';
         }
-        if (emAndamento.length > 0 || coletando.length > 0) html += '<div style="display:flex;flex-wrap:wrap;gap:10px;align-items:flex-start;margin-bottom:10px;">';
+        var porUso = Object.keys(escalas).map(function(k) { return { escala: k, n: escalas[k].length, ultimo: ultimoUso(escalas[k]) }; });
+        porUso.sort(function(a, b) { return (b.ultimo - a.ultimo) || (b.n - a.n); });
         if (emAndamento.length > 0) {
-          html += '<div style="flex:1 1 280px;min-width:0;background:#fff3e0;border:1px solid #ff9800;border-radius:8px;padding:10px;">';
+          html += '<div style="background:#fff3e0;border:1px solid #ff9800;border-radius:8px;padding:10px;margin-bottom:10px;">';
           html += '<p style="font-weight:bold;color:#e65100;font-size:12px;margin-bottom:5px;">&#9203; Em andamento (N >= 30, meta: ' + N_MIN + '):</p>';
           for (var e = 0; e < emAndamento.length; e++) {
             var ea = emAndamento[e];
-            html += '<p style="font-size:11px;color:#555;">' + ea.escala + ': N=' + ea.n + ' (faltam ' + (N_MIN - ea.n) + ') | ultimo uso: ' + fmtUltimo(ea.ultimo) + '</p>';
+            html += '<p style="font-size:11px;color:#555;">' + ea.escala + ': N=' + ea.n + ' (faltam ' + (N_MIN - ea.n) + ')</p>';
           }
           html += '</div>';
         }
+        if (porUso.length > 0) html += '<div style="display:flex;flex-wrap:nowrap;gap:10px;align-items:flex-start;margin-bottom:10px;">';
         // Bloco "Coletando" (N < 30): SEMPRE mostra o ranking dos demais,
         // independente de outros ja terem passado de 30. Corrige o sumico do ranking.
         if (coletando.length > 0) {
-          html += '<div style="flex:1 1 280px;min-width:0;background:#eceff1;border:1px solid #b0bec5;border-radius:8px;padding:10px;">';
+          html += '<div style="flex:1 1 0;min-width:0;background:#eceff1;border:1px solid #b0bec5;border-radius:8px;padding:10px;">';
           html += '<p style="font-weight:bold;color:#455a64;font-size:12px;margin-bottom:5px;">&#128203; Coletando amostra (N < 30):</p>';
           for (var c = 0; c < coletando.length; c++) {
             var co = coletando[c];
-            html += '<p style="font-size:11px;color:#555;">' + co.escala + ': N=' + co.n + ' (faltam ' + (30 - co.n) + ' para entrar em andamento) | ultimo uso: ' + fmtUltimo(co.ultimo) + '</p>';
+            html += '<p style="font-size:11px;color:#555;">' + co.escala + ': N=' + co.n + ' (faltam ' + (30 - co.n) + ' para entrar em andamento)</p>';
           }
           html += '</div>';
         }
-        if (emAndamento.length > 0 || coletando.length > 0) html += '</div>';
+        if (porUso.length > 0) {
+          html += '<div style="flex:1 1 0;min-width:0;background:#e3f2fd;border:1px solid #64b5f6;border-radius:8px;padding:10px;">';
+          html += '<p style="font-weight:bold;color:#0d47a1;font-size:12px;margin-bottom:5px;">&#128197; Ultimo uso (mais recente no topo):</p>';
+          for (var q = 0; q < porUso.length; q++) {
+            var pu = porUso[q];
+            html += '<p style="font-size:11px;color:#555;">' + pu.escala + ': ' + fmtUltimo(pu.ultimo) + ' (N=' + pu.n + ')</p>';
+          }
+          html += '</div>';
+        }
+        if (porUso.length > 0) html += '</div>';
         if (prontas.length === 0 && emAndamento.length === 0 && coletando.length === 0) {
           html += '<p style="font-size:12px;color:#777;">Nenhum registro encontrado na planilha ainda.</p>';
         }
