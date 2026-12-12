@@ -11010,6 +11010,7 @@ function _trmvIR(d){var r1=(d.reconhecimento1||{}).acertos,r2=(d.reconhecimento2
         var colPontuacao = header.indexOf('pontuacao_total');
         if (colPontuacao === -1) colPontuacao = header.indexOf('pontuacao');
         var colDominios = header.indexOf('dominios');
+        var colTimestamp = header.indexOf('timestamp');
         if (colEscala === -1) { el.innerHTML = '<p style="color:#c62828;">Erro: coluna "escala" nao encontrada.</p>'; return; }
         var escalas = {};
         for (var i = 1; i < linhas.length; i++) {
@@ -11021,9 +11022,16 @@ function _trmvIR(d){var r1=(d.reconhecimento1||{}).acertos,r2=(d.reconhecimento2
           var sexo = colSexo >= 0 ? (cols[colSexo] || '').replace(/"/g, '').trim() : '';
           var pont = colPontuacao >= 0 ? parseFloat((cols[colPontuacao] || '').replace(/"/g, '')) : NaN;
           var doms = colDominios >= 0 ? (cols[colDominios] || '').replace(/"/g, '').trim() : '';
-          escalas[esc].push({ idade: idade, sexo: sexo, pontuacao: pont, dominios: doms });
+          var tsTxt = colTimestamp >= 0 ? (cols[colTimestamp] || '').replace(/"/g, '').trim() : '';
+          var tsMs = 0;
+          var tsM = tsTxt.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})(?:\s+(\d{1,2}):(\d{2}):?(\d{2})?)?/);
+          if (tsM) tsMs = new Date(parseInt(tsM[3]), parseInt(tsM[2]) - 1, parseInt(tsM[1]), parseInt(tsM[4] || 0), parseInt(tsM[5] || 0), parseInt(tsM[6] || 0)).getTime();
+          escalas[esc].push({ idade: idade, sexo: sexo, pontuacao: pont, dominios: doms, ts: tsMs });
         }
         var N_MIN = 100;
+        // Data do uso mais recente do instrumento (0 se a planilha nao tiver data)
+        function ultimoUso(dados) { var m = 0; for (var u = 0; u < dados.length; u++) { if (dados[u].ts > m) m = dados[u].ts; } return m; }
+        function fmtUltimo(ms) { if (!ms) return 'sem data'; var d = new Date(ms); return ('0' + d.getDate()).slice(-2) + '/' + ('0' + (d.getMonth() + 1)).slice(-2) + '/' + d.getFullYear(); }
         var prontas = [];
         var emAndamento = [];
         var coletando = []; // N < 30 - o ranking dos que ainda estao juntando amostra
@@ -11031,12 +11039,12 @@ function _trmvIR(d){var r1=(d.reconhecimento1||{}).acertos,r2=(d.reconhecimento2
           var dados = escalas[esc];
           var n = dados.length;
           if (n >= N_MIN) prontas.push({ escala: esc, n: n, dados: dados });
-          else if (n >= 30) emAndamento.push({ escala: esc, n: n });
-          else coletando.push({ escala: esc, n: n });
+          else if (n >= 30) emAndamento.push({ escala: esc, n: n, ultimo: ultimoUso(dados) });
+          else coletando.push({ escala: esc, n: n, ultimo: ultimoUso(dados) });
         });
-        // Ordena os blocos por N (maior primeiro) para virar um ranking claro
-        emAndamento.sort(function(a, b) { return b.n - a.n; });
-        coletando.sort(function(a, b) { return b.n - a.n; });
+        // Ordena os blocos pelo ultimo dia de uso (mais recente primeiro)
+        emAndamento.sort(function(a, b) { return (b.ultimo - a.ultimo) || (b.n - a.n); });
+        coletando.sort(function(a, b) { return (b.ultimo - a.ultimo) || (b.n - a.n); });
         var html = '';
         html += '<p style="font-size:11px;color:#888;margin-bottom:8px;">Total de registros na planilha: ' + (linhas.length - 1) + ' | Instrumentos distintos: ' + Object.keys(escalas).length + '</p>';
         if (prontas.length > 0) {
@@ -11063,26 +11071,28 @@ function _trmvIR(d){var r1=(d.reconhecimento1||{}).acertos,r2=(d.reconhecimento2
           }
           html += '</div>';
         }
+        if (emAndamento.length > 0 || coletando.length > 0) html += '<div style="display:flex;flex-wrap:wrap;gap:10px;align-items:flex-start;margin-bottom:10px;">';
         if (emAndamento.length > 0) {
-          html += '<div style="background:#fff3e0;border:1px solid #ff9800;border-radius:8px;padding:10px;margin-bottom:10px;">';
+          html += '<div style="flex:1 1 280px;min-width:0;background:#fff3e0;border:1px solid #ff9800;border-radius:8px;padding:10px;">';
           html += '<p style="font-weight:bold;color:#e65100;font-size:12px;margin-bottom:5px;">&#9203; Em andamento (N >= 30, meta: ' + N_MIN + '):</p>';
           for (var e = 0; e < emAndamento.length; e++) {
             var ea = emAndamento[e];
-            html += '<p style="font-size:11px;color:#555;">' + ea.escala + ': N=' + ea.n + ' (faltam ' + (N_MIN - ea.n) + ')</p>';
+            html += '<p style="font-size:11px;color:#555;">' + ea.escala + ': N=' + ea.n + ' (faltam ' + (N_MIN - ea.n) + ') | ultimo uso: ' + fmtUltimo(ea.ultimo) + '</p>';
           }
           html += '</div>';
         }
         // Bloco "Coletando" (N < 30): SEMPRE mostra o ranking dos demais,
         // independente de outros ja terem passado de 30. Corrige o sumico do ranking.
         if (coletando.length > 0) {
-          html += '<div style="background:#eceff1;border:1px solid #b0bec5;border-radius:8px;padding:10px;margin-bottom:10px;">';
+          html += '<div style="flex:1 1 280px;min-width:0;background:#eceff1;border:1px solid #b0bec5;border-radius:8px;padding:10px;">';
           html += '<p style="font-weight:bold;color:#455a64;font-size:12px;margin-bottom:5px;">&#128203; Coletando amostra (N < 30):</p>';
           for (var c = 0; c < coletando.length; c++) {
             var co = coletando[c];
-            html += '<p style="font-size:11px;color:#555;">' + co.escala + ': N=' + co.n + ' (faltam ' + (30 - co.n) + ' para entrar em andamento)</p>';
+            html += '<p style="font-size:11px;color:#555;">' + co.escala + ': N=' + co.n + ' (faltam ' + (30 - co.n) + ' para entrar em andamento) | ultimo uso: ' + fmtUltimo(co.ultimo) + '</p>';
           }
           html += '</div>';
         }
+        if (emAndamento.length > 0 || coletando.length > 0) html += '</div>';
         if (prontas.length === 0 && emAndamento.length === 0 && coletando.length === 0) {
           html += '<p style="font-size:12px;color:#777;">Nenhum registro encontrado na planilha ainda.</p>';
         }
