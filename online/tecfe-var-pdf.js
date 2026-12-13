@@ -500,7 +500,7 @@ var WCSTPDFV = (function () {
 
   // -- Gerar nome do arquivo --
   function filename(nome, abandoned) {
-    var ts = WCSTUI.dateTimeStamp();
+    var ts = WCSTUIV.dateTimeStamp();
     var n = nome.replace(/\s+/g, '_');
     var suffix = '';
     if (abandoned === 'interrompido') suffix = '_INTERROMPIDO';

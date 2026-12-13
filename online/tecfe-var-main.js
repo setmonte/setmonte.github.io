@@ -79,8 +79,8 @@
 
   // -- Inicializacao --
   window.addEventListener('load', function () {
-    WCSTUI.initForm();
-    WCSTUI.initKeyBlock();
+    WCSTUIV.initForm();
+    WCSTUIV.initKeyBlock();
     setupCloseInterceptor();
     displayVersion();
     if (window.__TAURI__) {
@@ -183,7 +183,7 @@
   window.startTest = async function () {
     // O desconto de credito do modo online e feito UMA UNICA vez, no listener do botao Iniciar em teste.html.
     // (Removido aqui em 2026-11-14: antes descontava aqui E la, cobrando 2 creditos por teste.)
-    if (!WCSTUI.validateForm()) return;
+    if (!WCSTUIV.validateForm()) return;
 
     WCSTEngineV.reset();
     WCSTEngineV.state.isActive = true;
@@ -192,15 +192,15 @@
     document.getElementById('testPage').style.display = 'flex';
     document.getElementById('exitButton').style.display = 'block';
 
-    WCSTUI.enterFullscreen();
-    WCSTUI.blockKeys(true);
+    WCSTUIV.enterFullscreen();
+    WCSTUIV.blockKeys(true);
 
     renderDeck();
     setupStimulus();
   };
 
   function setupStimulus() {
-    WCSTUI.setupClickMatch(
+    WCSTUIV.setupClickMatch(
       '.card.droppable',
       handleMatch
     );
@@ -212,7 +212,7 @@
     var deck = WCSTEngineV.state.currentDeck;
     var start = WCSTEngineV.state.cardIndex;
     for (var i = start; i < deck.length; i++) {
-      var el = WCSTUI.createResponseCard(deck[i], i);
+      var el = WCSTUIV.createResponseCard(deck[i], i);
       container.appendChild(el);
     }
   }
@@ -243,11 +243,11 @@
 
     if (outcome.result.correct && outcome.categoryChanged && CFGV.avisoMudanca) {
       // M-WCST (Nelson): o avaliando e avisado quando a regra muda
-      WCSTUI.showFeedback('Acertou! ATENCAO: a regra mudou. Descubra a nova regra.', 'correct', 3000);
+      WCSTUIV.showFeedback('Acertou! ATENCAO: a regra mudou. Descubra a nova regra.', 'correct', 3000);
     } else if (outcome.result.correct) {
-      WCSTUI.showFeedback('Acertou!!!', 'correct', 1000);
+      WCSTUIV.showFeedback('Acertou!!!', 'correct', 1000);
     } else {
-      WCSTUI.showFeedback('Errou!!!', 'incorrect', 1000);
+      WCSTUIV.showFeedback('Errou!!!', 'incorrect', 1000);
     }
 
     selectedCard.remove();
@@ -285,19 +285,19 @@
   function endTest(completedAll, abandoned) {
     WCSTEngineV.state.isActive = false;
     if (!WCSTEngineV.state.endTimestamp) WCSTEngineV.state.endTimestamp = Date.now();
-    WCSTUI.blockKeys(false);
+    WCSTUIV.blockKeys(false);
 
     if (completedAll && !abandoned) {
-      WCSTUI.showFeedback('Parabens! Teste concluido!', 'parabens', 3000);
+      WCSTUIV.showFeedback('Parabens! Teste concluido!', 'parabens', 3000);
     } else if (abandoned) {
-      WCSTUI.showFeedback('Teste encerrado', 'encerrado', 3000);
+      WCSTUIV.showFeedback('Teste encerrado', 'encerrado', 3000);
     } else {
-      WCSTUI.showFeedback('Teste finalizado', 'exhausted', 2000);
+      WCSTUIV.showFeedback('Teste finalizado', 'exhausted', 2000);
     }
 
     document.getElementById('exitButton').style.display = 'none';
 
-    var formData = WCSTUI.getFormData();
+    var formData = WCSTUIV.getFormData();
     var stats = WCSTEngineV.computeStats();
     if (!stats) return;
 
@@ -354,7 +354,7 @@
             API.clear_auto_save();
           }
 
-          WCSTUI.exitFullscreen();
+          WCSTUIV.exitFullscreen();
           if (API.available) {
             API.close_app();
           } else {
@@ -432,7 +432,7 @@
       return;
     }
     if (!confirm('Exportar ' + WCSTEngineV.state.results.length + ' tentativas?')) return;
-    var formData = WCSTUI.getFormData();
+    var formData = WCSTUIV.getFormData();
     var stats = WCSTEngineV.computeStats();
     if (stats) exportAll(formData, stats, true);
   };
@@ -441,7 +441,7 @@
   function doAutoSave() {
     if (!API.available) return;
     var data = {
-      formData: WCSTUI.getFormData(),
+      formData: WCSTUIV.getFormData(),
       results: WCSTEngineV.state.results,
       totalAttempts: WCSTEngineV.state.totalAttempts,
       completedCategories: WCSTEngineV.state.completedCategories,
@@ -610,7 +610,7 @@
 
   // -- Busca automatica de historico (faixa laranja) --
   function checkHistorico() {
-    var f = WCSTUI.getFormData();
+    var f = WCSTUIV.getFormData();
     var alerta = document.getElementById('historicoAlerta');
     if (!alerta) return;
     var id = gerarIdPaciente(f.nome, f.nascimento);
