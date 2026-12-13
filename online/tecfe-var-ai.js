@@ -66,6 +66,9 @@ var TECFEAIV = (function () {
         'descreva qualitativamente o desempenho, considerando a idade e a escolaridade informadas, e cite a necessidade de cautela e de integracao com outros instrumentos. ' +
         'Com poucas categorias possiveis, um resultado baixo pode refletir o tamanho reduzido da tarefa.\n';
     }
+    if (abandoned) {
+      prompt += '\nO TESTE FOI INTERROMPIDO antes do fim: nao classifique a estrategia. Na ultima linha escreva exatamente: ESTRATEGIA: Inconclusiva - teste interrompido antes do fim\n';
+    }
     prompt += '\nINSTRUCOES:\n' +
       '- Escreva em portugues brasileiro, linguagem tecnica mas acessivel\n' +
       '- Mencione funcoes executivas avaliadas (flexibilidade cognitiva, controle inibitorio, formacao de conceitos)\n' +

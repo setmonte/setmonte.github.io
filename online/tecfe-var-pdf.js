@@ -88,6 +88,8 @@ var WCSTPDFV = (function () {
   function generate(formData, stats, abandoned, historicoAnterior, laudoIA, estrategia) {
     var CFGV = cfgDeStats(stats);
     var COMPLETA = (CFGV.id === 'completa');
+    // Teste abandonado/interrompido: a estrategia nao pode ser determinada
+    if (abandoned) estrategia = 'Inconclusiva - teste interrompido antes do fim; a estrategia nao pode ser determinada';
     var jsPDF = window.jspdf.jsPDF;
     var doc = new jsPDF('landscape');
     var yPos = 20;
@@ -240,6 +242,7 @@ var WCSTPDFV = (function () {
       yPos = doc.lastAutoTable.finalY + 3;
 
     } else {
+      yPos += 3; // espaco: sem isso o aviso ficava por cima da linha da estrategia
       doc.setFontSize(6.5);
       doc.setFont(undefined, 'italic');
       doc.setTextColor(120, 60, 0);

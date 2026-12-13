@@ -4698,9 +4698,10 @@ function _trmvIR(d){var r1=(d.reconhecimento1||{}).acertos,r2=(d.reconhecimento2
         // configuracao da versao (resultados antigos sem esses campos)
         if (!stats.versao) { stats.versao = cod; stats.versaoNome = cfgV.nome; stats.totalCartas = (cod === 'curta') ? 64 : 48; stats.consecutivos = (cod === 'curta') ? 10 : 6; stats.maxCategorias = 6; }
         var laudoTexto = null, estrategia = null;
+        var abandonadoV = (d.status === 'abandonado');
         try {
           if (stats.trialsPerformed > 0) {
-            var aiPrompt = TECFEAIV.buildPrompt(fd, stats, false);
+            var aiPrompt = TECFEAIV.buildPrompt(fd, stats, abandonadoV);
             var anon = (typeof Anonimizador !== 'undefined') ? Anonimizador.mascararPrompt(aiPrompt, {}) : { textoLimpo: aiPrompt, mapa: {} };
             var aiTimeout = new Promise(function(_, reject) { setTimeout(function() { reject('timeout'); }, 30000); });
             var aiCall = fetch(API_URL + '/generate-ai', {
@@ -4727,7 +4728,7 @@ function _trmvIR(d){var r1=(d.reconhecimento1||{}).acertos,r2=(d.reconhecimento2
           else if (stats.completedCategories >= 3) estrategia = 'Parcialmente sistematica - formou conceitos com dificuldade em transicoes';
           else estrategia = 'Tentativa e erro - explorou hipoteses de forma limitada';
         }
-        var doc = WCSTPDFV.generate(fd, stats, false, [], laudoTexto, estrategia);
+        var doc = WCSTPDFV.generate(fd, stats, abandonadoV, [], laudoTexto, estrategia);
         var ts = new Date().toISOString().replace(/[-:T]/g,'').slice(0,12);
         doc.save(cfgV.arq + '_' + (fd.nome || 'paciente').replace(/\s+/g, '_') + '_' + ts + '.pdf');
         _resetBotoes();
