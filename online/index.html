@@ -192,7 +192,7 @@
               <button class="btn btn-green" id="btnNewTest" onclick="showNewTest()">Nova Aplicacao</button>
               <button class="btn btn-blue" onclick="showResults()">Resultados</button>
               <a href="#" class="btn btn-orange" onclick="document.getElementById('plansSection').classList.toggle('hidden');return false;">Comprar Creditos</a>
-              <a href="manual-tecfe.html" target="_blank" class="btn" style="background:#607d8b;color:#fff;">&#128212; Manual T&#233;cnico</a>
+              <a href="#" class="btn" style="background:#607d8b;color:#fff;" onclick="_abrirManualTecfe();return false;">&#128212; Manual T&#233;cnico</a>
             </div>
           </div>
           <!-- Sub-aba TECFE-64 (oculta: so admin) -->
@@ -4245,6 +4245,31 @@ function _trmvIR(d){var r1=(d.reconhecimento1||{}).acertos,r2=(d.reconhecimento2
         crpAtualizarCard();
       }
       return false;
+    }
+    // Manual Tecnico do TECFE (13/12/2026): o texto NAO fica mais em pagina publica. A Lambda (/manual-tecfe)
+    // so entrega a quem esta LOGADO no painel e LIBERADO pelo admin (mesma liberacao do TECFE; admin isento).
+    // O fetch do painel ja envia o login (token) e renova sozinho quando ele vence.
+    async function _abrirManualTecfe() {
+      // abre a aba ja no clique; se abrisse so depois da resposta, o navegador bloquearia a janela
+      var w = null;
+      try { w = window.open('', '_blank'); } catch (e) { w = null; }
+      if (w) { try { w.document.write('<p style="font-family:sans-serif;padding:20px;color:#555;">Carregando o manual...</p>'); } catch (e0) {} }
+      try {
+        var r = await fetch(API_URL + '/manual-tecfe');
+        var j = null;
+        try { j = await r.json(); } catch (e1) { j = null; }
+        if (r.ok && j && j.html) {
+          if (w) { w.document.open(); w.document.write(j.html); w.document.close(); }
+          else { window.open(URL.createObjectURL(new Blob([j.html], { type: 'text/html' })), '_blank'); }
+          return;
+        }
+        if (w) { try { w.close(); } catch (e2) {} }
+        if (r.status === 403) { await _tecfeLiberado(true); return; }
+        alert('N\u00e3o consegui abrir o manual agora. Saia e entre de novo no painel e tente outra vez.');
+      } catch (e3) {
+        if (w) { try { w.close(); } catch (e4) {} }
+        alert('N\u00e3o consegui abrir o manual. Verifique a conex\u00e3o e tente de novo.');
+      }
     }
     function _crpEsc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
     async function crpAtualizarCard() {
