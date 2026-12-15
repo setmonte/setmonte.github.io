@@ -9,7 +9,7 @@ var WCSTEngineV = (function () {
   // -- Configuracao da versao --
   // modo 'heaton': regra inicial = cor; perseveracao pelo principio anterior (WCST/WCST-64, Heaton)
   // modo 'nelson': regra inicial = a 1a resposta do avaliando; perseveracao pela resposta anterior (M-WCST, Nelson 1976)
-  var CFG = window.TECFE_CFG || { id: 'completa', nome: 'TECFE', totalCartas: 128, consecutivos: 10, maxCategorias: 6, decks: 2, modo: 'heaton', avisoMudanca: false };
+  var CFG = window.TECFE_CFG || { id: 'completa', nome: 'TECFE', totalCartas: 128, consecutivos: 10, maxCategorias: 6, decks: 2, modo: 'heaton', avisoMudanca: false, fmsLimiar: 5 };
 
   // -- Estado do teste --
   var state = {
@@ -25,6 +25,7 @@ var WCSTEngineV = (function () {
     randomAlerts: [],
     perseverativePrinciple: null,
     prevDim: null,
+    ordemNelson: [],
     previousCategory: null,
     trialsToFirstCategory: null,
     startTimestamp: null,
@@ -43,6 +44,7 @@ var WCSTEngineV = (function () {
   function reset() {
     state.currentCategory = (CFG.modo === 'nelson') ? null : 'cor';
     state.prevDim = null;
+    state.ordemNelson = [];
     state.consecutiveCorrect = 0;
     state.totalAttempts = 0;
     state.completedCategories = 0;
@@ -81,6 +83,7 @@ var WCSTEngineV = (function () {
     state.completedCategories = data.completedCategories || 0;
     state.currentCategory = data.currentCategory || ((CFG.modo === 'nelson') ? null : 'cor');
     state.prevDim = data.prevDim || null;
+    state.ordemNelson = data.ordemNelson || [];
     state.consecutiveCorrect = data.consecutiveCorrect || 0;
     state.currentRound = data.currentRound || 1;
     state.perseverativePrinciple = data.perseverativePrinciple || null;
@@ -99,7 +102,17 @@ var WCSTEngineV = (function () {
     var cats = ['cor', 'forma', 'numero'];
     var idx = cats.indexOf(state.currentCategory);
     state.previousCategory = state.currentCategory;
-    state.currentCategory = cats[(idx + 1) % 3];
+    if (CFG.modo === 'nelson') {
+      // Nelson (1976): 1a e 2a regras = escolha da pessoa; 3a = a que sobra; 2a rodada repete a ordem da 1a
+      var ord = state.ordemNelson = state.ordemNelson || [];
+      var prox = state.completedCategories + 1;
+      var nova = null;
+      if (prox >= 3) { nova = ord[prox % 3] || cats[(idx + 1) % 3]; }
+      else if (ord.length >= 2) { nova = cats.filter(function (c) { return ord.indexOf(c) < 0; })[0]; ord.push(nova); }
+      state.currentCategory = nova;
+    } else {
+      state.currentCategory = cats[(idx + 1) % 3];
+    }
     state.completedCategories++;
     state.categoriesInRound++;
     state.perseverativePrinciple = state.previousCategory;
@@ -130,9 +143,13 @@ var WCSTEngineV = (function () {
     if (matchForma) dims.push('forma');
     if (matchNumero) dims.push('numero');
 
-    // Modo Nelson (M-WCST): a 1a regra e a que o avaliando escolhe na 1a resposta que combina em alguma dimensao
-    if (nelson && state.currentCategory === null && dims.length >= 1) {
-      state.currentCategory = dims[0];
+    // Modo Nelson (M-WCST, ordem flexivel): enquanto a regra esta indefinida, a 1a resposta que combina numa dimensao
+    // AINDA NAO USADA na 1a rodada define a regra (e conta como acerto). Assim a pessoa escolhe a 1a e a 2a regra.
+    if (nelson && state.currentCategory === null) {
+      state.ordemNelson = state.ordemNelson || [];
+      for (var di = 0; di < dims.length; di++) {
+        if (state.ordemNelson.indexOf(dims[di]) < 0) { state.currentCategory = dims[di]; state.ordemNelson.push(dims[di]); break; }
+      }
     }
 
     // Salva categoria ANTES de possivel mudanca
@@ -259,7 +276,7 @@ var WCSTEngineV = (function () {
         streak++;
       } else {
         totalErrors++;
-        if (streak >= 5 && streak < CFG.consecutivos) failMaintain++;
+        if (streak >= (CFG.fmsLimiar || 5) && streak < CFG.consecutivos) failMaintain++;
         streak = 0;
       }
       if (r[i].perseverative) persevResponses++;

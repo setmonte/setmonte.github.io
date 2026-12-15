@@ -16,7 +16,7 @@ var TECFEAIV = (function () {
   // Descricao da versao para o prompt
   function descVersao(CFGV) {
     if (CFGV.id === 'curta') return 'TECFE-64 (versao curta do TECFE, 64 cartas, criterio de 10 acertos consecutivos por categoria, inspirada no WCST-64 de Kongs, Thompson, Iverson e Heaton, 2000)';
-    if (CFGV.id === 'mini') return 'TECFE-Mini (versao mini do TECFE, 48 cartas sem ambiguidade, criterio de 6 acertos consecutivos por categoria, primeira regra definida pela primeira escolha do paciente, aviso quando a regra muda, inspirada na M-WCST de Nelson, 1976)';
+    if (CFGV.id === 'mini') return 'TECFE-Mini (versao mini do TECFE, 48 cartas sem ambiguidade, criterio de 6 acertos consecutivos por categoria, ordem das regras definida pelas escolhas do paciente, aviso falado e escrito quando a regra muda, falha em manter o set a partir de 3 acertos, inspirada na M-WCST de Nelson, 1976)';
     return 'Teste Eletronico de Classificacao de Cartas (TECFE), versao computadorizada do Wisconsin Card Sorting Test';
   }
 

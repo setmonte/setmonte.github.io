@@ -7,6 +7,19 @@
   var CFGV = window.TECFE_CFG || { id: 'completa', nome: 'TECFE', totalCartas: 128, consecutivos: 10, maxCategorias: 6, avisoMudanca: false };
   var HKEY = (CFGV.id === 'completa') ? ('tecfe_' + 'historico') : ('tecfe_' + 'historico_' + CFGV.id);
   var selectStartTime = 0;
+  // Audios do TECFE-Mini (voz Vitoria, 90%): inicio, acertou, errou e regra mudou. Carregados uma vez.
+  // Tocam no clique da pessoa (o navegador permite). Um audio novo interrompe o anterior.
+  var _audios = {};
+  try {
+    if (CFGV.audios && typeof Audio !== 'undefined') {
+      Object.keys(CFGV.audios).forEach(function (k) { var a = new Audio(CFGV.audios[k]); a.preload = 'auto'; _audios[k] = a; });
+    }
+  } catch (eA) { _audios = {}; }
+  function _tocar(k) {
+    var a = _audios[k]; if (!a) return;
+    Object.keys(_audios).forEach(function (x) { if (x !== k) { try { _audios[x].pause(); _audios[x].currentTime = 0; } catch (eS) {} } });
+    try { a.currentTime = 0; var pr = a.play(); if (pr && pr.catch) pr.catch(function () {}); } catch (eP) {}
+  }
 
   // -- Gera ID unico do paciente: hash(nascimento + 3 primeiras letras do nome) --
   function gerarIdPaciente(nome, nascimento) {
@@ -187,6 +200,7 @@
 
     WCSTEngineV.reset();
     WCSTEngineV.state.isActive = true;
+    _tocar('inicio');
 
     document.getElementById('coverPage').style.display = 'none';
     document.getElementById('testPage').style.display = 'flex';
@@ -243,11 +257,14 @@
 
     if (outcome.result.correct && outcome.categoryChanged && CFGV.avisoMudanca) {
       // M-WCST (Nelson): o avaliando e avisado quando a regra muda
-      WCSTUIV.showFeedback('Acertou! ATENCAO: a regra mudou. Descubra a nova regra.', 'correct', 3000);
+      WCSTUIV.showFeedback('Acertou! ATENCAO: a regra mudou. Combine de outro jeito, diferente do que voce fez antes.', 'correct', 5000);
+      _tocar('mudou');
     } else if (outcome.result.correct) {
       WCSTUIV.showFeedback('Acertou!!!', 'correct', 1000);
+      _tocar('acertou');
     } else {
       WCSTUIV.showFeedback('Errou!!!', 'incorrect', 1000);
+      _tocar('errou');
     }
 
     selectedCard.remove();
