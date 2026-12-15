@@ -193,7 +193,7 @@
               <a href="#" class="btn" style="background:#607d8b;color:#fff;" onclick="_abrirManualTecfe();return false;">&#128212; Manual T&#233;cnico</a>
             </div>
           </div>
-          <!-- Sub-aba TECFE-64 (oculta: so admin) -->
+          <!-- Sub-aba TECFE-64 -->
           <div id="subTecfe64Content" class="sub-tab-content">
             <div class="credits-box">
               <div class="number" id="tecfe64CreditsCount">-</div>
@@ -206,7 +206,7 @@
               As instru&#231;&#245;es de funcionamento est&#227;o no Manual T&#233;cnico desta vers&#227;o (bot&#227;o abaixo), liberado para psic&#243;logos com CRP conferido.
             </div>
             <div style="background:#fff8e1;border:1px solid #ffe082;border-radius:8px;padding:10px 12px;margin:0 0 10px 0;font-size:0.85em;color:#5d4037;line-height:1.5;">
-              <strong>Programa independente, em testes (so voce ve esta aba).</strong> Tem creditos proprios (separados do TECFE; 1 credito por aplicacao) e a mesma liberacao por CRP do TECFE. Sem normas proprias: os escores sao descritivos.
+              <strong>Programa independente, em fase de testes.</strong> Tem creditos proprios (separados do TECFE; 1 credito por aplicacao) e a mesma liberacao por CRP do TECFE. Sem normas proprias: os escores sao descritivos.
             </div>
             <div class="btn-row">
               <button class="btn btn-green" onclick="showNewVersao('curta')">Nova Aplicacao</button>
@@ -215,7 +215,7 @@
               <a href="#" class="btn" style="background:#607d8b;color:#fff;" onclick="_abrirManualVersao('curta');return false;">&#128212; Manual T&#233;cnico</a>
             </div>
           </div>
-          <!-- Sub-aba TECFE-Mini (oculta: so admin) -->
+          <!-- Sub-aba TECFE-Mini -->
           <div id="subTecfeMiniContent" class="sub-tab-content">
             <div class="credits-box">
               <div class="number" id="tecfeminiCreditsCount">-</div>
@@ -228,7 +228,7 @@
               As instru&#231;&#245;es de funcionamento est&#227;o no Manual T&#233;cnico desta vers&#227;o (bot&#227;o abaixo), liberado para psic&#243;logos com CRP conferido.
             </div>
             <div style="background:#fff8e1;border:1px solid #ffe082;border-radius:8px;padding:10px 12px;margin:0 0 10px 0;font-size:0.85em;color:#5d4037;line-height:1.5;">
-              <strong>Programa independente, em testes (so voce ve esta aba).</strong> Tem creditos proprios (separados do TECFE; 1 credito por aplicacao) e a mesma liberacao por CRP do TECFE. Sem normas proprias: os escores sao descritivos.
+              <strong>Programa independente, em fase de testes.</strong> Tem creditos proprios (separados do TECFE; 1 credito por aplicacao) e a mesma liberacao por CRP do TECFE. Sem normas proprias: os escores sao descritivos.
             </div>
             <div class="btn-row">
               <button class="btn btn-green" onclick="showNewVersao('mini')">Nova Aplicacao</button>
@@ -4124,11 +4124,12 @@ function _trmvIR(d){var r1=(d.reconhecimento1||{}).acertos,r2=(d.reconhecimento2
       // Contabiliza o acesso ao painel (uma vez por entrada). O servidor ignora
       // os e-mails administrativos/de teste; demais usuarios contam normal.
       try { contarAcessoPainel(); } catch(e){}
+      // TECFE-64 e TECFE-Mini liberados (15/12/2026): a aba aparece para todos; o uso exige CRP aprovado (trava na Lambda)
+      var _stv1 = document.getElementById('subTabTecfe64'); if (_stv1) _stv1.classList.remove('hidden');
+      var _stv2 = document.getElementById('subTabTecfeMini'); if (_stv2) _stv2.classList.remove('hidden');
       // Mostrar aba Depoimentos e Admin apenas para admin
       if (currentUser === 'setmonte@gmail.com') {
         document.getElementById('tabDepoimentos').classList.remove('hidden');
-        var _stv1 = document.getElementById('subTabTecfe64'); if (_stv1) _stv1.classList.remove('hidden');
-        var _stv2 = document.getElementById('subTabTecfeMini'); if (_stv2) _stv2.classList.remove('hidden');
         document.getElementById('tabAdmin').classList.remove('hidden');
         document.getElementById('tabReabilitacao').classList.remove('hidden');
         document.getElementById('tabProgramasOcultos').classList.remove('hidden');
@@ -4639,13 +4640,13 @@ function _trmvIR(d){var r1=(d.reconhecimento1||{}).acertos,r2=(d.reconhecimento2
       var s2 = document.getElementById('verResultsSection'); if (s2) s2.classList.add('hidden');
     }
     function _verAbrirAba(sub) {
-      if (currentUser !== 'setmonte@gmail.com') return;
+      if (!currentUser) return;
       switchSubTab('funcExec', sub);
       _verEsconder();
       _verCarregarCreditos();
     }
     async function showNewVersao(v) {
-      if (currentUser !== 'setmonte@gmail.com' || !_VERSOES[v]) return;
+      if (!currentUser || !_VERSOES[v]) return;
       if (!(await _tecfeLiberado(true))) return;
       _verAtual = v;
       document.getElementById('verTitulo').textContent = 'Nova Aplicacao - ' + _VERSOES[v].nome;
@@ -4662,7 +4663,7 @@ function _trmvIR(d){var r1=(d.reconhecimento1||{}).acertos,r2=(d.reconhecimento2
     }
     async function startOnlineVersao(abrirLocal) {
       var v = _VERSOES[_verAtual];
-      if (!v || currentUser !== 'setmonte@gmail.com') return;
+      if (!v || !currentUser) return;
       var name = document.getElementById('verPatientName').value.trim();
       var birth = document.getElementById('verBirthDate').value;
       if (!name || !birth) {
@@ -4744,7 +4745,7 @@ function _trmvIR(d){var r1=(d.reconhecimento1||{}).acertos,r2=(d.reconhecimento2
       window.open('https://wa.me/?text=' + encodeURIComponent(text), '_blank');
     }
     function showResultsVersao(v) {
-      if (currentUser !== 'setmonte@gmail.com' || !_VERSOES[v]) return;
+      if (!currentUser || !_VERSOES[v]) return;
       _verAtual = v;
       document.getElementById('verResTitulo').textContent = 'Resultados - ' + _VERSOES[v].nome;
       document.getElementById('newTestSection').classList.add('hidden');
