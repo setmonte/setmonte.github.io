@@ -203,7 +203,7 @@
               <strong>&#129504; TECFE-64 &mdash; versao curta</strong><br>
               Vers&#227;o <strong>curta</strong> do TECFE: rastreio de fun&#231;&#245;es executivas (flexibilidade cognitiva, forma&#231;&#227;o de conceitos e controle inibit&#243;rio).<br>
               <strong>Indicada para:</strong> crian&#231;as e adolescentes at&#233; 15 anos e idosos de 60 a 75 anos.<br>
-              As instru&#231;&#245;es de funcionamento ficar&#227;o no Manual T&#233;cnico desta vers&#227;o (em prepara&#231;&#227;o), liberado para psic&#243;logos com CRP conferido.
+              As instru&#231;&#245;es de funcionamento est&#227;o no Manual T&#233;cnico desta vers&#227;o (bot&#227;o abaixo), liberado para psic&#243;logos com CRP conferido.
             </div>
             <div style="background:#fff8e1;border:1px solid #ffe082;border-radius:8px;padding:10px 12px;margin:0 0 10px 0;font-size:0.85em;color:#5d4037;line-height:1.5;">
               <strong>Programa independente, em testes (so voce ve esta aba).</strong> Tem creditos proprios (separados do TECFE; 1 credito por aplicacao) e a mesma liberacao por CRP do TECFE. Sem normas proprias: os escores sao descritivos.
@@ -211,6 +211,7 @@
             <div class="btn-row">
               <button class="btn btn-green" onclick="showNewVersao('curta')">Nova Aplicacao</button>
               <button class="btn btn-blue" onclick="showResultsVersao('curta')">Resultados</button>
+              <a href="#" class="btn" style="background:#607d8b;color:#fff;" onclick="_abrirManualVersao('curta');return false;">&#128212; Manual T&#233;cnico</a>
             </div>
           </div>
           <!-- Sub-aba TECFE-Mini (oculta: so admin) -->
@@ -223,7 +224,7 @@
               <strong>&#129504; TECFE-Mini &mdash; versao mini</strong><br>
               Vers&#227;o <strong>mini</strong> do TECFE: rastreio de fun&#231;&#245;es executivas (flexibilidade cognitiva, forma&#231;&#227;o de conceitos e controle inibit&#243;rio), com avisos tamb&#233;m em &#225;udio.<br>
               <strong>Indicada para:</strong> crian&#231;as de 6 a 11 anos e pessoas com comprometimento neurol&#243;gico.<br>
-              As instru&#231;&#245;es de funcionamento ficar&#227;o no Manual T&#233;cnico desta vers&#227;o (em prepara&#231;&#227;o), liberado para psic&#243;logos com CRP conferido.
+              As instru&#231;&#245;es de funcionamento est&#227;o no Manual T&#233;cnico desta vers&#227;o (bot&#227;o abaixo), liberado para psic&#243;logos com CRP conferido.
             </div>
             <div style="background:#fff8e1;border:1px solid #ffe082;border-radius:8px;padding:10px 12px;margin:0 0 10px 0;font-size:0.85em;color:#5d4037;line-height:1.5;">
               <strong>Programa independente, em testes (so voce ve esta aba).</strong> Tem creditos proprios (separados do TECFE; 1 credito por aplicacao) e a mesma liberacao por CRP do TECFE. Sem normas proprias: os escores sao descritivos.
@@ -231,6 +232,7 @@
             <div class="btn-row">
               <button class="btn btn-green" onclick="showNewVersao('mini')">Nova Aplicacao</button>
               <button class="btn btn-blue" onclick="showResultsVersao('mini')">Resultados</button>
+              <a href="#" class="btn" style="background:#607d8b;color:#fff;" onclick="_abrirManualVersao('mini');return false;">&#128212; Manual T&#233;cnico</a>
             </div>
           </div>
           <!-- Sub-aba TTE -->
@@ -4257,6 +4259,31 @@ function _trmvIR(d){var r1=(d.reconhecimento1||{}).acertos,r2=(d.reconhecimento2
         }
         if (w) { try { w.close(); } catch (e2) {} }
         if (r.status === 403) { await _tecfeLiberado(true); return; }
+        alert('N\u00e3o consegui abrir o manual agora. Saia e entre de novo no painel e tente outra vez.');
+      } catch (e3) {
+        if (w) { try { w.close(); } catch (e4) {} }
+        alert('N\u00e3o consegui abrir o manual. Verifique a conex\u00e3o e tente de novo.');
+      }
+    }
+    // Manual Tecnico das versoes TECFE-64 e TECFE-Mini (15/12/2026): funcao PROPRIA (copia do jeito do TECFE).
+    // A Lambda (/manual-tecfe64 e /manual-tecfemini) so entrega ao admin enquanto as versoes estiverem ocultas.
+    async function _abrirManualVersao(v) {
+      var rota = v === 'curta' ? '/manual-tecfe64' : (v === 'mini' ? '/manual-tecfemini' : '');
+      if (!rota) return;
+      var w = null;
+      try { w = window.open('', '_blank'); } catch (e) { w = null; }
+      if (w) { try { w.document.write('<p style="font-family:sans-serif;padding:20px;color:#555;">Carregando o manual...</p>'); } catch (e0) {} }
+      try {
+        var r = await fetch(API_URL + rota);
+        var j = null;
+        try { j = await r.json(); } catch (e1) { j = null; }
+        if (r.ok && j && j.html) {
+          if (w) { w.document.open(); w.document.write(j.html); w.document.close(); }
+          else { window.open(URL.createObjectURL(new Blob([j.html], { type: 'text/html' })), '_blank'); }
+          return;
+        }
+        if (w) { try { w.close(); } catch (e2) {} }
+        if (r.status === 403) { alert('Manual de acesso restrito.'); return; }
         alert('N\u00e3o consegui abrir o manual agora. Saia e entre de novo no painel e tente outra vez.');
       } catch (e3) {
         if (w) { try { w.close(); } catch (e4) {} }
