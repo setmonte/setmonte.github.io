@@ -5132,6 +5132,8 @@ function _trmvIR(d){var r1=(d.reconhecimento1||{}).acertos,r2=(d.reconhecimento2
       var btn = document.getElementById('subTab' + subTab.charAt(0).toUpperCase() + subTab.slice(1));
       if (content) content.classList.add('active');
       if (btn) btn.classList.add('active');
+      // Caixa de compra do TECFE fica fora das sub-abas: fecha ao trocar de sub-aba em Funcoes Executivas
+      if (category === 'funcExec') { var _pTecfe = document.getElementById('plansSection'); if (_pTecfe) _pTecfe.classList.add('hidden'); }
     }
 
     function showNewBae() {
@@ -9370,9 +9372,26 @@ function _trmvIR(d){var r1=(d.reconhecimento1||{}).acertos,r2=(d.reconhecimento2
           });
         });
 
-        // Ordena: vermelho primeiro, depois amarelo, depois verde
-        var ordem = { vermelho: 0, amarelo: 1, verde: 2 };
-        linhas.sort(function(a, b) { return ordem[a.cor] - ordem[b.cor]; });
+        // Avisos marcados como LIDO pelo admin (guardados neste navegador).
+        // A chave inclui os numeros da conta: se saldo/compras mudarem, o aviso volta sozinho.
+        var _audLidos = {};
+        try { _audLidos = JSON.parse(localStorage.getItem('auditoria_creditos_lidos') || '{}') || {}; } catch (eLd) { _audLidos = {}; }
+        window._audChaves = [];
+        linhas.forEach(function(l) {
+          if (l.cor === 'verde') return;
+          l.chave = String(l.email || '').toLowerCase() + '|' + l.tipo + '|' + l.saldoTotal + '|' + l.compradoVendas + '|' + l.pagoRastreado;
+          l.idx = window._audChaves.length;
+          window._audChaves.push(l.chave);
+          if (_audLidos[l.chave]) {
+            // Lido: sai do placar de Conferir/Alerta
+            if (l.cor === 'amarelo') contAmarelo--; else if (l.cor === 'vermelho') contVermelho--;
+            l.lido = true; l.lidoEm = _audLidos[l.chave];
+          }
+        });
+
+        // Ordena: vermelho primeiro, depois amarelo, depois os lidos, depois verde
+        var ordem = { vermelho: 0, amarelo: 1, verde: 3 };
+        linhas.sort(function(a, b) { return (a.lido ? 2 : ordem[a.cor]) - (b.lido ? 2 : ordem[b.cor]); });
 
         var mapCor = { verde: '#2e7d32', amarelo: '#ef6c00', vermelho: '#c62828' };
         var mapBg = { verde: '#e8f5e9', amarelo: '#fff8e1', vermelho: '#fdecea' };
@@ -9389,8 +9408,24 @@ function _trmvIR(d){var r1=(d.reconhecimento1||{}).acertos,r2=(d.reconhecimento2
           html += '<table style="width:100%;border-collapse:collapse;font-size:0.8em;">';
           html += '<tr style="background:#1565c0;color:white;"><th style="padding:5px;">Status</th><th style="padding:5px;">Email</th><th style="padding:5px;">Teste</th><th style="padding:5px;">Saldo</th><th style="padding:5px;">Comprado (vendas)</th><th style="padding:5px;">Ultima compra</th><th style="padding:5px;">Pago (rastreado)</th><th style="padding:5px;">Cortesia (estim.)</th><th style="padding:5px;">Observacao</th></tr>';
           linhas.forEach(function(l) {
+            if (l.lido) {
+              // Linha ja lida: cinza, com data e botao Desfazer
+              var _qLido = ''; try { _qLido = new Date(l.lidoEm).toLocaleDateString('pt-BR'); } catch (eQ) {}
+              html += '<tr style="border-bottom:1px solid #eee;background:#f5f5f5;color:#999;">';
+              html += '<td style="padding:4px;font-weight:bold;color:#757575;">LIDO' + (_qLido ? ' em ' + _qLido : '') + '<br><button class="btn" style="padding:2px 8px;font-size:10px;margin-top:3px;background:#9e9e9e;color:#fff;" onclick="auditoriaDesfazerLido(' + l.idx + ')">Desfazer</button></td>';
+              html += '<td style="padding:4px;font-size:10px;word-break:break-all;">' + l.email + '</td>';
+              html += '<td style="padding:4px;">' + l.tipo + '</td>';
+              html += '<td style="padding:4px;text-align:center;">' + l.saldoTotal + '</td>';
+              html += '<td style="padding:4px;text-align:center;">' + l.compradoVendas + '</td>';
+              html += '<td style="padding:4px;text-align:center;font-size:10px;">' + l.ultimaCompra + '</td>';
+              html += '<td style="padding:4px;text-align:center;">' + l.pagoRastreado + '</td>';
+              html += '<td style="padding:4px;text-align:center;">' + l.cortesiaEstim + '</td>';
+              html += '<td style="padding:4px;font-size:10px;">' + l.motivo + '</td>';
+              html += '</tr>';
+              return;
+            }
             html += '<tr style="border-bottom:1px solid #eee;background:' + mapBg[l.cor] + ';">';
-            html += '<td style="padding:4px;font-weight:bold;color:' + mapCor[l.cor] + ';">' + mapTxt[l.cor] + '</td>';
+            html += '<td style="padding:4px;font-weight:bold;color:' + mapCor[l.cor] + ';">' + mapTxt[l.cor] + (l.cor !== 'verde' ? '<br><button class="btn" style="padding:2px 8px;font-size:10px;margin-top:3px;background:#2e7d32;color:#fff;" onclick="auditoriaMarcarLido(' + l.idx + ')">Lido</button>' : '') + '</td>';
             html += '<td style="padding:4px;font-size:10px;word-break:break-all;">' + l.email + '</td>';
             html += '<td style="padding:4px;">' + l.tipo + '</td>';
             html += '<td style="padding:4px;text-align:center;">' + l.saldoTotal + '</td>';
@@ -9407,6 +9442,27 @@ function _trmvIR(d){var r1=(d.reconhecimento1||{}).acertos,r2=(d.reconhecimento2
       } catch(e) {
         area.innerHTML = '<p style="color:#c62828;font-size:12px;">Erro ao auditar: ' + e.message + '</p>';
       }
+    }
+
+    // Botao "Lido" da Auditoria de Creditos: guarda neste navegador e roda a auditoria de novo.
+    function auditoriaMarcarLido(idx) {
+      var ch = (window._audChaves || [])[idx];
+      if (!ch) return;
+      var m = {};
+      try { m = JSON.parse(localStorage.getItem('auditoria_creditos_lidos') || '{}') || {}; } catch (e) { m = {}; }
+      m[ch] = new Date().toISOString();
+      localStorage.setItem('auditoria_creditos_lidos', JSON.stringify(m));
+      auditarCreditos();
+    }
+    // Botao "Desfazer": o aviso volta a contar como Conferir/Alerta.
+    function auditoriaDesfazerLido(idx) {
+      var ch = (window._audChaves || [])[idx];
+      if (!ch) return;
+      var m = {};
+      try { m = JSON.parse(localStorage.getItem('auditoria_creditos_lidos') || '{}') || {}; } catch (e) { m = {}; }
+      delete m[ch];
+      localStorage.setItem('auditoria_creditos_lidos', JSON.stringify(m));
+      auditarCreditos();
     }
 
     async function adminAddCredits() {
