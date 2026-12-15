@@ -1468,12 +1468,12 @@
     return R.postar('/lauana-traduzir', { modo: 'entrada', itens: [String(texto || '').slice(0, 300)], cid: R.cid, website: '' }, 1, R.tempoIA);
   };
   // Pedido de gravacao vindo da conversa (r.acao === 'gravar'): recado ou avaliacao (depoimento)
-  R.enviarGravacao = function (pedido, E, tela) {
+  R.enviarGravacao = function (pedido, E, tela, emailPainel) {
     var d = pedido.dados || {}, id = d._rid = d._rid || rid();
     if (pedido.tipo === 'depoimento') {
       return R.postar('/save-depoimento', { nome: d.nome || 'An\u00f4nimo', nota: d.nota, texto: d.texto, servico: 'Outro' });
     }
-    return R.postar('/lauana-registrar', { tipo: 'recado', rid: id, motivo: d.motivo || 'Recado', texto: d.texto, nome: d.nome || E.nome || '', contato: d.contato || '', idioma: d.idioma || E.idioma || 'pt', tela: tela || 'home', website: '' });
+    return R.postar('/lauana-registrar', { tipo: 'recado', rid: id, motivo: d.motivo || 'Recado', texto: d.texto, nome: d.nome || E.nome || '', contato: d.contato || '', idioma: d.idioma || E.idioma || 'pt', tela: tela || 'home', emailPainel: (tela === 'painel' ? String(emailPainel || '') : ''), website: '' });
   };
 
   // Registros silenciosos (nunca atrapalham a conversa)
@@ -4495,7 +4495,7 @@
   }
   // So diz "recebi" depois que o servidor confirmou (ate 3 tentativas). Se falhar, avisa e guarda o texto.
   function gravar(pedido) {
-    L.rede.enviarGravacao(pedido, E, MODO).then(function (res) {
+    L.rede.enviarGravacao(pedido, E, MODO, emailAtual()).then(function (res) {
       ocupado = false;
       if (!res.ok && res.http === 200 && res.json && res.json.error && pedido.tipo === 'depoimento') { E.flow = null; mostrar({ msgs: [res.json.error], chips: [] }); return; }
       entregar(L.resultadoGravacao(E, res.ok, pedido.tipo, pedido.dados));
