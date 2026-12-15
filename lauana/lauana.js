@@ -3172,6 +3172,31 @@
     if (e.preco && !/CRP/.test(e.preco)) { e.preco = String(e.preco).trim() + AV; }
     if (e.como && !/CRP/.test(e.como)) { e.como = String(e.como).trim() + ' Antes da primeira aplica\u00e7\u00e3o do TECFE, \u00e9 preciso enviar o CRP para libera\u00e7\u00e3o (aba Fun\u00e7\u00f5es Executivas, no TECFE).'; }
   })();
+  // ---------- POR QUE o TECFE e restrito (Sergio, 13/12/2026) ----------
+  // O TECFE e um rastreio, mas e baseado em um teste psicologico que sofre efeito de aprendizagem: quem conhece o
+  // funcionamento contamina o resultado e a aplicacao perde a validade. Por isso a restricao (CRP conferido pelo Sergio).
+  // Fica fora do modo paciente (o paciente nao recebe explicacao sobre o teste).
+  (function () {
+    var PQ1 = 'O TECFE \u00e9 um teste de rastreio, mas \u00e9 baseado em um teste psicol\u00f3gico que sofre efeito de aprendizagem: quem j\u00e1 conhece como ele funciona chega com o resultado contaminado, e a aplica\u00e7\u00e3o perde a validade.';
+    var PQ2 = 'Por isso o TECFE e o manual dele s\u00e3o restritos a psic\u00f3logos com CRP conferido e liberado pelo S\u00e9rgio. A restri\u00e7\u00e3o protege a validade das aplica\u00e7\u00f5es de todos os profissionais.';
+    var PQ3 = 'Para pedir a libera\u00e7\u00e3o, entre no painel, v\u00e1 na aba Fun\u00e7\u00f5es Executivas, no TECFE, e envie o seu CRP. O S\u00e9rgio confere no Cadastro Nacional do CFP e libera.';
+    L.intents.push({ id: 'tecfe_restrito', p: 16, m: ['home', 'painel'],
+      k: ['por que o tecfe e restrito', 'tecfe restrito', 'tecfe e restrito', 'por que tecfe restrito', 'restricao do tecfe', 'por que o tecfe precisa de crp', 'tecfe precisa de crp', 'por que precisa de crp', 'por que pede crp', 'tecfe exige crp', 'tecfe pede crp', 'crp do tecfe', 'tecfe so para psicologo', 'tecfe so psicologo', 'tecfe somente psicologo', 'liberacao do tecfe', 'liberar o tecfe', 'como libero o tecfe', 'pedir liberacao tecfe', 'tecfe bloqueado', 'tecfe nao liberado', 'nao consigo usar o tecfe', 'tecfe contaminacao', 'tecfe efeito de aprendizagem', 'efeito de aprendizagem', 'contaminacao do teste', 'tecfe e rastreio por que restrito'],
+      a: [PQ1, PQ2, PQ3],
+      c: ['O que \u00e9 o TECFE?', 'Quanto custa o TECFE?'] });
+  })();
+  // ---------- TECFE_DADOS_LIMPOS_13_12: dados do TECFE sem descricao do funcionamento (Sergio, 13/12/2026) ----------
+  (function () {
+    var e = ent('tecfe'); if (!e) { return; }
+    var REV = /(cor,? forma|por cor|\bregras?\b|baralhos?|128 cartas|10 acertos|consecutiv\w*|sem avis\w+|cartas? (modelo|resposta)|classifica cartas|\bAcertou\b|\bErrou\b|\bdescobr\w+|categorias?|WCST|Wisconsin)/i;
+    ['oque', 'dur', 'como'].forEach(function (k) {
+      if (typeof e[k] !== 'string' || e[k].indexOf('http') >= 0) { return; }
+      var fr = e[k].match(/[^.!?]+[.!?]+(\s|$)/g) || [e[k]];
+      if (fr.join('').trim() !== e[k].trim()) { return; } // so mexe quando a divisao em frases cobre o texto inteiro
+      var mant = fr.filter(function (f) { return !REV.test(f); });
+      if (mant.length && mant.length !== fr.length) { e[k] = mant.join('').trim(); }
+    });
+  })();
   // ---------- Reabilitacao liberada para todos (03/12/2026): precos e acesso (fonte: painel). Fica DEPOIS da sincronizacao, que escreveria 'aplicacao' ----------
   (function () {
     var PR = { reocupa: 'O REOCUPA usa cr\u00e9ditos pr\u00f3prios. Ao se cadastrar voc\u00ea ganha 1 cr\u00e9dito gr\u00e1tis. Depois: R$ 10 por sess\u00e3o avulsa, ou R$ 9 cada no pacote de 10 (R$ 90). Cada cr\u00e9dito vale 1 sess\u00e3o iniciada do REOCUPA. Para comprar, use o bot\u00e3o "Comprar Cr\u00e9ditos" na sub-aba do programa (aba Reabilita\u00e7\u00e3o). Ap\u00f3s o pagamento, os cr\u00e9ditos entram sozinhos na conta.', smart: 'O SMART usa cr\u00e9ditos pr\u00f3prios. Ao se cadastrar voc\u00ea ganha 1 cr\u00e9dito gr\u00e1tis. Depois: R$ 12 por gera\u00e7\u00e3o de metas avulsa, ou R$ 10 cada no pacote de 10 (R$ 100). Cada cr\u00e9dito vale 1 gera\u00e7\u00e3o de metas, e ele s\u00f3 \u00e9 descontado quando as metas ficam prontas: se a IA falhar, nada \u00e9 descontado. Para comprar, use o bot\u00e3o "Comprar Cr\u00e9ditos" na sub-aba do programa (aba Reabilita\u00e7\u00e3o). Ap\u00f3s o pagamento, os cr\u00e9ditos entram sozinhos na conta.', lermais: 'O LERMAIS usa cr\u00e9ditos pr\u00f3prios. Ao se cadastrar voc\u00ea ganha 1 cr\u00e9dito gr\u00e1tis. Depois: R$ 8 por sess\u00e3o de leitura avulsa, ou R$ 7 cada no pacote de 10 (R$ 70). Cada cr\u00e9dito vale 1 sess\u00e3o de leitura. Para comprar, use o bot\u00e3o "Comprar Cr\u00e9ditos" na sub-aba do programa (aba Reabilita\u00e7\u00e3o). Ap\u00f3s o pagamento, os cr\u00e9ditos entram sozinhos na conta.', prat: 'O PRAt \u00e9 gratuito: n\u00e3o usa cr\u00e9ditos.' };
@@ -3190,15 +3215,15 @@
   var procBase = L.processar;
   L.processar = function (texto, E, modo) {
     var r = procBase.apply(this, arguments);
-    // PAGINA INICIAL (publica: pode ser um paciente): o TECFE so mostra o que mede, a idade e a duracao.
+    // PAGINA INICIAL e PAINEL (TECFE_SEM_FUNCIONAMENTO_13_12, decisao do Sergio): o TECFE so mostra o que mede, a idade e a duracao; as instrucoes ficam SO no manual (liberado com CRP conferido), porque qualquer pessoa pode criar conta no painel.
     // Nao descreve cartas, regras, a mudanca da regra nem os avisos da tela: quem conhece o funcionamento muda o resultado
     // e o teste deixa de medir a flexibilidade e a frustracao de errar. O detalhe fica no painel (profissional logado).
-    if (modo === 'home' && r && r.msgs) {
-      var REVELA = /(cor,? forma|por cor|\bregras?\b|baralho|128 cartas|10 acertos|sem avis\w+|cartas? (modelo|resposta)|classifica cartas|\bAcertou\b|\bErrou\b|\bdescobr\w+|categorias|WCST|Wisconsin)/i;
+    if ((modo === 'home' || modo === 'painel') && r && r.msgs) {
+      var REVELA = /(cor,? forma|por cor|\bregras?\b|baralhos?|128 cartas|10 acertos|consecutiv\w*|sem avis\w+|cartas? (modelo|resposta)|classifica cartas|\bAcertou\b|\bErrou\b|\bdescobr\w+|categorias?|WCST|Wisconsin)/i;
       var LINK_TECFE = /\s*Mais informa\S+ no manual: https:\/\/setmonte\.github\.io\/online\/manual-tecfe\.html/g;
-      var tocou = false, doTecfe = (r.id === 'ent:tecfe');
+      var tocou = false, doTecfe = (/tecfe/i.test(String(r.id || '')) || /\btecfe\b/.test(L.norm(String(texto || ''))) || (E && E.programa === 'tecfe') || (r.id === 'ctx' && E && E.ent && E.ent.id === 'tecfe'));
       r.msgs = r.msgs.map(function (m) {
-        m = String(m).replace(LINK_TECFE, '');
+        var m0 = String(m); m = m0.replace(LINK_TECFE, ''); if (m !== m0) { tocou = true; } // tirou o link publico: o aviso abaixo diz onde esta o manual
         if (!doTecfe && !/TECFE/.test(m)) { return m; }
         var frases = m.match(/[^.!?]+[.!?]+(\s|$)/g) || [m];
         var mant = frases.filter(function (f) { return !REVELA.test(f); });
@@ -3206,7 +3231,7 @@
         return mant.join('').trim();
       }).filter(function (m) { return m.length > 0; });
       if (tocou) {
-        var avisoT = 'Para n\u00e3o comprometer a medida, o funcionamento detalhado do TECFE fica reservado ao profissional, dentro do painel gratuito.';
+        var avisoT = 'As instru\u00e7\u00f5es de funcionamento do TECFE est\u00e3o no manual (painel, aba Fun\u00e7\u00f5es Executivas, bot\u00e3o Manual T\u00e9cnico), liberado para psic\u00f3logos com CRP conferido.';
         var iNome = -1; r.msgs.forEach(function (m, i) { if (/^A prop\u00f3sito, como posso/.test(m)) { iNome = i; } });
         if (iNome >= 0) { r.msgs.splice(iNome, 0, avisoT); } else { r.msgs.push(avisoT); }
       }
@@ -3789,6 +3814,107 @@
   ]);
 })(typeof window !== 'undefined' ? window : global);
 
+/* kb-leiga.js */
+// ============================================================
+// LAUANA LEIGA (decisao do Sergio, 13/12/2026)
+// A Lauana e como uma pessoa que circula pela clinica: conhece o AMBIENTE (precos, faixa etaria, para que serve,
+// como usar o site e o painel, creditos, links, PDF, aparelhos), mas NAO entra nos servicos dos profissionais.
+// Perguntas tecnicas (como o teste funciona para o paciente, regras, metricas, pontuacao, normas, classificacao,
+// interpretacao) recebem sempre a mesma resposta, que manda para o manual e para o Sergio.
+// Carregado DEPOIS das respostas detalhadas (kb-prog-*.js) e ANTES de kb-vendas.js (as fichas leem os textos ja limpos).
+// ============================================================
+(function (g) {
+  'use strict';
+  var L = g.LAU;
+  var W = L.WHATS || 'WhatsApp (67) 98423-3444';   // L.WHATS ja vem com a palavra "WhatsApp"
+  var FRASE = 'Essa \u00e9 uma pergunta t\u00e9cnica, e eu n\u00e3o sou psic\u00f3loga. \ud83d\ude0a Os detalhes est\u00e3o no manual do teste, no painel, e o S\u00e9rgio responde pelo ' + W + '.';
+  L.FRASE_TECNICA = FRASE;
+  function ent(id) { for (var i = 0; i < L.ents.length; i++) { if (L.ents[i].id === id) { return L.ents[i]; } } return null; }
+
+  // ---------- 1) Textos das fichas: so para que serve, idade, duracao e aparelho (frases tiradas dos textos que ja existiam) ----------
+  var OQUE = {
+    bae: 'A BAE (Bateria de Aten\u00e7\u00e3o Eletr\u00f4nica) avalia 5 tipos de aten\u00e7\u00e3o: concentrada, sustentada, alternada, dividida e seletiva.',
+    trmv: 'O TRMV (Teste de Reconhecimento de Mem\u00f3ria Visual) mede mem\u00f3ria visual de reconhecimento.',
+    taav: 'O TAAV (Teste de Aprendizagem e Armazenamento Visual) avalia como a pessoa aprende e guarda informa\u00e7\u00e3o visual.',
+    tref: 'O TREF (Teste de Reconstru\u00e7\u00e3o e Escaneamento Facial) \u00e9 um rastreio experimental do processamento de rostos.',
+    tflod: 'O TFLOD (Teste de Flu\u00eancia Leitora Oral Digital) mede a leitura em voz alta.',
+    tte: 'O TTE (Teste de Trilhas Eletr\u00f4nico) \u00e9 a vers\u00e3o digital do Trail Making Test. Mede velocidade de processamento, aten\u00e7\u00e3o visual e flexibilidade.',
+    corsi: 'O Corsi mede mem\u00f3ria de trabalho visuoespacial.',
+    tpvset: 'O TPV-SET (Teste de Percep\u00e7\u00e3o Visual, adapta\u00e7\u00e3o do jogo SET) avalia percep\u00e7\u00e3o visual r\u00e1pida, busca visual e controle inibit\u00f3rio.',
+    ideia: 'O IDEIA (Instrumento de Diverg\u00eancia e Elabora\u00e7\u00e3o de Ideias Alternativas) \u00e9 um rastreio de criatividade e pensamento divergente.',
+    bafc: 'A BAFC (Bateria de Avalia\u00e7\u00e3o do Funcionamento Cognitivo) tem 4 \u00e1reas que podem ser aplicadas juntas ou separadas: Mem\u00f3ria Operacional, Velocidade de Processamento e Aten\u00e7\u00e3o, Intelig\u00eancia Verbal e Intelig\u00eancia N\u00e3o-Verbal.',
+    tetaylor: 'O TETaylor \u00e9 a vers\u00e3o eletr\u00f4nica da Figura Complexa de Taylor. Avalia constru\u00e7\u00e3o visuoespacial e mem\u00f3ria visual.',
+    tetaylorsimp: 'O TETaylorSimp \u00e9 a vers\u00e3o simplificada da Figura de Taylor, pensada para adultos e idosos com baixa escolaridade.',
+    prat: 'O PRAt (Programa de Reabilita\u00e7\u00e3o da Aten\u00e7\u00e3o) \u00e9 um treino de aten\u00e7\u00e3o visual, que mostra a evolu\u00e7\u00e3o sess\u00e3o a sess\u00e3o.',
+    reocupa: 'O REOCUPA \u00e9 um programa de reabilita\u00e7\u00e3o na linha da Terapia Ocupacional, que registra a evolu\u00e7\u00e3o do paciente ao longo das sess\u00f5es.'
+  };
+  var IDADE = {
+    tecfe: 'O TECFE vale de 6,5 a 89 anos.',
+    bae: 'A BAE vale a partir de 6 anos.',
+    trmv: 'O TRMV vale a partir de 6 anos.',
+    tref: 'O TREF vale a partir de 6 anos.',
+    tflod: 'O TFLOD vale a partir de 6 anos.',
+    ideia: 'O IDEIA vale a partir de 6 anos.',
+    brpi: 'A BRPI vale a partir de 6 anos (precisa de alfabetiza\u00e7\u00e3o inicial).'
+  };
+  var DUR = {
+    tte: 'O painel n\u00e3o informa uma dura\u00e7\u00e3o fixa para o TTE.',
+    corsi: 'O painel n\u00e3o informa uma dura\u00e7\u00e3o fixa para o Corsi.',
+    tpvset: 'O painel n\u00e3o informa uma dura\u00e7\u00e3o fixa para o TPV-SET.',
+    taav: 'A aplica\u00e7\u00e3o tem um intervalo de cerca de 20 minutos no meio, ent\u00e3o reserve esse tempo.'
+  };
+  var DISP = { tte: 'Funciona no navegador, no celular, tablet ou computador. A \u00fanica exce\u00e7\u00e3o entre os testes \u00e9 a BAE, que s\u00f3 roda em computador com teclado.' };
+  // extra: tira so as frases tecnicas e mantem o resto (inclusive o link do manual, quando houver)
+  var EXTRA_TIRA = {
+    ideia: /Ap\u00f3s cerca de 20 segundos de sil\u00eancio[^.]*\.\s*/,
+    bafc: /Est\u00e1 em fase de coleta de dados:[^.]*\.\s*/,
+    tpvset: /O resultado \u00e9 um percentual livre, por n\u00edvel\.\s*/
+  };
+  var EXTRA_POE = { bafc: 'Est\u00e1 em fase de coleta de dados (uso experimental). ' };
+  function aplicar(mapa, campo) { Object.keys(mapa).forEach(function (id) { var e = ent(id); if (e) { e[campo] = mapa[id]; } }); }
+  aplicar(OQUE, 'oque'); aplicar(IDADE, 'idade'); aplicar(DUR, 'dur'); aplicar(DISP, 'disp');
+  Object.keys(EXTRA_TIRA).forEach(function (id) {
+    var e = ent(id); if (!e || !e.extra) { return; }
+    var antes = e.extra; e.extra = String(e.extra).replace(EXTRA_TIRA[id], EXTRA_POE[id] || '').trim();
+    if (e.extra === antes) { e._leigaExtraNaoTrocou = true; }
+  });
+
+  // ---------- 2) Respostas detalhadas: as tecnicas viram a frase padrao e saem dos botoes sugeridos ----------
+  // indice = posicao da pergunta em L._deepDados[id].qa (conferido no inventario de 13/12/2026)
+  var TEC = {
+    smart: [4],
+    tecfe: [0, 1, 2, 3, 4, 5, 7],
+    tte: [0, 1, 2, 3],
+    bae: [0, 1, 4],
+    trmv: [0, 1, 2, 3],
+    taav: [0, 1, 2, 3],
+    corsi: [0, 1, 2, 3],
+    tref: [0, 1, 2, 3, 4, 5, 6, 7],
+    tpvset: [0, 1, 2, 3, 5],
+    tflod: [1, 2, 3, 4, 5, 6, 7],
+    tetaylor: [1, 2, 3],
+    tetaylorsimp: [0, 1, 3],
+    ideia: [0, 1, 2, 3],
+    brpi: [0, 1, 2, 3, 4, 5, 6, 7],
+    bafc: [0, 1, 2, 3, 6, 7],
+    reocupa: [2],
+    lermais: [2, 3, 6],
+    prat: [1, 3]
+  };
+  var D = L._deepDados || {};
+  L._leigaTec = {};
+  Object.keys(TEC).forEach(function (id) {
+    var p = D[id]; if (!p || !p.qa) { return; }
+    var chipsTec = {};
+    TEC[id].forEach(function (i) {
+      var q = p.qa[i]; if (!q) { return; }
+      q.r = [FRASE]; q.tecnica = true;
+      if (q.chip) { chipsTec[q.chip] = 1; }
+    });
+    L._leigaTec[id] = Object.keys(chipsTec);
+    if (Array.isArray(p.chips)) { p.chips = p.chips.filter(function (c) { return !chipsTec[c]; }); }
+  });
+})(typeof window !== 'undefined' ? window : global);
 /* kb-vendas.js */
 // ============================================================
 // LAUANA - "VENDEDORA" (carregado POR ULTIMO). Decisao do Sergio em 08/12/2026:
@@ -3822,21 +3948,21 @@
   // ---------- testes e programas: 1 linha cada (fonte: fichas de kb-testes.js e manuais) ----------
   var PROG = {
     tecfe: ['Fun\u00e7\u00f5es Executivas', 'fun\u00e7\u00f5es executivas (flexibilidade mental, forma\u00e7\u00e3o de conceitos e controle inibit\u00f3rio), de 6,5 a 89 anos. Liberado s\u00f3 para psic\u00f3logos com CRP conferido'],
-    tte: ['Fun\u00e7\u00f5es Executivas', 'trilhas A e B: velocidade de processamento, aten\u00e7\u00e3o visual e flexibilidade, a partir de 8 anos (normas provis\u00f3rias)'],
+    tte: ['Fun\u00e7\u00f5es Executivas', 'velocidade de processamento, aten\u00e7\u00e3o visual e flexibilidade, a partir de 8 anos (normas provis\u00f3rias)'],
     bae: ['Aten\u00e7\u00e3o', '5 tipos de aten\u00e7\u00e3o (concentrada, sustentada, alternada, dividida e seletiva), a partir de 6 anos, s\u00f3 em computador'],
     tpvset: ['Percep\u00e7\u00e3o', 'percep\u00e7\u00e3o visual r\u00e1pida, busca visual e controle inibit\u00f3rio, a partir de 6 anos (explorat\u00f3rio, gratuito)'],
     trmv: ['Mem\u00f3ria', 'mem\u00f3ria visual de reconhecimento, a partir de 6 anos, cerca de 4 minutos'],
-    taav: ['Mem\u00f3ria', 'aprendizagem e armazenamento visual, com curva de aprendizagem e evoca\u00e7\u00e3o tardia, a partir de 6 anos'],
+    taav: ['Mem\u00f3ria', 'aprendizagem e armazenamento visual, a partir de 6 anos'],
     corsi: ['Mem\u00f3ria', 'mem\u00f3ria de trabalho visuoespacial, a partir de 6 anos (normas provis\u00f3rias)'],
     tref: ['Percep\u00e7\u00e3o', 'processamento e escaneamento de rostos, a partir de 6 anos (experimental)'],
-    tflod: ['Linguagem', 'flu\u00eancia leitora em voz alta (palavras corretas por minuto), a partir de 6 anos'],
+    tflod: ['Linguagem', 'flu\u00eancia leitora em voz alta, a partir de 6 anos'],
     tetaylor: ['Visuoconstrutivo', 'Figura Complexa de Taylor: constru\u00e7\u00e3o visuoespacial e mem\u00f3ria visual, de 19 a 98 anos (aplica\u00e7\u00e3o local)'],
     tetaylorsimp: ['Visuoconstrutivo', 'Figura de Taylor simplificada, para adultos e idosos com baixa escolaridade (aplica\u00e7\u00e3o local)'],
     ideia: ['Intelig\u00eancia e AH/SD', 'criatividade e pensamento divergente, respondido em voz alta, a partir de 6 anos'],
     brpi: ['Intelig\u00eancia e AH/SD', 'processamento da intelig\u00eancia em 4 m\u00f3dulos, a partir de 6 anos'],
     bafc: ['Intelig\u00eancia e AH/SD', 'funcionamento cognitivo (mem\u00f3ria operacional, velocidade, intelig\u00eancia verbal e n\u00e3o verbal), a partir de 8 anos (cortes provis\u00f3rios)'],
     prat: ['Reabilita\u00e7\u00e3o', 'treino de aten\u00e7\u00e3o visual, gratuito'],
-    reocupa: ['Reabilita\u00e7\u00e3o', 'reabilita\u00e7\u00e3o na linha da Terapia Ocupacional, com situa\u00e7\u00f5es do dia a dia lidas em voz alta'],
+    reocupa: ['Reabilita\u00e7\u00e3o', 'reabilita\u00e7\u00e3o na linha da Terapia Ocupacional'],
     lermais: ['Reabilita\u00e7\u00e3o', 'treino de leitura em voz alta, a partir de 6 anos'],
     smart: ['Reabilita\u00e7\u00e3o', 're\u00fane os resultados do paciente e prop\u00f5e metas de reabilita\u00e7\u00e3o com IA']
   };
