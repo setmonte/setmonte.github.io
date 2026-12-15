@@ -2122,7 +2122,7 @@
 
   // ---------------- listas e ferramentas ----------------
   I('lista_testes', ['quais teste', 'que teste', 'lista teste', 'teste disponivel', 'quais teste existir', 'procura teste', 'todos teste', 'teste computadorizado'],
-    ['Os testes computadorizados s\u00e3o: TECFE (fun\u00e7\u00f5es executivas), BAE (aten\u00e7\u00e3o), TRMV e TAAV (mem\u00f3ria visual), TREF (reconhecimento facial), TPV-SET (percep\u00e7\u00e3o visual), TFLOD (leitura em voz alta), TTE (trilhas), Corsi (mem\u00f3ria de trabalho), TETaylor (visuoconstru\u00e7\u00e3o), IDEIA (criatividade), BRPI e BAFC (processamento da intelig\u00eancia).',
+    ['Os testes computadorizados s\u00e3o: TECFE (fun\u00e7\u00f5es executivas; tem as vers\u00f5es TECFE-64 e TECFE-Mini, ainda em fase de testes), BAE (aten\u00e7\u00e3o), TRMV e TAAV (mem\u00f3ria visual), TREF (reconhecimento facial), TPV-SET (percep\u00e7\u00e3o visual), TFLOD (leitura em voz alta), TTE (trilhas), Corsi (mem\u00f3ria de trabalho), TETaylor (visuoconstru\u00e7\u00e3o), IDEIA (criatividade), BRPI e BAFC (processamento da intelig\u00eancia).',
      'Quer saber mais de algum deles?'], { c: ['O que \u00e9 o TECFE?', 'O que \u00e9 a BAE?', 'Quanto custa?'] });
   I('lista_escalas', ['quais escala', 'que escala', 'lista escala', 'escala disponivel', 'quantas escala', 'todas escala', 'procura escala', 'escala gratuita'],
     ['Temos mais de 50 escalas gratuitas, de dom\u00ednio p\u00fablico, com relat\u00f3rio em PDF. Os temas incluem: personalidade, autismo, TDAH, ansiedade, depress\u00e3o, TOC, bipolaridade, trauma, sono, \u00e1lcool, esquemas de Young, altas habilidades, aprendizagem, comportamento infantil, relacionamento e trabalho.',
@@ -3915,6 +3915,57 @@
     if (Array.isArray(p.chips)) { p.chips = p.chips.filter(function (c) { return !chipsTec[c]; }); }
   });
 })(typeof window !== 'undefined' ? window : global);
+/* kb-tecfe-versoes.js */
+// ============================================================
+// LAUANA - TECFE-64 e TECFE-Mini (15/12/2026). Regra "Lauana leiga" (lauana-leiga.md):
+// ela so sabe NOME, PARA QUE SERVE (1 frase), PUBLICO e PRECO. Nada de funcionamento, regras, metricas,
+// normas, interpretacao ou modelo em que se baseia. Pergunta tecnica = frase padrao (manual / Sergio).
+// Os dois testes sao de uso restrito (CRP conferido e liberado pelo Sergio) e ainda estao em fase de testes.
+// Carregado DEPOIS de kb-leiga.js e ANTES de kb-vendas.js. Fonte: abas do painel (site/online/index.html).
+// ============================================================
+(function (g) {
+  'use strict';
+  var L = g.LAU;
+  var W = L.WHATS || 'WhatsApp (67) 98423-3444';
+  var FRASE = L.FRASE_TECNICA || ('Essa \u00e9 uma pergunta t\u00e9cnica, e eu n\u00e3o sou psic\u00f3loga. Os detalhes est\u00e3o no manual do teste, no painel, e o S\u00e9rgio responde pelo ' + W + '.');
+  var COMO = 'Primeiro \u00e9 preciso enviar o CRP para libera\u00e7\u00e3o (aba Fun\u00e7\u00f5es Executivas, no TECFE); a mesma libera\u00e7\u00e3o vale para o TECFE-64 e o TECFE-Mini. Depois de liberado, abra a aba do teste, clique em "Nova Aplica\u00e7\u00e3o", preencha os dados do paciente e escolha "Gerar Link" ou "Aplicar Localmente".';
+  var PRECO = ' usa cr\u00e9ditos pr\u00f3prios (separados dos do TECFE) e o valor \u00e9 o mesmo do TECFE: R$ 10 a aplica\u00e7\u00e3o avulsa ou R$ 8 cada no pacote de 10 (R$ 80). O uso exige o CRP conferido e liberado pelo S\u00e9rgio (psic\u00f3logos com CRP ativo). Este teste ainda est\u00e1 em fase de testes, por isso ainda n\u00e3o est\u00e1 liberado para os profissionais.';
+  var EXTRA = 'O uso \u00e9 restrito a psic\u00f3logos com CRP conferido e liberado pelo S\u00e9rgio. O teste ainda est\u00e1 em fase de testes e n\u00e3o tem normas pr\u00f3prias. As instru\u00e7\u00f5es de funcionamento ficam no Manual T\u00e9cnico do painel, s\u00f3 para quem tem a libera\u00e7\u00e3o.';
+  function T(id, nome, nomes, oque, idade) {
+    return { id: id, nome: nome, nomes: nomes, oque: oque, extra: EXTRA, idade: idade,
+      dur: 'O painel n\u00e3o informa uma dura\u00e7\u00e3o fixa para o ' + nome + '.',
+      disp: 'Funciona no navegador, sem instalar nada.', preco: 'O ' + nome + PRECO, como: COMO };
+  }
+  var e64 = T('tecfe64', 'TECFE-64', ['tecfe 64', 'tecfe64', 'tecfe curto', 'tecfe versao curta'],
+    'O TECFE-64 \u00e9 a vers\u00e3o curta do TECFE: um rastreio de fun\u00e7\u00f5es executivas (flexibilidade mental, forma\u00e7\u00e3o de conceitos e controle inibit\u00f3rio).',
+    'O TECFE-64 \u00e9 indicado para crian\u00e7as e adolescentes at\u00e9 15 anos e idosos de 60 a 75 anos.');
+  var eMini = T('tecfemini', 'TECFE-Mini', ['tecfe mini', 'tecfemini', 'tecfe versao mini'],
+    'O TECFE-Mini \u00e9 a vers\u00e3o mini do TECFE: um rastreio de fun\u00e7\u00f5es executivas (flexibilidade mental, forma\u00e7\u00e3o de conceitos e controle inibit\u00f3rio).',
+    'O TECFE-Mini \u00e9 indicado para crian\u00e7as de 6 a 11 anos e pessoas com comprometimento neurol\u00f3gico.');
+  // 'especializa': citado junto com o TECFE, vale a versao (o motor nao vira comparacao de testes)
+  e64.especializa = 'tecfe'; eMini.especializa = 'tecfe';
+  // entram ANTES do TECFE: "tecfe 64" casa com 2 palavras e vence o nome "tecfe" sozinho
+  L.ents.unshift(e64, eMini);
+  // ---------- pergunta tecnica sobre as versoes: frase padrao ----------
+  var K_TEC = ['funciona', 'funcionamento', 'regra', 'regras', 'cartas', 'carta', 'metricas', 'metrica', 'pontuacao', 'pontua', 'normas', 'norma', 'classificacao', 'interpretacao', 'interpreto', 'validade', 'itens', 'tarefa', 'tarefas', 'instrucao', 'instrucoes', 'modelo', 'baseado', 'baseada'];
+  var K = [];
+  ['tecfe 64', 'tecfe64', 'tecfe mini', 'tecfemini'].forEach(function (nm) { K_TEC.forEach(function (t) { K.push(nm + ' ' + t); K.push(t + ' ' + nm); }); });
+  L.intents.push({ id: 'tecfe_versoes_tecnica', p: 20, m: ['home', 'painel'], k: K,
+    a: [FRASE, 'O TECFE-64 e o TECFE-Mini s\u00e3o de uso restrito a psic\u00f3logos com CRP conferido e liberado pelo S\u00e9rgio. Depois da libera\u00e7\u00e3o, o manual de cada um fica no painel, no bot\u00e3o Manual T\u00e9cnico da aba do teste.'],
+    c: ['O que \u00e9 o TECFE-64?', 'O que \u00e9 o TECFE-Mini?', 'Quanto custa?'] });
+  // ---------- "para quem e" cada versao: p >= 40 responde direto (sem virar comparacao com o TECFE por causa de "e o") ----------
+  [[e64, ['tecfe 64', 'tecfe64']], [eMini, ['tecfe mini', 'tecfemini']]].forEach(function (par) {
+    var e = par[0], k = [];
+    par[1].forEach(function (nm) { ['para quem e', 'para quem serve', 'publico', 'indicado', 'indicada', 'indicacao', 'quem pode usar', 'em quem aplicar', 'para que idade'].forEach(function (t) { k.push(t + ' ' + nm); k.push(nm + ' ' + t); }); });
+    L.intents.push({ id: e.id + '_publico', p: 40, m: ['home', 'painel'], k: k, a: [e.idade, 'O uso \u00e9 restrito a psic\u00f3logos com CRP conferido e liberado pelo S\u00e9rgio.'], c: ['Quanto custa o ' + e.nome + '?', 'O que \u00e9 o ' + e.nome + '?'] });
+  });
+  // ---------- diferenca entre as versoes (so o que e publico: para que serve e para quem) ----------
+  L.intents.push({ id: 'tecfe_versoes_diferenca', p: 20, m: ['home', 'painel'],
+    k: ['diferenca tecfe 64 tecfe mini', 'diferenca entre tecfe 64 e tecfe mini', 'tecfe 64 ou tecfe mini', 'tecfe mini ou tecfe 64', 'qual tecfe usar', 'qual versao do tecfe', 'versoes do tecfe', 'versao curta do tecfe', 'versao mini do tecfe', 'tem versao reduzida do tecfe', 'tecfe reduzido', 'tecfe versoes'],
+    a: ['O TECFE tem duas vers\u00f5es menores, ambas em fase de testes e de uso restrito (CRP conferido e liberado pelo S\u00e9rgio). O TECFE-64 \u00e9 a vers\u00e3o curta, indicada para crian\u00e7as e adolescentes at\u00e9 15 anos e idosos de 60 a 75 anos. O TECFE-Mini \u00e9 a vers\u00e3o mini, indicada para crian\u00e7as de 6 a 11 anos e pessoas com comprometimento neurol\u00f3gico.', 'Como cada uma funciona e como escolher entre elas \u00e9 assunto t\u00e9cnico: est\u00e1 no manual de cada vers\u00e3o e o S\u00e9rgio responde pelo ' + W + '.'],
+    c: ['O que \u00e9 o TECFE-64?', 'O que \u00e9 o TECFE-Mini?', 'Quanto custa o TECFE-64?'] });
+})(typeof window !== 'undefined' ? window : global);
+
 /* kb-vendas.js */
 // ============================================================
 // LAUANA - "VENDEDORA" (carregado POR ULTIMO). Decisao do Sergio em 08/12/2026:
@@ -3948,6 +3999,8 @@
   // ---------- testes e programas: 1 linha cada (fonte: fichas de kb-testes.js e manuais) ----------
   var PROG = {
     tecfe: ['Fun\u00e7\u00f5es Executivas', 'fun\u00e7\u00f5es executivas (flexibilidade mental, forma\u00e7\u00e3o de conceitos e controle inibit\u00f3rio), de 6,5 a 89 anos. Liberado s\u00f3 para psic\u00f3logos com CRP conferido'],
+    tecfe64: ['Fun\u00e7\u00f5es Executivas', 'vers\u00e3o curta do TECFE (fun\u00e7\u00f5es executivas), para crian\u00e7as e adolescentes at\u00e9 15 anos e idosos de 60 a 75 anos. Em fase de testes; liberado s\u00f3 para psic\u00f3logos com CRP conferido'],
+    tecfemini: ['Fun\u00e7\u00f5es Executivas', 'vers\u00e3o mini do TECFE (fun\u00e7\u00f5es executivas), para crian\u00e7as de 6 a 11 anos e pessoas com comprometimento neurol\u00f3gico. Em fase de testes; liberado s\u00f3 para psic\u00f3logos com CRP conferido'],
     tte: ['Fun\u00e7\u00f5es Executivas', 'velocidade de processamento, aten\u00e7\u00e3o visual e flexibilidade, a partir de 8 anos (normas provis\u00f3rias)'],
     bae: ['Aten\u00e7\u00e3o', '5 tipos de aten\u00e7\u00e3o (concentrada, sustentada, alternada, dividida e seletiva), a partir de 6 anos, s\u00f3 em computador'],
     tpvset: ['Percep\u00e7\u00e3o', 'percep\u00e7\u00e3o visual r\u00e1pida, busca visual e controle inibit\u00f3rio, a partir de 6 anos (explorat\u00f3rio, gratuito)'],
@@ -3990,7 +4043,7 @@
     { id: 'memoria', t: 'mem\u00f3ria', k: ['memoria', 'esquec', 'amnes'], progs: ['trmv', 'taav', 'corsi', 'tetaylor', 'bafc'] },
     { id: 'atencao', t: 'aten\u00e7\u00e3o', k: ['atencao', 'concentrac', 'distrai', 'distracao'], escs: ['asrs18', 'snap4'], progs: ['bae', 'tte', 'tpvset', 'prat'] },
     { id: 'executivas', t: 'fun\u00e7\u00f5es executivas', k: ['funcoes executivas', 'funcao executiva', 'executiv', 'flexibilidade cognitiva', 'flexibilidade mental', 'planejamento', 'controle inibitorio'],
-      escs: ['brief2'], progs: ['tecfe', 'tte'] },
+      escs: ['brief2'], progs: ['tecfe', 'tecfe64', 'tecfemini', 'tte'] },
     { id: 'inteligencia', t: 'intelig\u00eancia', k: ['inteligencia', 'qi', 'deficiencia intelectual', 'tdi', 'raciocinio', 'intelectual'], escs: ['tdi'], progs: ['brpi', 'bafc'] },
     { id: 'ahsd', t: 'altas habilidades / superdota\u00e7\u00e3o', k: ['altas habilidades', 'superdota', 'ahsd', 'criativ', 'dupla excepcionalidade'],
       escs: ['qiiahsd', 'renzulli', 'sobre', 'teaah'], progs: ['ideia', 'brpi'] },
