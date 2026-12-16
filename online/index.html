@@ -19632,7 +19632,7 @@ function _trmvIR(d){var r1=(d.reconhecimento1||{}).acertos,r2=(d.reconhecimento2
                 html += '<td style="font-size:10px;font-family:monospace;color:#2e7d32;">' + (d.idPaciente || '-') + '</td>';
                 html += '<td>' + (d.escore != null ? d.escore : '-') + '</td>';
                 html += '<td>' + (d.classificacao || '-') + '</td>';
-                html += '<td><button class="btn btn-green" style="padding:3px 8px;font-size:11px;" onclick="gerarPDFEscala(' + _escalasResultCache.length + ')">PDF</button></td>';
+                html += '<td><button class="btn btn-green" style="padding:3px 8px;font-size:11px;" onclick="gerarPDFEscala(' + _escalasResultCache.length + ')">PDF</button>' + (typeof _lermaisProsBtn === 'function' ? _lermaisProsBtn(r, _escalasResultCache.length) : '') + '</td>';
                 html += '</tr>';
                 // Mantem o cache na mesma ordem em que os botoes de PDF sao criados.
                 _escalasResultCache.push(r);
@@ -20453,11 +20453,170 @@ function _trmvIR(d){var r1=(d.reconhecimento1||{}).acertos,r2=(d.reconhecimento2
       prox();
     }
     // === BRIEF-2 MULTI-INFORMANTE (fim) ===
+    // ===== LERMAIS: AVALIACAO DE PROSODIA PELO PROFISSIONAL (16/12/2026) =====
+    // A prosodia (entonacao, fraseado, ritmo) nao e medida pelo programa: quem avalia e o profissional, por uma escala de
+    // 4 dimensoes de 1 a 4 (Multidimensional Fluency Scale, Zutell & Rasinski, 1991; texto em portugues a ser revisado).
+    // Total 4 a 16; referencia PROVISORIA: 10 ou mais = bom progresso (escolares, ingles). A norma do instrumento sai das notas acumuladas.
+    // Resultados do LERMAIS recebidos a partir de LERMAIS_PROSODIA_DESDE exigem a nota para liberar o PDF; os antigos ficam como estavam.
+    var LERMAIS_PROSODIA_DESDE = '2026-12-16T16:51:29.000Z';
+    var _LERMAIS_PROS_DIMS = [
+      { k: 'expressao', nome: 'Express\u00e3o e volume', niveis: [
+        'L\u00ea sem express\u00e3o; voz baixa e mon\u00f3tona; aten\u00e7\u00e3o s\u00f3 em decodificar as palavras.',
+        'Alguma express\u00e3o em partes do texto; ainda voz baixa; foco ainda em pronunciar as palavras.',
+        'Faz o texto soar como fala natural na maior parte; \u00e0s vezes volta a ler sem express\u00e3o; volume adequado.',
+        'L\u00ea com boa express\u00e3o em todo o texto; varia express\u00e3o e volume conforme o sentido.'] },
+      { k: 'fraseado', nome: 'Fraseado (pontua\u00e7\u00e3o, \u00eanfase e entona\u00e7\u00e3o)', niveis: [
+        'Voz mon\u00f3tona, sem no\u00e7\u00e3o de limites; l\u00ea palavra por palavra.',
+        'Grupos de 2 a 3 palavras, leitura picada; \u00eanfase e entona\u00e7\u00e3o n\u00e3o marcam o fim das frases.',
+        'Mistura de leitura corrida, pausas no meio da frase e alguma leitura picada; \u00eanfase e entona\u00e7\u00e3o razo\u00e1veis.',
+        'Bom fraseado, em unidades de ora\u00e7\u00e3o e de frase, com aten\u00e7\u00e3o \u00e0 express\u00e3o.'] },
+      { k: 'fluidez', nome: 'Fluidez (hesita\u00e7\u00f5es e dificuldades)', niveis: [
+        'Muitas hesita\u00e7\u00f5es, falsos in\u00edcios, repeti\u00e7\u00f5es e pausas para decifrar palavras.',
+        'V\u00e1rias interrup\u00e7\u00f5es por dificuldade com palavras ou estruturas.',
+        'L\u00ea com suavidade, com algumas interrup\u00e7\u00f5es resolvidas r\u00e1pido, em geral por autocorre\u00e7\u00e3o.',
+        'Em geral suave; poucas interrup\u00e7\u00f5es por dificuldade com palavras.'] },
+      { k: 'ritmo', nome: 'Ritmo', niveis: [
+        'Lento e laborioso.',
+        'Moderadamente lento, ou alterna trechos lentos e apressados.',
+        'Ritmo misto: parte lenta, parte de conversa.',
+        'Ritmo de conversa durante todo o texto; nem apressado nem lento.'] }
+    ];
+    function _lermaisEhResultado(r) { var d = (r && r.data) || {}; return String(d.escala || '').toUpperCase() === 'LERMAIS'; }
+    function _lermaisProsPendente(r) {
+      if (!_lermaisEhResultado(r)) return false;
+      var d = r.data || {};
+      if (d.prosodia) return false;
+      var t = Date.parse(r.date || d.data || '');
+      return !isNaN(t) && t >= Date.parse(LERMAIS_PROSODIA_DESDE);
+    }
+    // Botao ao lado do PDF (so aparece nas linhas do LERMAIS; nas outras escalas devolve vazio).
+    function _lermaisProsBtn(r, idx) {
+      if (!_lermaisEhResultado(r)) return '';
+      var p = (r.data || {}).prosodia, txt, css;
+      if (p && p.status === 'avaliada') { txt = 'Pros\u00f3dia ' + p.total + '/16'; css = 'background:#2e7d32;'; }
+      else if (p && p.status === 'nao_avaliavel') { txt = 'Pros\u00f3dia: n\u00e3o avaliada'; css = 'background:#757575;'; }
+      else if (_lermaisProsPendente(r)) { txt = '\u26a0 Avaliar pros\u00f3dia'; css = 'background:#c62828;'; }
+      else { txt = 'Avaliar pros\u00f3dia'; css = 'background:#607d8b;'; }
+      return ' <button class="btn" style="padding:3px 8px;font-size:11px;color:#fff;margin-left:4px;' + css + '" onclick="avaliarProsodiaLermais(' + idx + ')">' + txt + '</button>';
+    }
+    // Bloqueia o PDF do LERMAIS enquanto a prosodia estiver pendente (so resultados novos) e abre a janela de avaliacao.
+    function _lermaisBloqueiaPDF(r) {
+      if (!_lermaisProsPendente(r)) return false;
+      alert('Antes de gerar o PDF, avalie a pros\u00f3dia desta leitura do LERMAIS (\u00e9 obrigat\u00f3rio nas aplica\u00e7\u00f5es novas).');
+      var i = _escalasResultCache.indexOf(r);
+      if (i >= 0) { avaliarProsodiaLermais(i); }
+      return true;
+    }
+    // Busca o audio da leitura (o nome do arquivo no S3 e o proprio codigo do resultado). Devolve uma URL tocavel ou ''.
+    async function _lermaisCarregarAudio(sid) {
+      var exts = ['webm', 'mp4', 'ogg'];
+      for (var i = 0; i < exts.length; i++) {
+        try {
+          var resp = await fetch(API_URL + '/get-audio?key=' + encodeURIComponent('tflod/' + sid + '.' + exts[i]));
+          if (!resp.ok) { continue; }
+          var j = await resp.json();
+          if (!j || !j.audioBase64) { continue; }
+          var bin = atob(j.audioBase64), arr = new Uint8Array(bin.length);
+          for (var k = 0; k < bin.length; k++) { arr[k] = bin.charCodeAt(k); }
+          return URL.createObjectURL(new Blob([arr], { type: j.contentType || ('audio/' + exts[i]) }));
+        } catch (e) {}
+      }
+      return '';
+    }
+    function _lermaisEl(tag, txt, css) { var e = document.createElement(tag); if (txt != null) { e.textContent = txt; } if (css) { e.style.cssText = css; } return e; }
+    async function avaliarProsodiaLermais(idx) {
+      var r = _escalasResultCache[idx];
+      if (!r) { return; }
+      var d = r.data || {}, ant = d.prosodia || null;
+      var sid = String(r.sessionId || '').replace(/[^A-Za-z0-9_-]/g, '');
+      var velho = document.getElementById('lermaisProsModal'); if (velho) { velho.remove(); }
+      var ov = _lermaisEl('div', null, 'position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,.55);z-index:99999;overflow:auto;padding:14px;');
+      ov.id = 'lermaisProsModal';
+      var box = _lermaisEl('div', null, 'max-width:660px;margin:0 auto;background:#fff;border-radius:12px;padding:18px;');
+      ov.appendChild(box);
+      box.appendChild(_lermaisEl('h3', 'Avaliar pros\u00f3dia \u2014 LERMAIS', 'margin:0 0 4px;color:#3949ab;'));
+      var quando = r.date ? new Date(r.date).toLocaleString('pt-BR') : '';
+      box.appendChild(_lermaisEl('div', (d.paciente || '') + (quando ? ' \u2022 ' + quando : ''), 'font-size:12px;color:#607d8b;margin-bottom:10px;'));
+      box.appendChild(_lermaisEl('div', 'Ou\u00e7a a leitura e d\u00ea uma nota de 1 a 4 em cada item. Entona\u00e7\u00e3o \u00e9 a melodia da voz: o tom que sobe e desce acompanhando a pontua\u00e7\u00e3o e o sentido.', 'font-size:12px;color:#455a64;margin-bottom:10px;'));
+      var areaAudio = _lermaisEl('div', 'Carregando \u00e1udio...', 'margin-bottom:10px;font-size:12px;color:#777;');
+      box.appendChild(areaAudio);
+      var temAudio = false;
+      var chkLabel = _lermaisEl('label', null, 'display:none;font-size:12px;margin-bottom:10px;');
+      var chkVivo = document.createElement('input'); chkVivo.type = 'checkbox';
+      chkLabel.appendChild(chkVivo); chkLabel.appendChild(document.createTextNode(' Acompanhei esta leitura ao vivo (n\u00e3o h\u00e1 \u00e1udio guardado)'));
+      box.appendChild(chkLabel);
+      var totalEl = _lermaisEl('div', 'Total: \u2014 / 16', 'font-weight:bold;margin:10px 0;color:#3949ab;');
+      function atualizarTotal() {
+        var tot = 0, n = 0;
+        _LERMAIS_PROS_DIMS.forEach(function (dm) { var c = box.querySelector('input[name="pros_' + dm.k + '"]:checked'); if (c) { tot += parseInt(c.value, 10); n++; } });
+        totalEl.textContent = n === 4 ? ('Total: ' + tot + ' / 16 \u2014 refer\u00eancia provis\u00f3ria: 10 ou mais indica bom progresso (escala para escolares, em ingl\u00eas)') : ('Total: ' + n + ' de 4 itens marcados');
+      }
+      _LERMAIS_PROS_DIMS.forEach(function (dm) {
+        var bloco = _lermaisEl('div', null, 'border:1px solid #cfd8dc;border-radius:8px;padding:8px 10px;margin:8px 0;');
+        bloco.appendChild(_lermaisEl('div', dm.nome, 'font-weight:bold;font-size:13px;margin-bottom:4px;'));
+        dm.niveis.forEach(function (txt, i) {
+          var lb = _lermaisEl('label', null, 'display:flex;gap:6px;align-items:flex-start;font-size:12px;margin:3px 0;cursor:pointer;');
+          var rd = document.createElement('input'); rd.type = 'radio'; rd.name = 'pros_' + dm.k; rd.value = String(i + 1);
+          if (ant && ant.notas && ant.notas[dm.k] === i + 1) { rd.checked = true; }
+          rd.onchange = atualizarTotal;
+          lb.appendChild(rd); lb.appendChild(_lermaisEl('span', (i + 1) + ' \u2014 ' + txt, null));
+          bloco.appendChild(lb);
+        });
+        box.appendChild(bloco);
+      });
+      box.appendChild(totalEl);
+      var linha = _lermaisEl('div', null, 'display:flex;flex-wrap:wrap;gap:8px;margin-top:6px;');
+      var bSalvar = _lermaisEl('button', 'Salvar avalia\u00e7\u00e3o', 'padding:9px 16px;border:none;border-radius:8px;background:#2e7d32;color:#fff;font-weight:bold;cursor:pointer;');
+      var bNao = _lermaisEl('button', 'N\u00e3o foi poss\u00edvel avaliar', 'padding:9px 16px;border:none;border-radius:8px;background:#757575;color:#fff;cursor:pointer;');
+      var bFechar = _lermaisEl('button', 'Fechar', 'padding:9px 16px;border:1px solid #bbb;border-radius:8px;background:#fff;color:#333;cursor:pointer;');
+      linha.appendChild(bSalvar); linha.appendChild(bNao); linha.appendChild(bFechar); box.appendChild(linha);
+      function fechar() { var u = box.querySelector('audio'); if (u && u.src) { try { URL.revokeObjectURL(u.src); } catch (e) {} } ov.remove(); }
+      bFechar.onclick = fechar;
+      async function enviar(corpo) {
+        corpo.email = currentUser; corpo.sessionId = r.sessionId;
+        try {
+          var resp = await fetch(API_URL + '/lermais-prosodia', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corpo) });
+          var j = await resp.json();
+          if (!resp.ok || !j.ok) { alert('N\u00e3o consegui salvar agora' + (j && j.error ? ' (' + j.error + ')' : '') + '. Tente de novo.'); return; }
+        } catch (e) { alert('Erro de conex\u00e3o. Tente de novo.'); return; }
+        fechar();
+        loadEscalasResults({ 'LERMAIS': true });
+      }
+      bSalvar.onclick = function () {
+        var notas = {}, falta = false;
+        _LERMAIS_PROS_DIMS.forEach(function (dm) { var c = box.querySelector('input[name="pros_' + dm.k + '"]:checked'); if (c) { notas[dm.k] = parseInt(c.value, 10); } else { falta = true; } });
+        if (falta) { alert('Marque uma nota de 1 a 4 em cada um dos 4 itens.'); return; }
+        if (!temAudio && !chkVivo.checked) { alert('Sem \u00e1udio guardado, s\u00f3 d\u00e1 para avaliar se voc\u00ea acompanhou a leitura ao vivo. Marque a caixa, ou use "N\u00e3o foi poss\u00edvel avaliar".'); return; }
+        enviar({ notas: notas, origem: temAudio ? 'audio' : 'ao_vivo' });
+      };
+      bNao.onclick = function () {
+        var m = prompt('Por que n\u00e3o foi poss\u00edvel avaliar? (ex.: leitura feita em casa, sem \u00e1udio)');
+        if (m === null) { return; }
+        if (!m.trim()) { alert('Escreva o motivo para registrar.'); return; }
+        enviar({ naoAvaliavel: true, motivo: m.trim() });
+      };
+      document.body.appendChild(ov);
+      atualizarTotal();
+      // audio: so existe para leituras gravadas (Android). No computador a leitura e reconhecida ao vivo, sem gravar.
+      var gravada = String(d.capturaModo || '').indexOf('gravacao') === 0;
+      var url = gravada && sid ? await _lermaisCarregarAudio(sid) : '';
+      areaAudio.textContent = '';
+      if (url) {
+        temAudio = true;
+        var au = document.createElement('audio'); au.controls = true; au.src = url; au.style.cssText = 'width:100%;';
+        areaAudio.appendChild(au);
+      } else {
+        areaAudio.textContent = gravada ? '\u00c1udio desta leitura n\u00e3o encontrado.' : 'Esta leitura foi feita com reconhecimento de voz no computador, sem grava\u00e7\u00e3o de \u00e1udio.';
+        chkLabel.style.display = 'block';
+      }
+    }
+
     function gerarPDFEscala(idx) {
       function sanitize(s){if(!s)return '';s=String(s);return s.replace(/[\u2600-\u27BF\uD800-\uDFFF\uFE00-\uFE0F\u200D]/g,'').replace(/[^\x20-\x7E\xA0-\xFF\u0100-\u024F]/g,'').trim();}
       try {
       var r = _escalasResultCache[idx];
       if (!r) return;
+      if (typeof _lermaisBloqueiaPDF === 'function' && _lermaisBloqueiaPDF(r)) return;
       var dd=(r.data||{}); if(dd.pdfBase64 && dd.pdfBase64.length > 100){var ts=new Date();var tsStr=ts.getFullYear()+String(ts.getMonth()+1).padStart(2,'0')+String(ts.getDate()).padStart(2,'0')+String(ts.getHours()).padStart(2,'0')+String(ts.getMinutes()).padStart(2,'0');var a=document.createElement('a');a.href=dd.pdfBase64;a.download=(dd.escala||'Escala').replace(/[\s\/]+/g,'_')+'_'+(dd.paciente||'').replace(/\s+/g,'_')+'_'+tsStr+'.pdf';document.body.appendChild(a);a.click();document.body.removeChild(a);return;}
       var d = r.data || {}; if(d.classificacao)d.classificacao=sanitize(d.classificacao); if(d.resultadoHTML)d.resultadoHTML=sanitize(d.resultadoHTML); if(d.paciente)d.paciente=sanitize(d.paciente);
       // SRS-2: gerar o PDF no visual novo (igual ao Comparativo), com 1 respondente. So desvia
