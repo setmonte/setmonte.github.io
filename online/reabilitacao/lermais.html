@@ -224,7 +224,7 @@ body.tema-neutro{background:linear-gradient(135deg,#e8f5e9 0%,#c8e6c9 50%,#e8f5e
             <div class="metricas-resumo" id="metricasResumo">
                 <div class="metrica-card"><div class="valor" id="mPPM">0</div><div class="rotulo">Palavras/min</div></div>
                 <div class="metrica-card"><div class="valor" id="mPrecisao">0%</div><div class="rotulo">Precis&#227;o</div></div>
-                <div class="metrica-card"><div class="valor" id="mFluencia">0</div><div class="rotulo">Flu&#234;ncia</div></div>
+                <div class="metrica-card"><div class="valor" id="mFluencia">n/d</div><div class="rotulo">Flu&#234;ncia</div></div>
                 <div class="metrica-card"><div class="valor" id="mProgresso">0%</div><div class="rotulo">Progresso</div></div>
             </div>
         </div>
@@ -278,6 +278,23 @@ body.tema-neutro{background:linear-gradient(135deg,#e8f5e9 0%,#c8e6c9 50%,#e8f5e
 <script>
 // ===== VARIAVEIS GLOBAIS =====
 var _sessionInfo = null;
+// ===== MEDIDA v2 (16/12/2026) =====
+// (a) Cada leitura da mesma aplicacao (mesma pagina aberta) ganha o seu proprio registro: a 1a usa o codigo do link, as
+//     seguintes usam <codigo>-r2, -r3... Antes todas usavam o mesmo codigo e cada leitura apagava a anterior (resultado e audio).
+// (b) Palavras de 1 letra (a, o, e, e) nao podem ser ouvidas pelo reconhecimento de voz; deixam de contar como erro.
+// (c) Fluencia por pausas nao e medida no computador (media o ritmo de entrega do Chrome, nao pausas reais): fica "nao medida".
+// Cada resultado novo grava versaoMedida, aplicacaoId (codigo do link) e leituraN para nunca misturar medidas diferentes.
+var VERSAO_MEDIDA_LERMAIS = 'v2-2026-12-16';
+var _resultadosSalvosLermais = 0, _idUltimoResultadoLermais = '';
+function _idLeituraAtualLermais() {
+    var base = (_sessionInfo && _sessionInfo.sessionId) ? _sessionInfo.sessionId : '';
+    if (!base) { return ''; }
+    return _resultadosSalvosLermais === 0 ? base : (base + '-r' + (_resultadosSalvosLermais + 1));
+}
+function _metaLeituraLermais() {
+    return { versaoMedida: VERSAO_MEDIDA_LERMAIS, aplicacaoId: (_sessionInfo && _sessionInfo.sessionId) ? _sessionInfo.sessionId : '', leituraN: _resultadosSalvosLermais + 1 };
+}
+function _ehPalavraCurtaLermais(p) { return normalizarTexto(String(p || '')).length < 2; }
 var _API_URL = 'https://ccdzxqdclufzryxzgtvq7t5wsi0javug.lambda-url.sa-east-1.on.aws';
 var recognition = null;
 var isListening = false;
@@ -549,7 +566,7 @@ async function _finalizarGravacao() {
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
                     audioBase64: audioBase64,
-                    sessionId: (_sessionInfo && _sessionInfo.sessionId) ? _sessionInfo.sessionId : '',
+                    sessionId: _idLeituraAtualLermais(),
                     mimeType: _recMime || 'audio/webm'
                 })
             });
@@ -1209,12 +1226,16 @@ function processarFala(transcript) {
         if (encontrouEm >= 0) {
             // Contar palavras intermediarias como erro (puladas)
             for (var k = 0; k < encontrouEm; k++) {
-                palavrasIncorretas++;
+                // Palavra de 1 letra (a, o, e): o reconhecimento a descarta, entao pula-la nao e erro de leitura (medida v2).
+                if (_ehPalavraCurtaLermais(palavrasTexto[palavraAtualIdx])) { palavrasCorretas++; } else { palavrasIncorretas++; }
                 palavraAtualIdx++;
             }
             // Contar a palavra encontrada como correta
             palavrasCorretas++;
             palavraAtualIdx++;
+            // Se so restam palavras de 1 letra no fim do texto, ninguem as "ouve": conta como lidas e conclui.
+            var _restoCurto = palavrasTexto.slice(palavraAtualIdx);
+            if (_restoCurto.length > 0 && _restoCurto.every(_ehPalavraCurtaLermais)) { palavrasCorretas += _restoCurto.length; palavraAtualIdx = palavrasTexto.length; }
 
             // A leitura esta acontecendo: limpa qualquer aviso (ex.: o alerta de 10s
             // "Nenhuma palavra detectada") e volta ao estado normal "Escutando...".
@@ -1280,11 +1301,10 @@ function atualizarMetricas() {
     var tempoDecorrido = (Date.now() - inicioLeitura) / 60000;
     var ppm = tempoDecorrido > 0 ? Math.round(palavraAtualIdx / tempoDecorrido) : 0;
     var precisao = palavraAtualIdx > 0 ? Math.round((palavrasCorretas / palavraAtualIdx) * 100) : 0;
-    var fluencia = Math.max(0, 10 - pausasLongas); // Score 0-10
 
     document.getElementById('mPPM').textContent = ppm;
     document.getElementById('mPrecisao').textContent = precisao + '%';
-    document.getElementById('mFluencia').textContent = fluencia + '/10';
+    document.getElementById('mFluencia').textContent = 'n/d';
 }
 // ===== VERIFICACAO DE MICROFONE =====
 var _micStream = null;
@@ -1471,11 +1491,11 @@ function finalizarLeitura() {
     var tempoMin = tempoTotal / 60;
     var ppmFinal = tempoMin > 0 ? Math.round(palavraAtualIdx / tempoMin) : 0;
     var precisaoFinal = palavraAtualIdx > 0 ? Math.round((palavrasCorretas / palavraAtualIdx) * 100) : 0;
-    var fluenciaFinal = Math.max(0, 10 - pausasLongas);
+    var fluenciaFinal = null; // medida v2: fluencia por pausas NAO e medida no computador (ver comentario no topo)
     var completude = Math.round((palavraAtualIdx / palavrasTexto.length) * 100);
-    // Indice LERMAIS: media ponderada (velocidade 30% + precisao 40% + fluencia 30%)
+    // Indice LERMAIS sem fluencia (igual ao modo gravacao): ~43% velocidade + ~57% precisao
     var velNorm = Math.min(100, (ppmFinal / 150) * 100); // normaliza para 150 PPM = 100%
-    var indiceLermais = Math.round((velNorm * 0.3) + (precisaoFinal * 0.4) + (fluenciaFinal * 10 * 0.3));
+    var indiceLermais = Math.round((velNorm * 0.43) + (precisaoFinal * 0.57));
 
     var resultado = {
         data: new Date().toISOString(),
@@ -1497,7 +1517,7 @@ function finalizarLeitura() {
         precisao: precisaoFinal,
         fluencia: fluenciaFinal,
         completude: completude,
-        pausasLongas: pausasLongas,
+        pausasLongas: null,             // nao medido no computador (medida v2)
         tempoSegundos: Math.round(tempoTotal),
         indiceLermais: indiceLermais,
         graficoData: graficoData
@@ -1556,7 +1576,7 @@ function exibirResultados(r) {
     html += '<div style="text-align:center;padding:15px;background:' + (r.indiceLermais >= 50 ? '#e8f5e9' : '#fff3e0') + ';border-radius:10px;margin-bottom:15px;">';
     html += '<p style="font-size:1.5em;font-weight:bold;color:' + corClass + ';">' + r.indiceLermais + '/100</p>';
     html += '<p style="font-size:1.1em;color:' + corClass + ';">' + classificacao + '</p>';
-    html += '<p style="font-size:0.8em;color:#777;margin-top:5px;">Indice LERMAIS (velocidade 30% + precisao 40% + fluencia 30%)</p>';
+    html += '<p style="font-size:0.8em;color:#777;margin-top:5px;">Indice LERMAIS (' + ((r.fluencia === null || r.fluencia === undefined) ? 'velocidade 43% + precisao 57%' : 'velocidade 30% + precisao 40% + fluencia 30%') + ')</p>';
     html += '</div>';
 
     html += '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:15px 0;">';
@@ -1589,7 +1609,7 @@ function exibirResultados(r) {
     html += '<p><strong>Pausas longas (>3s):</strong> ' + _pausasTxt + '</p>';
     html += '</div>';
     html += '<div style="background:#e3f2fd;padding:12px;border-radius:8px;margin-top:12px;font-size:0.82em;border-left:3px solid #1565c0;">';
-    html += '<strong>Como interpretar:</strong> O Indice LERMAIS (0-100) combina Velocidade (30%) + Precisao (40%) + Fluencia (30%). ';
+    html += '<strong>Como interpretar:</strong> O Indice LERMAIS (0-100) combina ' + ((r.fluencia === null || r.fluencia === undefined) ? 'Velocidade (43%) + Precisao (57%). ' : 'Velocidade (30%) + Precisao (40%) + Fluencia (30%). ');
     html += 'A precisao tem maior peso porque ler corretamente e mais importante que ler rapido. ';
     html += 'Meta: 65+ pontos. Se PPM e Precisao = 0, o microfone nao captou a voz (repita a sessao).';
     html += '</div>';
@@ -1603,6 +1623,7 @@ function exibirResultados(r) {
         escala: 'LERMAIS',
         tipo: 'lermais',
         paciente: r.nome,
+        versaoMedida: _metaLeituraLermais().versaoMedida, aplicacaoId: _metaLeituraLermais().aplicacaoId, leituraN: _metaLeituraLermais().leituraN,
         escore: r.indiceLermais,
         classificacao: classificacao,
         nivelDificuldade: r.nivelDificuldade || 0,
@@ -1724,7 +1745,7 @@ function toggleHistorico() {
         html += '<td>' + nivelStr + '</td>';
         html += '<td>' + (s.ppm || 0) + '</td>';
         html += '<td>' + (s.precisao || 0) + '%</td>';
-        html += '<td>' + (s.fluencia || 0) + '/10</td>';
+        html += '<td>' + ((s.fluencia === null || s.fluencia === undefined) ? 'n/d' : (s.fluencia + '/10')) + '</td>';
         html += '<td style="font-weight:bold;color:' + corIdx + ';">' + (s.indiceLermais || 0) + '</td>';
         html += '</tr>';
     }
@@ -1753,6 +1774,7 @@ function salvarNaAPI(resultado) {
         escala: 'LERMAIS',
         idPaciente: document.getElementById('idPaciente') ? document.getElementById('idPaciente').value : '',
         paciente: resultado.nome || '',
+        versaoMedida: _metaLeituraLermais().versaoMedida, aplicacaoId: _metaLeituraLermais().aplicacaoId, leituraN: _metaLeituraLermais().leituraN,
         escore: indice,
         classificacao: classificacao,
         dominios: _montarDominiosLermais(resultado),
@@ -1772,7 +1794,10 @@ function salvarNaAPI(resultado) {
     };
     var body = {};
     if (_sessionInfo && _sessionInfo.sessionId) {
-        body = { sessionId: _sessionInfo.sessionId, email: _sessionInfo.email || '', data: payload };
+        // Cada leitura grava no PROPRIO registro (1a = codigo do link; seguintes = -r2, -r3...) para uma nao apagar a outra.
+        _idUltimoResultadoLermais = _idLeituraAtualLermais();
+        _resultadosSalvosLermais++;
+        body = { sessionId: _idUltimoResultadoLermais, email: _sessionInfo.email || '', data: payload };
     } else if (_sessionInfo && _sessionInfo.email) {
         body = { email: _sessionInfo.email, data: payload };
     } else {
@@ -1927,7 +1952,7 @@ async function _enviarResultadosPainel() {
     if (btn) { btn.disabled = true; btn.textContent = 'Enviando...'; btn.style.opacity = '0.7'; }
     var body = {};
     if (_sessionInfo && _sessionInfo.sessionId) {
-        body = { sessionId: _sessionInfo.sessionId, email: _sessionInfo.email || '', data: dados, originalSessionId: _sessionInfo.sessionId };
+        body = { sessionId: _idUltimoResultadoLermais || _sessionInfo.sessionId, email: _sessionInfo.email || '', data: dados, originalSessionId: _sessionInfo.sessionId };
     } else {
         var email = _sessionInfo ? (_sessionInfo.email || '') : '';
         body = { email: email, data: dados, tipo: 'lermais' };
@@ -1952,6 +1977,7 @@ async function _enviarResultadosPainel() {
             try { result = await resp.json(); } catch(eJson) { result = {}; }
             if (result.ok || resp.ok) {
                 _sucesso = true;
+                _lermaisCreditoOk = false; // o credito desta aplicacao termina no envio ao profissional
                 // Mensagem no lugar dos botoes (reforco, fica no corpo da pagina)
                 var container = document.getElementById('botoesArea');
                 if (container) container.innerHTML = '<div style="background:#c8e6c9;border:2px solid #2e7d32;border-radius:10px;padding:20px;text-align:center;"><p style="font-size:1.3em;color:#2e7d32;font-weight:bold;">Resultados enviados com sucesso!</p><p style="color:#555;margin-top:8px;">O profissional ja pode visualizar seus resultados no painel.</p></div>';
