@@ -1477,6 +1477,10 @@
   };
 
   // Registros silenciosos (nunca atrapalham a conversa)
+  // Pergunta que as regras nao entenderam e foi para a IA (so para aperfeicoar as regras; some em 60 dias). Silencioso.
+  R.registrarPerguntaIA = function (d) {
+    return R.postar('/lauana-registrar', { tipo: 'perguntaia', rid: rid(), texto: String(d.texto || '').slice(0, 200), resposta: String(d.resposta || '').slice(0, 300), desfecho: d.desfecho || 'nao_sei', tela: d.tela || 'home', idioma: d.idioma || 'pt', emailPainel: (d.tela === 'painel' ? String(d.emailPainel || '') : ''), website: '' }, 2).catch(function () { return { ok: false }; });
+  };
   R.registrarSilencioso = function (r, texto, E, tela) {
     var envios = [];
     function e(corpo) { envios.push(R.postar('/lauana-registrar', corpo, 2).catch(function () { return { ok: false }; })); }
@@ -4540,11 +4544,31 @@
     // Qualquer falha cai de volta na resposta das regras (r), sem avisar erro.
     if (IA && L.vaiConsultarIA(r, MODO)) {
       ocupado = true; var dig = addMsg('Lauana est\u00e1 digitando...', 'bot dig');
-      L.refinar(r, textoPt, E, MODO).then(function (r2) { ocupado = false; tirarDig(dig); entregar(r2 || r); },
+      L.refinar(r, textoPt, E, MODO).then(function (r2) { ocupado = false; tirarDig(dig); registrarPerguntaIA(r, r2, textoPt); entregar(r2 || r); },
                                           function () { ocupado = false; tirarDig(dig); entregar(r); });
       return;
     }
     entregar(r);
+  }
+  // FILTRO DE TESTE: abrir o site com ?lauana_teste=1 liga o modo teste neste navegador (nada e registrado);
+  // ?lauana_teste=0 desliga. Alem disso o servidor ignora os e-mails do administrador.
+  function modoTeste() {
+    try {
+      var q = /[?&]lauana_teste=([01])/.exec(window.location.search || '');
+      if (q) { if (q[1] === '1') { window.localStorage.setItem('lauana_teste', '1'); } else { window.localStorage.removeItem('lauana_teste'); } }
+      return window.localStorage.getItem('lauana_teste') === '1';
+    } catch (e) { return false; }
+  }
+  modoTeste();
+  // Guarda a pergunta que foi para a IA (para aperfeicoar as regras). Nunca atrapalha a conversa.
+  function registrarPerguntaIA(r, r2, textoPt) {
+    try {
+      if (!GRAVAR || !r || !r.sem || r.precisaGenero || MODO === 'paciente') { return; }
+      if (r2 && r2.id === 'ia-crise') { return; }
+      if (modoTeste()) { return; }
+      var respondeu = !!(r2 && r2.id === 'ia');
+      L.rede.registrarPerguntaIA({ texto: textoPt, resposta: respondeu ? String((r2.msgs && r2.msgs[0]) || '') : '', desfecho: respondeu ? 'respondeu' : 'nao_sei', tela: MODO, idioma: E.idioma || 'pt', emailPainel: emailAtual() });
+    } catch (e) {}
   }
   // So diz "recebi" depois que o servidor confirmou (ate 3 tentativas). Se falhar, avisa e guarda o texto.
   function gravar(pedido) {
