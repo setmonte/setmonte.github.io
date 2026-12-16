@@ -14808,13 +14808,19 @@ function _trmvIR(d){var r1=(d.reconhecimento1||{}).acertos,r2=(d.reconhecimento2
         // Montar resumo dos testes/escalas para o prompt (funcao central universal).
         // A anamnese e tratada separadamente (texto clinico), entao a excluimos daqui.
         var resumo = '';
+        // LERMAIS: as leituras da MESMA aplicacao viram UMA linha (evolucao do conjunto), nao leituras soltas.
+        var _lerAg = (typeof _lermaisAgrupar === 'function') ? _lermaisAgrupar(todos) : { ordem: [], grupos: {} };
+        var _lerEmGrupo = {}, _temLerApl = false;
+        _lerAg.ordem.forEach(function(k) { if (_lerAg.grupos[k].length >= 2) { _lerAg.grupos[k].forEach(function(x) { _lerEmGrupo[x.sessionId] = true; }); } });
         todos.forEach(function(r) {
           var d = r.data || {};
+          if (_lerEmGrupo[r.sessionId]) return;
           if (r.tipo === 'escala' && d.escala && String(d.escala).toUpperCase().indexOf('ANAMNESE') >= 0) return;
           var date = r.date ? new Date(r.date).toLocaleDateString('pt-BR') : '-';
           var res = _smartResumirResultado(r);
           resumo += '- ' + date + ' | ' + res.rotulo + ': ' + res.detalhe + '\n';
         });
+        _lerAg.ordem.forEach(function(k) { var g = _lerAg.grupos[k]; if (g.length >= 2 && typeof _lermaisResumoAplicacaoSmart === 'function') { _temLerApl = true; resumo += _lermaisResumoAplicacaoSmart(g) + '\n'; } });
         // Extrair anamnese (crua, para a IA interpretar clinicamente)
         var anam = _smartExtrairAnamnese(todos);
         // Montar prompt para IA
@@ -14827,6 +14833,7 @@ function _trmvIR(d){var r1=(d.reconhecimento1||{}).acertos,r2=(d.reconhecimento2
           prompt += '\n';
         }
         prompt += 'Resultados dos testes e escalas aplicados:\n' + resumo + '\n';
+        if (_temLerApl) prompt += 'Nos resultados do LERMAIS, cada linha resume UMA aplicacao com varias leituras seguidas (textos padronizados): use a tendencia do conjunto (evolucao, estavel ou involucao) para propor a meta, e nao uma leitura isolada.\n';
         prompt += 'Para cada meta, responda SOMENTE em JSON valido, sem texto adicional, no seguinte formato:\n';
         prompt += '{"metas": [{"numero": 1, "titulo": "Titulo curto da meta", "instrumento": "Instrumento relacionado", "descricao": "Frase completa no formato SMART: O que, quem, quanto, em quanto tempo.", "especifica": "O que exatamente sera trabalhado", "mensuravel": "Como sera medido (instrumento e criterio)", "alcancavel": "Por que e realista para este paciente", "relevante": "Impacto funcional na vida do paciente", "temporal": "Prazo e frequencia das sessoes", "status": "reabilitacao"}]}\n';
         prompt += 'O campo status pode ser: "reabilitacao" (funcao deficitaria), "manutencao" (funcao preservada a manter) ou "monitoramento" (acompanhar evolucao).\n';
@@ -19620,6 +19627,7 @@ function _trmvIR(d){var r1=(d.reconhecimento1||{}).acertos,r2=(d.reconhecimento2
             // Corpo do grupo: quadro de links pendentes (carregado ao abrir) + tabela de resultados. Comeca escondido.
             html += '<div id="' + corpoId + '" style="display:' + (_grupoAberto ? 'block' : 'none') + ';padding:8px;">';
             html += '<div id="' + pendId + '"' + (_grupoAberto ? ' data-carregado="1"' : '') + '></div>';
+            if (chaveGrupo === 'LERMAIS' && typeof _lermaisEvolucaoHtml === 'function') { html += _lermaisEvolucaoHtml(resultados); }
             if (resultados.length > 0) {
               html += '<table class="results-table"><tr><th></th><th>Data</th><th>Paciente</th><th>ID</th><th>Escore</th><th>Classificacao</th><th>PDF</th></tr>';
               resultados.forEach(function(r) {
@@ -20609,6 +20617,110 @@ function _trmvIR(d){var r1=(d.reconhecimento1||{}).acertos,r2=(d.reconhecimento2
         areaAudio.textContent = gravada ? '\u00c1udio desta leitura n\u00e3o encontrado.' : 'Esta leitura foi feita com reconhecimento de voz no computador, sem grava\u00e7\u00e3o de \u00e1udio.';
         chkLabel.style.display = 'block';
       }
+    }
+
+    // ===== LERMAIS: EVOLUCAO DENTRO DE UMA APLICACAO (16/12/2026) =====
+    // Uma aplicacao = leituras feitas com a pagina aberta (do Iniciar ate enviar/fechar), mesmo aplicacaoId.
+    // A conta abaixo e a MESMA da Lambda (/lermais-evolucao), que e a fonte oficial e guarda o resultado na 1a leitura.
+    // Aqui ela so serve para mostrar os numeros antes da analise e para o SMART (quando ainda nao ha analise guardada).
+    function _lermaisMedidasLeituraP(d) {
+      d = d || {}; var dom = d.dominios || {}, det = d.detalhes || {};
+      function num(v) { if (v === null || v === undefined || v === '') return null; var n = Number(v); return isFinite(n) ? n : null; }
+      function pega(nomeDom, campo) { var x = dom[nomeDom] ? num(dom[nomeDom].pontuacao) : null; if (x != null) return x; var y = num(d[campo]); return y != null ? y : num(det[campo]); }
+      function doisLados(campo) { var a = num(det[campo]); return a != null ? a : num(d[campo]); }
+      var ppm = pega('Velocidade (PPM)', 'ppm'), prec = pega('Precisao', 'precisao'), comp = pega('Completude', 'completude');
+      var pr = d.prosodia && d.prosodia.status === 'avaliada' ? num(d.prosodia.total) : null;
+      return { leituraN: num(d.leituraN), ppm: ppm, wcpm: (ppm != null && prec != null) ? Math.round(ppm * prec / 100) : null, precisao: prec, completude: comp,
+        palavrasTexto: doisLados('totalPalavras'), palavrasLidas: doisLados('palavrasLidas'), palavrasCorretas: doisLados('corretas'), tempoSegundos: doisLados('tempoSegundos'), prosodia: pr };
+    }
+    function _lermaisEvoCalcP(leituras) {
+      var ms = leituras.map(_lermaisMedidasLeituraP), medidas = {};
+      [['wcpm', 'rel'], ['ppm', 'rel'], ['precisao', 'pts'], ['completude', 'pts']].forEach(function (par) {
+        var k = par[0], tipo = par[1], vals = ms.map(function (m) { return m[k]; }).filter(function (v) { return v != null; });
+        if (vals.length < 2) { medidas[k] = null; return; }
+        var pri = vals[0], ult = vals[vals.length - 1], media = Math.round(vals.reduce(function (a, b) { return a + b; }, 0) / vals.length * 10) / 10, variacao, cls;
+        if (tipo === 'rel') { variacao = pri > 0 ? Math.round((ult - pri) / pri * 100) : (ult > 0 ? 100 : 0); cls = variacao > 10 ? 'evolucao' : (variacao < -10 ? 'involucao' : 'estavel'); }
+        else { variacao = Math.round(ult - pri); cls = variacao >= 10 ? 'evolucao' : (variacao <= -10 ? 'involucao' : 'estavel'); }
+        medidas[k] = { primeira: pri, ultima: ult, media: media, menor: Math.min.apply(null, vals), maior: Math.max.apply(null, vals), variacao: variacao, unidadeVariacao: tipo === 'rel' ? '%' : 'pontos', classificacao: cls };
+      });
+      var prs = ms.map(function (m) { return m.prosodia; }).filter(function (v) { return v != null; });
+      return { leituras: ms.length, porLeitura: ms, medidas: medidas, classificacao: medidas.wcpm ? medidas.wcpm.classificacao : 'indefinida',
+        poucasLeituras: ms.length === 2, prosodiaMedia: prs.length ? Math.round(prs.reduce(function (a, b) { return a + b; }, 0) / prs.length * 10) / 10 : null, prosodiaAvaliadas: prs.length };
+    }
+    // Agrupa os resultados do LERMAIS por aplicacao (so os da medida v2, que tem aplicacaoId), em ordem de leitura.
+    function _lermaisAgrupar(lista) {
+      var grupos = {}, ordem = [];
+      (lista || []).forEach(function (r) {
+        var d = (r && r.data) || {};
+        if (String(d.escala || '').toUpperCase() !== 'LERMAIS' || !d.aplicacaoId) return;
+        var k = String(d.aplicacaoId);
+        if (!grupos[k]) { grupos[k] = []; ordem.push(k); }
+        grupos[k].push(r);
+      });
+      ordem.forEach(function (k) { grupos[k].sort(function (a, b) { return (Number((a.data || {}).leituraN) || 0) - (Number((b.data || {}).leituraN) || 0); }); });
+      return { ordem: ordem, grupos: grupos };
+    }
+    function _lermaisEvoTabela(conta) {
+      var m = conta.medidas || {};
+      var lin = [['Palavras corretas/min', 'wcpm'], ['Velocidade (palavras/min)', 'ppm'], ['Precis\u00e3o (%)', 'precisao'], ['Completude (%)', 'completude']];
+      var nomeCls = { evolucao: 'evolu\u00e7\u00e3o', involucao: 'involu\u00e7\u00e3o', estavel: 'est\u00e1vel' };
+      var h = '<table class="results-table" style="font-size:11px;margin:6px 0;"><tr><th>Medida</th><th>1\u00aa</th><th>\u00daltima</th><th>M\u00e9dia</th><th>Varia\u00e7\u00e3o</th><th>Resultado</th></tr>';
+      lin.forEach(function (l) {
+        var x = m[l[1]]; if (!x) return;
+        h += '<tr><td>' + l[0] + '</td><td>' + x.primeira + '</td><td>' + x.ultima + '</td><td>' + x.media + '</td><td>' + (x.variacao > 0 ? '+' : '') + x.variacao + (x.unidadeVariacao === '%' ? '%' : ' pts') + '</td><td>' + (nomeCls[x.classificacao] || x.classificacao) + '</td></tr>';
+      });
+      if (conta.prosodiaAvaliadas) h += '<tr><td>Pros\u00f3dia (4 a 16)</td><td colspan="5">m\u00e9dia ' + conta.prosodiaMedia + ' em ' + conta.prosodiaAvaliadas + ' leitura(s) avaliada(s)</td></tr>';
+      return h + '</table>';
+    }
+    // Quadro "Evolucao nesta aplicacao" no topo do grupo LERMAIS (so para aplicacoes com 2 leituras ou mais).
+    function _lermaisEvolucaoHtml(resultados) {
+      var ag = _lermaisAgrupar(resultados), html = '';
+      ag.ordem.forEach(function (k) {
+        var g = ag.grupos[k]; if (g.length < 2) return;
+        var d0 = g[0].data || {}, evo = d0.evolucao || null, atual = !!(evo && evo.leituras === g.length);
+        var conta = atual ? evo : _lermaisEvoCalcP(g.map(function (x) { return x.data || {}; }));
+        var cor = conta.classificacao === 'evolucao' ? '#2e7d32' : (conta.classificacao === 'involucao' ? '#c62828' : '#607d8b');
+        var rot = { evolucao: 'Evolu\u00e7\u00e3o', involucao: 'Involu\u00e7\u00e3o', estavel: 'Est\u00e1vel', indefinida: 'Indefinida' }[conta.classificacao] || conta.classificacao;
+        var quando = g[0].date ? new Date(g[0].date).toLocaleString('pt-BR') : '';
+        var kArg = String(k).replace(/[^A-Za-z0-9_-]/g, '');
+        html += '<div style="border:1px solid #c5cae9;border-left:4px solid ' + cor + ';border-radius:8px;padding:8px 10px;margin:6px 0;background:#f8f9ff;">';
+        html += '<div style="font-weight:bold;color:#3949ab;font-size:13px;">Evolu\u00e7\u00e3o nesta aplica\u00e7\u00e3o \u2014 ' + _sanitizeHTML(d0.paciente || '') + ' \u2022 ' + quando + ' \u2022 ' + g.length + ' leituras \u2022 <span style="color:' + cor + ';">' + rot + '</span></div>';
+        html += _lermaisEvoTabela(conta);
+        html += '<div style="font-size:11px;color:#777;">Regra: velocidade e palavras corretas/min variando mais de 10% (para mais ou para menos); precis\u00e3o e completude, 10 pontos. Textos padronizados.</div>';
+        if (conta.poucasLeituras) html += '<div style="font-size:11px;color:#777;">Com s\u00f3 2 leituras, a diferen\u00e7a pode ser varia\u00e7\u00e3o natural.</div>';
+        if (atual && evo.texto) html += '<div style="font-size:12px;color:#37474f;margin:6px 0;white-space:pre-wrap;">' + _sanitizeHTML(evo.texto) + '</div>';
+        else if (atual && evo.semTexto) html += '<div style="font-size:11px;color:#e65100;margin:4px 0;">O texto da interpreta\u00e7\u00e3o n\u00e3o foi gerado desta vez. Os n\u00fameros acima est\u00e3o certos; voc\u00ea pode tentar de novo.</div>';
+        if (evo && !atual) html += '<div style="font-size:11px;color:#e65100;margin:4px 0;">Houve leitura nova depois da \u00faltima an\u00e1lise.</div>';
+        var rot2 = !evo ? 'Analisar evolu\u00e7\u00e3o' : (atual ? 'Refazer an\u00e1lise' : 'Atualizar an\u00e1lise');
+        html += '<button class="btn" style="padding:4px 10px;font-size:11px;background:#3949ab;color:#fff;margin-top:4px;" onclick="analisarEvolucaoLermais(\'' + kArg + '\',' + (atual ? 'true' : 'false') + ',this)">' + rot2 + '</button>';
+        html += '</div>';
+      });
+      return html;
+    }
+    async function analisarEvolucaoLermais(aplId, refazer, btn) {
+      if (refazer && !confirm('Refazer a an\u00e1lise desta aplica\u00e7\u00e3o? (at\u00e9 5 an\u00e1lises por aplica\u00e7\u00e3o)')) return;
+      if (btn) { btn.disabled = true; btn.textContent = 'Analisando...'; }
+      try {
+        var resp = await fetch(API_URL + '/lermais-evolucao', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: currentUser, aplicacaoId: aplId, refazer: !!refazer }) });
+        var j = await resp.json();
+        if (!resp.ok || !j.ok) { alert('N\u00e3o consegui analisar agora' + (j && j.error ? ' (' + j.error + ')' : '') + '.'); if (btn) { btn.disabled = false; btn.textContent = 'Tentar de novo'; } return; }
+      } catch (e) { alert('Erro de conex\u00e3o. Tente de novo.'); if (btn) { btn.disabled = false; btn.textContent = 'Tentar de novo'; } return; }
+      loadEscalasResults({ 'LERMAIS': true });
+    }
+    // Linha do SMART para UMA aplicacao do LERMAIS: usa a analise guardada (se estiver em dia) ou a mesma conta.
+    function _lermaisResumoAplicacaoSmart(grupo) {
+      var base = grupo[0], d0 = base.data || {};
+      var evo = (d0.evolucao && d0.evolucao.leituras === grupo.length) ? d0.evolucao : null;
+      var conta = evo || _lermaisEvoCalcP(grupo.map(function (x) { return x.data || {}; }));
+      var data = base.date ? new Date(base.date).toLocaleDateString('pt-BR') : '-';
+      var m = conta.medidas || {};
+      function parte(rot, k) { var x = m[k]; if (!x) return ''; return rot + ' 1a=' + x.primeira + ', ultima=' + x.ultima + ', media=' + x.media + ' (' + (x.variacao > 0 ? '+' : '') + x.variacao + (x.unidadeVariacao === '%' ? '%' : ' pontos') + ', ' + x.classificacao + ')'; }
+      var partes = [parte('palavras corretas/min', 'wcpm'), parte('velocidade palavras/min', 'ppm'), parte('precisao %', 'precisao'), parte('completude %', 'completude')].filter(function (x) { return !!x; });
+      var txt = '- ' + data + ' | LERMAIS - aplicacao com ' + conta.leituras + ' leituras seguidas (textos padronizados): tendencia geral ' + conta.classificacao + '; ' + partes.join('; ');
+      if (conta.prosodiaAvaliadas) txt += '; prosodia (escala 4 a 16) media ' + conta.prosodiaMedia + ' em ' + conta.prosodiaAvaliadas + ' leitura(s) avaliada(s)';
+      if (conta.poucasLeituras) txt += '; so 2 leituras: a diferenca pode ser variacao natural';
+      if (evo && evo.texto) txt += '. Interpretacao da evolucao: ' + evo.texto;
+      return txt;
     }
 
     function gerarPDFEscala(idx) {
