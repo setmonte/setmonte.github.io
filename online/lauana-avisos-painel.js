@@ -60,8 +60,16 @@
   function avisoProcessamento(d) {
     var n = d && d.aguardandoProcessamento;
     if (typeof n !== 'number' || n < 1) { return null; }
-    var t = 'Voc\u00ea tem ' + n + pl(n, ' teste IDEIA com o \u00e1udio j\u00e1 recebido', ' testes IDEIA com o \u00e1udio j\u00e1 recebido') + ', esperando voc\u00ea clicar em Processar.';
-    return { id: 'proc-' + n, prio: 2, bolha: t, msg: t, acoes: [{ rotulo: 'Abrir o IDEIA', destino: 'prog:ideia' }] };
+    // 16/12/2026: vale para TODOS os testes que gravam audio e esperam o clique em Processar (hoje TFLOD e IDEIA).
+    // A Lambda manda aguardandoPorTipo; se vier so o total (versao antiga), conta tudo como IDEIA.
+    var pt = (d && d.aguardandoPorTipo) || null;
+    var nI = pt ? (pt.ideia || 0) : n, nT = pt ? (pt.tflod || 0) : 0;
+    var partes = [], acoes = [];
+    if (nT > 0) { partes.push(nT + ' TFLOD'); acoes.push({ rotulo: 'Abrir o TFLOD', destino: 'prog:tflod' }); }
+    if (nI > 0) { partes.push(nI + ' IDEIA'); acoes.push({ rotulo: 'Abrir o IDEIA', destino: 'prog:ideia' }); }
+    if (!acoes.length) { return null; }
+    var t = 'Voc\u00ea tem ' + n + pl(n, ' teste com o \u00e1udio j\u00e1 recebido', ' testes com o \u00e1udio j\u00e1 recebido') + ' (' + partes.join(' e ') + '), esperando voc\u00ea clicar em Processar.';
+    return { id: 'proc-' + nI + '-' + nT, prio: 2, bolha: t, msg: t, acoes: acoes };
   }
   // 3) Resultado novo (links respondidos desde a ultima vez que olhamos)
   function avisoResultadoNovo(d, em, opc) {
