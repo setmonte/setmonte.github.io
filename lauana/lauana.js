@@ -4538,7 +4538,7 @@
     atualizarContexto();
     var r = ent.crise || ent.falha || L.processar(ent.texto != null ? ent.texto : texto, E, MODO);
     var textoPt = ent.texto != null ? ent.texto : texto;
-    if (GRAVAR) { L.rede.registrarSilencioso(r, textoPt, E, MODO); }          // contadores: silencioso, nunca atrapalha
+    if (GRAVAR && !modoTeste()) { L.rede.registrarSilencioso(r, textoPt, E, MODO); }          // contadores: silencioso, nunca atrapalha (em modo teste nada e registrado)
     if (GRAVAR && r.acao === 'gravar') { addMsg(r.msgs[0], 'bot'); ocupado = true; gravar(r.dados); return; }
     // Etapa 3: se as regras nao souberam (ou o genero do nome e desconhecido), a IA tenta uma vez.
     // Qualquer falha cai de volta na resposta das regras (r), sem avisar erro.
