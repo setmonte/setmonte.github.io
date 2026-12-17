@@ -7326,7 +7326,7 @@ function _trmvIR(d){var r1=(d.reconhecimento1||{}).acertos,r2=(d.reconhecimento2
           if (d.pacienteId === pac.id || fd.pacienteId === pac.id) return true;
           if (pacIdHash && pacIdHash !== '-' && (d.idPaciente === pacIdHash || fd.id === pacIdHash)) return true;
           if (r.tipo === 'escala' && nomeNorm) {
-            var nomeEsc = (d.paciente || '').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();
+            var nomeEsc = String((d.paciente && typeof d.paciente === 'object') ? (d.paciente.nome || '') : (d.paciente || '')).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();
             if (nomeNorm && nomeEsc && nomeNorm === nomeEsc) return true;
           }
           return false;
@@ -10756,7 +10756,7 @@ function _trmvIR(d){var r1=(d.reconhecimento1||{}).acertos,r2=(d.reconhecimento2
           var r = todos[i];
           var d = r.data || {};
           if (d.tipo !== 'lermais' && d.escala !== 'LERMAIS') continue;
-          var nPac = (d.paciente || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+          var nPac = String((d.paciente && typeof d.paciente === 'object') ? (d.paciente.nome || '') : (d.paciente || '')).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
           if (nPac === nomeNorm) sessoes.push(d);
         }
         if (sessoes.length === 0) {
@@ -14854,7 +14854,8 @@ function _trmvIR(d){var r1=(d.reconhecimento1||{}).acertos,r2=(d.reconhecimento2
           for (var hi = 0; hi < raw.length; hi++) hash = ((hash << 5) + hash) + raw.charCodeAt(hi);
           pacIdHash = 'P' + Math.abs(hash).toString(36).toUpperCase();
         }
-        var todos = (data.results || []).filter(function(r) {
+        var todos = (data.results || []).filter(function(r) { try {
+          // 17/12/2026: registro com formato inesperado e PULADO, nunca derruba o SMART (regra do clinico geral)
           var d = r.data || {};
           var fd = d.formData || {};
           // Match por pacienteId (campo direto)
@@ -14864,10 +14865,11 @@ function _trmvIR(d){var r1=(d.reconhecimento1||{}).acertos,r2=(d.reconhecimento2
           // Fallback para escalas antigas sem pacienteId: match por nome normalizado
           if (r.tipo === 'escala' && pacInfo && pacInfo.nome) {
             var nomePac = pacInfo.nome.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();
-            var nomeEscala = (d.paciente || '').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();
+            var nomeEscala = String((d.paciente && typeof d.paciente === 'object') ? (d.paciente.nome || '') : (d.paciente || '')).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();
             if (nomePac && nomeEscala && nomePac === nomeEscala) return true;
           }
           return false;
+          } catch (eReg) { return false; }
         });
         // Filtrar registros aguardando
         var sessionIdsCompletos = {};
