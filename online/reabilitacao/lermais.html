@@ -1511,7 +1511,7 @@ function _gpcSilencios(blob) {
                             if (!mudo && ini >= 0) { if ((i - ini) * 0.02 >= 0.15) sil.push({ s: ini * 0.02, e: i * 0.02 }); ini = -1; }
                         }
                         try { ctx.close(); } catch (eX) {}
-                        resolve({ sil: sil, contraste: Math.round(fala - piso) });
+                        resolve({ sil: sil, contraste: Math.round(fala - piso), energia: db.map(function (x) { return Math.round(x); }) });
                     } catch (e2) { resolve(null); }
                 };
                 try { var p = ctx.decodeAudioData(fr.result, ok, function () { resolve(null); }); if (p && p.then) { p.then(null, function () { resolve(null); }); } } catch (e3) { resolve(null); }
@@ -1564,19 +1564,11 @@ function _gpcMostrar(g) {
         if (!cont) return;
         var el = document.getElementById('gpcBox');
         if (!el) { el = document.createElement('div'); el.id = 'gpcBox'; el.style.cssText = 'background:#f3e5f5;border-left:4px solid #8e24aa;border-radius:6px;padding:10px 12px;margin-top:12px;font-size:0.85em;color:#333;'; cont.appendChild(el); }
-        function v(x) { return String(x).replace('.', ','); }
-        var t = '<strong>Pausas na leitura (grava\u00e7\u00e3o, medida aproximada)</strong><br>';
-        if (g === null) { t += 'Analisando a grava\u00e7\u00e3o...'; }
-        else if (g.erro === 'longa') { t += 'A grava\u00e7\u00e3o ficou longa demais para enviar; as pausas n\u00e3o foram medidas.'; }
-        else if (!g.pausas) { t += g.audioS3Key ? '\u00c1udio guardado. N\u00e3o foi poss\u00edvel medir as pausas desta vez.' : 'N\u00e3o foi poss\u00edvel guardar o \u00e1udio desta leitura.'; }
-        else {
-            var P = g.pausas;
-            t += 'V\u00edrgulas: pausa em ' + P.virgulas.comPausa + ' de ' + P.virgulas.lidas + (P.virgulas.mediaS != null ? ' (m\u00e9dia ' + v(P.virgulas.mediaS) + ' s)' : '') + '<br>';
-            t += 'Pontos (. ! ? ; :): pausa em ' + P.pontos.comPausa + ' de ' + P.pontos.lidas + (P.pontos.mediaS != null ? ' (m\u00e9dia ' + v(P.pontos.mediaS) + ' s)' : '') + '<br>';
-            t += 'Pausas fora da pontua\u00e7\u00e3o (' + v(P.limiares.foraS) + ' s ou mais): ' + P.foraPontuacao.n + (P.foraPontuacao.palavras.length ? ' \u2014 depois de: ' + P.foraPontuacao.palavras.join(', ') : '') + '<br>';
-            t += '<span style="font-size:0.85em;color:#666;">Mede o sil\u00eancio real no \u00e1udio (pausa na pontua\u00e7\u00e3o: ' + v(P.limiares.pontuacaoS) + ' s ou mais). Informativo: n\u00e3o muda o \u00edndice.' + (P.confiavel === false ? ' Aten\u00e7\u00e3o: muito ru\u00eddo de fundo nesta grava\u00e7\u00e3o; a medida pode falhar.' : '') + '</span>';
-        }
-        if (g && g.audioS3Key) { t += '<br><span style="font-size:0.85em;color:#666;">O \u00e1udio fica guardado por 7 dias e pode ser ouvido no painel (Avaliar pros\u00f3dia).</span>'; }
+        var t = '<strong>Grava\u00e7\u00e3o da leitura</strong><br>';
+        if (g === null) { t += 'Enviando a grava\u00e7\u00e3o...'; }
+        else if (g.erro === 'longa') { t += 'A grava\u00e7\u00e3o ficou longa demais para enviar e n\u00e3o foi guardada.'; }
+        else if (g.audioS3Key) { t += '\u00c1udio guardado por 7 dias. Pode ser ouvido no painel (Avaliar pros\u00f3dia).'; }
+        else { t += 'N\u00e3o foi poss\u00edvel guardar o \u00e1udio desta leitura.'; }
         el.innerHTML = t;
     } catch (e) {}
 }
@@ -1605,7 +1597,11 @@ function _gpcFinalizar() {
             var g = { audioS3Key: (dt && dt.s3Key) ? dt.s3Key : '', guardadoAte: new Date(Date.now() + 7 * 864e5).toISOString(), mime: mime };
             if (dt && Array.isArray(dt.palavrasTempos) && dt.palavrasTempos.length) {
                 var si = await _gpcSilencios(blob);
-                if (si) { g.pausas = _gpcPausas(dt.palavrasTempos, si.sil, txt); g.pausas.contrasteDb = si.contraste; g.pausas.confiavel = si.contraste >= 12; }
+                // 17/12/2026: medida de pausas EM AVALIACAO (horarios do Whisper erram 0,3 a 0,5 s; teste real do administrador).
+                // Nao mostra numero. Guarda os DADOS BRUTOS para recalcular as pausas quando houver alinhamento confiavel.
+                if (si) { g.pausasBrutas = { status: 'em avaliacao', versao: 'brutos-v1', passoS: 0.02, contrasteDb: si.contraste, energiaDb: si.energia.slice(0, 15000),
+                    silencios: si.sil.map(function (x) { return [Math.round(x.s * 100) / 100, Math.round(x.e * 100) / 100]; }),
+                    palavras: dt.palavrasTempos.slice(0, 600).map(function (w) { return [String(w.w || ''), Math.round(w.s * 100) / 100, Math.round(w.e * 100) / 100]; }) }; }
             }
             if (_gpcIdAtual === sid) { _gpcResultado = g; if (window._escalaDados) window._escalaDados.gravacao = g; _gpcMostrar(g); }
             // Atualiza o registro desta leitura no servidor (se o envio final ainda nao levou a gravacao).
