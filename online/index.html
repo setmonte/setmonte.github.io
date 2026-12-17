@@ -20599,17 +20599,18 @@ function _trmvIR(d){var r1=(d.reconhecimento1||{}).acertos,r2=(d.reconhecimento2
       return true;
     }
     // Busca o audio da leitura (o nome do arquivo no S3 e o proprio codigo do resultado). Devolve uma URL tocavel ou ''.
+    // 17/12/2026: leituras novas ficam em lermais/ (apagadas em 7 dias); as antigas continuam em tflod/.
     async function _lermaisCarregarAudio(sid) {
-      var exts = ['webm', 'mp4', 'ogg'];
-      for (var i = 0; i < exts.length; i++) {
+      var exts = ['webm', 'mp4', 'ogg'], pastas = ['lermais/', 'tflod/'];
+      for (var i = 0; i < exts.length * 2; i++) {
         try {
-          var resp = await fetch(API_URL + '/get-audio?key=' + encodeURIComponent('tflod/' + sid + '.' + exts[i]));
+          var resp = await fetch(API_URL + '/get-audio?key=' + encodeURIComponent(pastas[Math.floor(i / 3)] + sid + '.' + exts[i % 3]));
           if (!resp.ok) { continue; }
           var j = await resp.json();
           if (!j || !j.audioBase64) { continue; }
           var bin = atob(j.audioBase64), arr = new Uint8Array(bin.length);
           for (var k = 0; k < bin.length; k++) { arr[k] = bin.charCodeAt(k); }
-          return URL.createObjectURL(new Blob([arr], { type: j.contentType || ('audio/' + exts[i]) }));
+          return URL.createObjectURL(new Blob([arr], { type: j.contentType || ('audio/' + exts[i % 3]) }));
         } catch (e) {}
       }
       return '';
@@ -20631,6 +20632,16 @@ function _trmvIR(d){var r1=(d.reconhecimento1||{}).acertos,r2=(d.reconhecimento2
       box.appendChild(_lermaisEl('div', 'Ou\u00e7a a leitura e d\u00ea uma nota de 1 a 4 em cada item. Entona\u00e7\u00e3o \u00e9 a melodia da voz: o tom que sobe e desce acompanhando a pontua\u00e7\u00e3o e o sentido.', 'font-size:12px;color:#455a64;margin-bottom:10px;'));
       var areaAudio = _lermaisEl('div', 'Carregando \u00e1udio...', 'margin-bottom:10px;font-size:12px;color:#777;');
       box.appendChild(areaAudio);
+      try {
+        var _gP = d.gravacao && d.gravacao.pausas;
+        if (_gP) {
+          var _f = function (x) { return String(x).replace('.', ','); };
+          var _tx = 'Pausas medidas na grava\u00e7\u00e3o (aproximado, informativo): v\u00edrgulas ' + _gP.virgulas.comPausa + ' de ' + _gP.virgulas.lidas + (_gP.virgulas.mediaS != null ? ' (m\u00e9dia ' + _f(_gP.virgulas.mediaS) + ' s)' : '') +
+            ' \u2022 pontos ' + _gP.pontos.comPausa + ' de ' + _gP.pontos.lidas + (_gP.pontos.mediaS != null ? ' (m\u00e9dia ' + _f(_gP.pontos.mediaS) + ' s)' : '') +
+            ' \u2022 fora da pontua\u00e7\u00e3o: ' + _gP.foraPontuacao.n + (_gP.confiavel === false ? ' \u2022 grava\u00e7\u00e3o com muito ru\u00eddo' : '');
+          box.appendChild(_lermaisEl('div', _tx, 'background:#f3e5f5;border-left:4px solid #8e24aa;border-radius:6px;padding:7px 10px;margin-bottom:10px;font-size:12px;color:#333;'));
+        }
+      } catch (eGp) {}
       var temAudio = false;
       var chkLabel = _lermaisEl('label', null, 'display:none;font-size:12px;margin-bottom:10px;');
       var chkVivo = document.createElement('input'); chkVivo.type = 'checkbox';

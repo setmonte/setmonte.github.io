@@ -218,7 +218,7 @@ body.tema-neutro{background:linear-gradient(135deg,#e8f5e9 0%,#c8e6c9 50%,#e8f5e
             <div class="texto-conteudo" id="textoConteudo"></div>
             <div class="mic-status" id="micStatus">
                 <span class="mic-indicator parado" id="micIndicator"></span>
-                <span id="micTexto">Microfone pronto</span>
+                <span id="micTexto">Microfone pronto</span><span id="avisoGravLermais" style="display:block;font-size:0.75em;color:#888;margin-top:3px;">&#127897; Esta leitura &#233; gravada para an&#225;lise. O &#225;udio fica guardado por 7 dias.</span>
             </div>
         </div>
 
@@ -578,7 +578,8 @@ async function _finalizarGravacao() {
                 body: JSON.stringify({
                     audioBase64: audioBase64,
                     sessionId: _idLeituraAtualLermais(),
-                    mimeType: _recMime || 'audio/webm'
+                    mimeType: _recMime || 'audio/webm',
+                    pasta: 'lermais'
                 })
             });
             dados = await resp.json();
@@ -1404,7 +1405,9 @@ function _testarMicrofoneReal() {
         } else {
             // Computador: liberamos este stream de teste; quem usa o mic de verdade e o
             // SpeechRecognition, logo em seguida. Nao segurar o mic aqui evita conflito.
-            try { stream.getTracks().forEach(function(t) { t.stop(); }); } catch (e) {}
+            // 17/12/2026: o mesmo microfone passa a alimentar a GRAVACAO (guardada 7 dias, mede pausas). Se a gravacao
+            // nao iniciar, solta o microfone como antes.
+            if (!_gpcIniciar(stream)) { try { stream.getTracks().forEach(function(t) { t.stop(); }); } catch (e) {} }
             // Pequeno respiro antes de iniciar o reconhecimento (o Chrome falha se for no mesmo instante).
             setTimeout(function() { iniciarLeitura(); }, 300);
         }
@@ -1441,6 +1444,179 @@ function fecharMicEIniciar() {
     setTimeout(function() { iniciarLeitura(); }, 300);
 }
 
+// ===== GRAVACAO NO COMPUTADOR (17/12/2026) =====
+// Grava o audio em paralelo ao reconhecimento ao vivo, guarda por 7 dias (pasta lermais/ no S3, regra de
+// ciclo de vida) e mede as PAUSAS: o silencio real vem do proprio audio; o Whisper (horario de cada palavra)
+// so diz entre quais palavras do texto o silencio caiu. Tudo INFORMATIVO: nao muda indice, escore nem
+// classificacao. Qualquer falha aqui e silenciosa: a leitura e o resultado seguem normalmente.
+var GRAVAR_PC_LERMAIS = true;      // chave geral: false desliga a gravacao no computador
+var PAUSA_PONT_MIN_S = 0.2;        // pausa minima contada num sinal de pontuacao (provisorio)
+var PAUSA_FORA_MIN_S = 0.5;        // pausa fora da pontuacao que conta como hesitacao (provisorio)
+var _gpcRec = null, _gpcChunks = [], _gpcMime = '', _gpcStream = null;
+var _gpcPromessa = null, _gpcResultado = null, _gpcCorpoAuto = null, _gpcIdAtual = '', _gpcEnviadoIds = {};
+function _gpcIniciar(stream) {
+    if (!GRAVAR_PC_LERMAIS || typeof MediaRecorder === 'undefined') return false;
+    try {
+        var meus = [];
+        _gpcChunks = meus; _gpcStream = stream; _gpcResultado = null; _gpcPromessa = null; _gpcCorpoAuto = null;
+        _gpcMime = _escolherMimeGravacao();
+        var op = { audioBitsPerSecond: 96000 };
+        if (_gpcMime) op.mimeType = _gpcMime;
+        try { _gpcRec = new MediaRecorder(stream, op); } catch (e1) { _gpcRec = new MediaRecorder(stream); _gpcMime = _gpcRec.mimeType || ''; }
+        _gpcRec.ondataavailable = function (e) { if (e.data && e.data.size > 0) meus.push(e.data); };
+        _gpcRec.start(1000);
+        _diagEvento('gravacao do computador iniciou (' + (_gpcMime || 'padrao') + ')');
+        return true;
+    } catch (e) { _gpcRec = null; _diagEvento('gravacao do computador nao iniciou'); return false; }
+}
+// Para a gravacao esperando o onstop (todos os pedacos entregues) e devolve o audio completo.
+function _gpcParar() {
+    return new Promise(function (resolve) {
+        var mr = _gpcRec, st = _gpcStream, ch = _gpcChunks, tipo = _gpcMime || 'audio/webm', feito = false;
+        _gpcRec = null; _gpcStream = null;
+        function fim() { if (feito) return; feito = true; try { if (st) st.getTracks().forEach(function (t) { t.stop(); }); } catch (e) {} resolve(new Blob(ch, { type: tipo })); }
+        if (!mr || mr.state === 'inactive') { fim(); return; }
+        mr.onstop = fim; setTimeout(fim, 3000);
+        try { mr.stop(); } catch (e) { fim(); }
+    });
+}
+// Descarta uma gravacao em andamento (leitura sem resultado ou Nova Leitura no meio).
+function _gpcDescartar() {
+    if (!_gpcRec) return;
+    var mr = _gpcRec, st = _gpcStream; _gpcRec = null; _gpcStream = null; _gpcChunks = [];
+    try { mr.stop(); } catch (e) {}
+    try { if (st) st.getTracks().forEach(function (t) { t.stop(); }); } catch (e) {}
+}
+// Silencios reais do audio: energia a cada 20 ms; limiar entre o ruido de fundo e a fala (adapta ao ambiente).
+function _gpcSilencios(blob) {
+    return new Promise(function (resolve) {
+        try {
+            var AC = window.AudioContext || window.webkitAudioContext;
+            if (!AC) { resolve(null); return; }
+            var fr = new FileReader();
+            fr.onloadend = function () {
+                var ctx = null;
+                try { ctx = new AC(); } catch (eC) { resolve(null); return; }
+                var ok = function (buf) {
+                    try {
+                        var dd = buf.getChannelData(0), passo = Math.max(1, Math.round(buf.sampleRate * 0.02)), n = Math.floor(dd.length / passo), db = [], i, k, s;
+                        for (i = 0; i < n; i++) { s = 0; for (k = i * passo; k < (i + 1) * passo; k++) { s += dd[k] * dd[k]; } db.push(10 * Math.log(s / passo + 1e-12) / Math.LN10); }
+                        if (n < 25) { resolve(null); return; }
+                        var ord = db.slice().sort(function (a, b) { return a - b; });
+                        var piso = ord[Math.floor(n * 0.1)], fala = ord[Math.floor(n * 0.9)], lim = piso + 0.3 * (fala - piso);
+                        var sil = [], ini = -1, mudo;
+                        for (i = 0; i <= n; i++) {
+                            mudo = i < n && db[i] < lim;
+                            if (mudo && ini < 0) ini = i;
+                            if (!mudo && ini >= 0) { if ((i - ini) * 0.02 >= 0.15) sil.push({ s: ini * 0.02, e: i * 0.02 }); ini = -1; }
+                        }
+                        try { ctx.close(); } catch (eX) {}
+                        resolve({ sil: sil, contraste: Math.round(fala - piso) });
+                    } catch (e2) { resolve(null); }
+                };
+                try { var p = ctx.decodeAudioData(fr.result, ok, function () { resolve(null); }); if (p && p.then) { p.then(null, function () { resolve(null); }); } } catch (e3) { resolve(null); }
+            };
+            fr.onerror = function () { resolve(null); };
+            fr.readAsArrayBuffer(blob);
+        } catch (e) { resolve(null); }
+    });
+}
+// Casa as palavras do Whisper com o texto e mede o silencio entre cada par de palavras vizinhas do texto.
+function _gpcPausas(tempos, sil, txt) {
+    function lp(x) { return normalizarTexto(String(x || '')).replace(/[^a-z0-9]/g, ''); }
+    var mapa = [], ti = 0, k, j;
+    for (k = 0; k < tempos.length; k++) {
+        var w = lp(tempos[k].w);
+        if (!w) continue;
+        for (j = ti; j < Math.min(ti + 6, txt.length); j++) { if (lp(txt[j]) === w) { mapa.push({ k: k, j: j }); ti = j + 1; break; } }
+    }
+    // Cada silencio vai para a fronteira entre duas palavras do Whisper mais proxima dele (o Whisper costuma
+    // colar as palavras: a fronteira cai na borda do silencio). Silencio antes da 1a ou depois da ultima palavra nao conta.
+    var apos = [], z, y;
+    for (z = 0; z < sil.length && tempos.length > 1; z++) {
+        if (sil[z].e <= tempos[0].s || sil[z].s >= tempos[tempos.length - 1].e) continue;
+        var melhor = -1, dmin = 0.3000001;
+        for (y = 0; y + 1 < tempos.length; y++) {
+            var g0 = Math.min(tempos[y].e, tempos[y + 1].s), g1 = Math.max(tempos[y].e, tempos[y + 1].s);
+            var dist = Math.max(0, Math.max(sil[z].s - g1, g0 - sil[z].e));
+            if (dist < dmin) { dmin = dist; melhor = y; }
+        }
+        if (melhor >= 0) apos[melhor] = (apos[melhor] || 0) + (sil[z].e - sil[z].s);
+    }
+    var vg = { lidas: 0, comPausa: 0, soma: 0 }, pt = { lidas: 0, comPausa: 0, soma: 0 }, fora = { n: 0, palavras: [] };
+    for (var m = 0; m + 1 < mapa.length; m++) {
+        var a = mapa[m], b = mapa[m + 1];
+        if (b.j !== a.j + 1) continue;
+        var p = 0;
+        for (var q = a.k; q < b.k; q++) { p += apos[q] || 0; }
+        var pal = String(txt[a.j] || '');
+        var g = /[.!?;:][\"\'\u201d)]*$/.test(pal) ? pt : (/,[\"\'\u201d)]*$/.test(pal) ? vg : null);
+        if (g) { g.lidas++; if (p >= PAUSA_PONT_MIN_S) { g.comPausa++; g.soma += p; } }
+        else if (p >= PAUSA_FORA_MIN_S) { fora.n++; if (fora.palavras.length < 10) fora.palavras.push(pal.replace(/[.,;:!?\"\u201c\u201d]/g, '') + ' (' + (Math.round(p * 10) / 10) + ' s)'); }
+    }
+    function fecha(x) { return { lidas: x.lidas, comPausa: x.comPausa, mediaS: x.comPausa ? Math.round(x.soma / x.comPausa * 10) / 10 : null }; }
+    return { versao: 'pausas-v1', virgulas: fecha(vg), pontos: fecha(pt), foraPontuacao: fora, palavrasAlinhadas: mapa.length, limiares: { pontuacaoS: PAUSA_PONT_MIN_S, foraS: PAUSA_FORA_MIN_S } };
+}
+// Quadro "Pausas na leitura" dentro dos resultados (criado na hora; atualizado quando a analise termina).
+function _gpcMostrar(g) {
+    try {
+        var cont = document.getElementById('resultadosConteudo');
+        if (!cont) return;
+        var el = document.getElementById('gpcBox');
+        if (!el) { el = document.createElement('div'); el.id = 'gpcBox'; el.style.cssText = 'background:#f3e5f5;border-left:4px solid #8e24aa;border-radius:6px;padding:10px 12px;margin-top:12px;font-size:0.85em;color:#333;'; cont.appendChild(el); }
+        function v(x) { return String(x).replace('.', ','); }
+        var t = '<strong>Pausas na leitura (grava\u00e7\u00e3o, medida aproximada)</strong><br>';
+        if (g === null) { t += 'Analisando a grava\u00e7\u00e3o...'; }
+        else if (g.erro === 'longa') { t += 'A grava\u00e7\u00e3o ficou longa demais para enviar; as pausas n\u00e3o foram medidas.'; }
+        else if (!g.pausas) { t += g.audioS3Key ? '\u00c1udio guardado. N\u00e3o foi poss\u00edvel medir as pausas desta vez.' : 'N\u00e3o foi poss\u00edvel guardar o \u00e1udio desta leitura.'; }
+        else {
+            var P = g.pausas;
+            t += 'V\u00edrgulas: pausa em ' + P.virgulas.comPausa + ' de ' + P.virgulas.lidas + (P.virgulas.mediaS != null ? ' (m\u00e9dia ' + v(P.virgulas.mediaS) + ' s)' : '') + '<br>';
+            t += 'Pontos (. ! ? ; :): pausa em ' + P.pontos.comPausa + ' de ' + P.pontos.lidas + (P.pontos.mediaS != null ? ' (m\u00e9dia ' + v(P.pontos.mediaS) + ' s)' : '') + '<br>';
+            t += 'Pausas fora da pontua\u00e7\u00e3o (' + v(P.limiares.foraS) + ' s ou mais): ' + P.foraPontuacao.n + (P.foraPontuacao.palavras.length ? ' \u2014 depois de: ' + P.foraPontuacao.palavras.join(', ') : '') + '<br>';
+            t += '<span style="font-size:0.85em;color:#666;">Mede o sil\u00eancio real no \u00e1udio (pausa na pontua\u00e7\u00e3o: ' + v(P.limiares.pontuacaoS) + ' s ou mais). Informativo: n\u00e3o muda o \u00edndice.' + (P.confiavel === false ? ' Aten\u00e7\u00e3o: muito ru\u00eddo de fundo nesta grava\u00e7\u00e3o; a medida pode falhar.' : '') + '</span>';
+        }
+        if (g && g.audioS3Key) { t += '<br><span style="font-size:0.85em;color:#666;">O \u00e1udio fica guardado por 7 dias e pode ser ouvido no painel (Avaliar pros\u00f3dia).</span>'; }
+        el.innerHTML = t;
+    } catch (e) {}
+}
+// Fim da leitura no computador: envia o audio (guarda + horario das palavras), mede as pausas e grava no resultado.
+function _gpcFinalizar() {
+    if (!_gpcRec) return;
+    var sid = _idUltimoResultadoLermais || ('lm' + Date.now().toString(36));
+    var corpo = _gpcCorpoAuto, mime = _gpcMime || 'audio/webm', txt = palavrasTexto.slice();
+    _gpcIdAtual = sid;
+    _gpcPromessa = (async function () {
+        try {
+            var blob = await _gpcParar();
+            if (!blob || blob.size < 2048) { _diagEvento('gravacao do computador vazia'); return; }
+            var b64 = await _blobParaBase64(blob);
+            if (b64.length > 5500000) { _gpcMostrar({ erro: 'longa' }); return; }
+            if (_gpcIdAtual === sid) _gpcMostrar(null);
+            var dt = null, tent = 0;
+            while (tent < 3 && !dt) {
+                tent++;
+                try {
+                    var resp = await fetch(_API_URL + '/transcribe-audio', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ audioBase64: b64, sessionId: sid, mimeType: mime, comTempos: true, pasta: 'lermais' }) });
+                    if (resp.ok) { dt = await resp.json(); }
+                } catch (eR) { dt = null; }
+                if (!dt && tent < 3) { await new Promise(function (r) { setTimeout(r, 800 * tent); }); }
+            }
+            var g = { audioS3Key: (dt && dt.s3Key) ? dt.s3Key : '', guardadoAte: new Date(Date.now() + 7 * 864e5).toISOString(), mime: mime };
+            if (dt && Array.isArray(dt.palavrasTempos) && dt.palavrasTempos.length) {
+                var si = await _gpcSilencios(blob);
+                if (si) { g.pausas = _gpcPausas(dt.palavrasTempos, si.sil, txt); g.pausas.contrasteDb = si.contraste; g.pausas.confiavel = si.contraste >= 12; }
+            }
+            if (_gpcIdAtual === sid) { _gpcResultado = g; if (window._escalaDados) window._escalaDados.gravacao = g; _gpcMostrar(g); }
+            // Atualiza o registro desta leitura no servidor (se o envio final ainda nao levou a gravacao).
+            if (corpo && corpo.data && !_gpcEnviadoIds[sid]) {
+                corpo.data.gravacao = g;
+                fetch(_API_URL + '/save-escala', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corpo) }).catch(function () {});
+            }
+            _diagEvento('gravacao do computador analisada');
+        } catch (e) { _diagEvento('falha na analise da gravacao'); }
+    })();
+}
 // ===== CONTROLE DA LEITURA =====
 function iniciarLeitura() {
     if (!initSpeechRecognition()) return;
@@ -1585,11 +1761,13 @@ function finalizarLeitura() {
         // Caixa-preta: momento de falha (b) - finalizou e nada foi captado.
         _diagEvento('finalizou sem palavras captadas');
         _reportarFalhaLermais('sem_captacao');
+        _gpcDescartar();
         return; // nao exibe nem salva resultado falso
     }
 
     exibirResultados(resultado);
     salvarHistorico(resultado);
+    _gpcFinalizar();
 }
 // Monta os dominios para o painel. Quando a fluencia nao foi medida (modo gravacao/Android),
 // o dominio Fluencia vai com classificacao "Nao medida" (observacao clinica) em vez de um 0 falso.
@@ -2094,6 +2272,7 @@ function salvarNaAPI(resultado) {
     } else {
         return;
     }
+    _gpcCorpoAuto = body;
     fetch(_API_URL + '/save-escala', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -2108,6 +2287,7 @@ function salvarNaAPI(resultado) {
 }
 
 function novaLeitura() {
+    _gpcDescartar();
     // Reset visual
     document.getElementById('textoArea').style.display = 'none';
     document.getElementById('graficoArea').style.display = 'none';
@@ -2264,9 +2444,17 @@ async function _enviarResultadosPainel() {
         return;
     }
 
+    if (_gpcPromessa) {
+        var _bW = document.getElementById('btnEnviarPainel');
+        if (_bW) { _bW.disabled = true; _bW.textContent = 'Finalizando a an\u00e1lise da leitura...'; }
+        await Promise.race([_gpcPromessa, new Promise(function (r) { setTimeout(r, 45000); })]);
+        if (_bW) { _bW.disabled = false; _bW.textContent = 'Enviar Resultados ao Profissional'; }
+    }
     var dados = window._escalaDados || {};
     if (!dados.escala) dados.escala = 'LERMAIS';
     dados.tipo = 'lermais';
+    if (_gpcResultado && !dados.gravacao) dados.gravacao = _gpcResultado;
+    _gpcEnviadoIds[_idUltimoResultadoLermais || ''] = 1;
     dados.idPaciente = document.getElementById('idPaciente') ? document.getElementById('idPaciente').value : '';
     dados.pacienteId = _sessionInfo ? (_sessionInfo.pacienteId || '') : '';
     dados.data = new Date().toISOString();
