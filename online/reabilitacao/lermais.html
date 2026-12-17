@@ -1233,6 +1233,7 @@ function processarFala(transcript) {
         }
 
         if (encontrouEm >= 0) {
+            _semAcertoLermais = [];
             // Contar palavras intermediarias como erro (puladas)
             for (var k = 0; k < encontrouEm; k++) {
                 // Palavra de 1 letra (a, o, e): o reconhecimento a descarta, entao pula-la nao e erro de leitura (medida v2).
@@ -1271,7 +1272,17 @@ function processarFala(transcript) {
                 return;
             }
         }
-        // Se nao encontrou em nenhuma das proximas 5 palavras, IGNORA
+        // Se nao encontrou em nenhuma das proximas 5 palavras, IGNORA (mas guarda, para tentar reencontrar o lugar)
+        if (encontrouEm < 0) {
+            _semAcertoLermais.push(falada);
+            if (_semAcertoLermais.length > 6) _semAcertoLermais.shift();
+            if (_semAcertoLermais.length >= 3 && _lermaisReencontrar(agora)) {
+                var progR = (palavraAtualIdx / palavrasTexto.length) * 100;
+                document.getElementById('barraProgresso').style.width = progR + '%';
+                document.getElementById('mProgresso').textContent = Math.round(progR) + '%';
+                if (palavraAtualIdx >= palavrasTexto.length) { finalizarLeitura(); return; }
+            }
+        }
     }
     atualizarMetricas();
 }
@@ -1299,8 +1310,9 @@ function marcarPalavra(idx, correta) {
 
 function gerarPontoGrafico() {
     var tempoDecorrido = (Date.now() - inicioLeitura) / 60000; // em minutos
-    var ppm = tempoDecorrido > 0 ? Math.round(palavraAtualIdx / tempoDecorrido) : 0;
-    var precisao = palavraAtualIdx > 0 ? Math.round((palavrasCorretas / palavraAtualIdx) * 100) : 0;
+    var _lidasE = _lermaisLidasEfetivas();
+    var ppm = tempoDecorrido > 0 ? Math.round(_lidasE / tempoDecorrido) : 0;
+    var precisao = _lidasE > 0 ? Math.round((palavrasCorretas / _lidasE) * 100) : 0;
 
     graficoData.push({ ppm: ppm, precisao: precisao, bloco: graficoData.length + 1 });
     atualizarGrafico();
@@ -1308,8 +1320,9 @@ function gerarPontoGrafico() {
 
 function atualizarMetricas() {
     var tempoDecorrido = (Date.now() - inicioLeitura) / 60000;
-    var ppm = tempoDecorrido > 0 ? Math.round(palavraAtualIdx / tempoDecorrido) : 0;
-    var precisao = palavraAtualIdx > 0 ? Math.round((palavrasCorretas / palavraAtualIdx) * 100) : 0;
+    var _lidasE = _lermaisLidasEfetivas();
+    var ppm = tempoDecorrido > 0 ? Math.round(_lidasE / tempoDecorrido) : 0;
+    var precisao = _lidasE > 0 ? Math.round((palavrasCorretas / _lidasE) * 100) : 0;
 
     document.getElementById('mPPM').textContent = ppm;
     document.getElementById('mPrecisao').textContent = precisao + '%';
@@ -1367,7 +1380,7 @@ function _testarMicrofoneReal() {
         if (_btnIni) { _btnIni.disabled = false; _btnIni.style.opacity = '1'; }
         if (MODO_CAPTURA === 'gravacao') {
             // Android: NAO paramos o stream - ele vai alimentar a gravacao (MediaRecorder).
-            inicioLeitura = Date.now(); _linhaLeituraLermais = []; _ditasFinaisLermais = 0;
+            inicioLeitura = Date.now(); _linhaLeituraLermais = []; _ditasFinaisLermais = 0; _puladasSaltoLermais = 0; _saltosLermais = []; _semAcertoLermais = [];
             leituraFinalizada = false;
             isListening = true;
             // Prepara a tela de leitura (mesmo visual do ao vivo).
@@ -1417,7 +1430,7 @@ function fecharMicEIniciar() {
 // ===== CONTROLE DA LEITURA =====
 function iniciarLeitura() {
     if (!initSpeechRecognition()) return;
-    inicioLeitura = Date.now(); _linhaLeituraLermais = []; _ditasFinaisLermais = 0;
+    inicioLeitura = Date.now(); _linhaLeituraLermais = []; _ditasFinaisLermais = 0; _puladasSaltoLermais = 0; _saltosLermais = []; _semAcertoLermais = [];
     ultimaPalavraTime = Date.now();
     isListening = true;
     leituraFinalizada = false;
@@ -1499,10 +1512,11 @@ function finalizarLeitura() {
     // Calcular resultados finais
     var tempoTotal = (Date.now() - inicioLeitura) / 1000; // segundos
     var tempoMin = tempoTotal / 60;
-    var ppmFinal = tempoMin > 0 ? Math.round(palavraAtualIdx / tempoMin) : 0;
-    var precisaoFinal = palavraAtualIdx > 0 ? Math.round((palavrasCorretas / palavraAtualIdx) * 100) : 0;
+    var _lidasEf = _lermaisLidasEfetivas(); // palavras lidas sem as NAO LIDAS de um salto (recalibracao de posicao)
+    var ppmFinal = tempoMin > 0 ? Math.round(_lidasEf / tempoMin) : 0;
+    var precisaoFinal = _lidasEf > 0 ? Math.round((palavrasCorretas / _lidasEf) * 100) : 0;
     var fluenciaFinal = null; // medida v2: fluencia por pausas NAO e medida no computador (ver comentario no topo)
-    var completude = Math.round((palavraAtualIdx / palavrasTexto.length) * 100);
+    var completude = Math.round((_lidasEf / palavrasTexto.length) * 100);
     // Indice LERMAIS sem fluencia (igual ao modo gravacao): ~43% velocidade + ~57% precisao
     var velNorm = Math.min(100, (ppmFinal / 150) * 100); // normaliza para 150 PPM = 100%
     var indiceLermais = Math.round((velNorm * 0.43) + (precisaoFinal * 0.57));
@@ -1520,9 +1534,11 @@ function finalizarLeitura() {
         faixa: idadeAnos <= 12 ? 'crianca' : 'adolescente_adulto',
         nivelDificuldade: nivelDificuldadeAtual,
         totalPalavras: palavrasTexto.length,
-        palavrasLidas: palavraAtualIdx,
+        palavrasLidas: _lidasEf,
         corretas: palavrasCorretas,
         incorretas: palavrasIncorretas,
+        saltos: _saltosLermais.slice(),
+        puladasNoSalto: _puladasSaltoLermais,
         ppm: ppmFinal,
         precisao: precisaoFinal,
         fluencia: fluenciaFinal,
@@ -1571,7 +1587,8 @@ function _montarDominiosLermais(r) {
         dom['Fluencia'] = { pontuacao: r.fluencia, max: 10, classificacao: r.fluencia >= 8 ? 'Fluente' : r.fluencia >= 5 ? 'Moderada' : 'Disfluente' };
     }
     // Fluencia como ritmo em relacao a referencia (informativo; nao entra no indice)
-    if (r.ritmoRef && r.ritmoRef.pct) { dom['Fluencia (ritmo x referencia)'] = { pontuacao: r.ritmoRef.pct, max: Math.max(100, r.ritmoRef.pct), classificacao: 'ritmo de ' + r.ritmoRef.pct + '% da leitura de referencia (voz Vitoria)' }; }
+    if (r.ritmoRef && r.ritmoRef.pct) { var _ni = (r.ritmoRef.interrupcoes || []).length; dom['Fluencia (ritmo x referencia)'] = { pontuacao: r.ritmoRef.pct, max: Math.max(100, r.ritmoRef.pct), classificacao: 'ritmo de ' + r.ritmoRef.pct + '% da leitura de referencia (voz Vitoria)' + (_ni ? '; ' + _ni + ' interrupcao(oes) de 3 s ou mais; sem elas ' + r.ritmoRef.pctSemInterrupcoes + '%' : '') }; }
+    if (r.saltos && r.saltos.length) { dom['Recalibracao de posicao (avaliar)'] = { pontuacao: r.puladasNoSalto || 0, max: r.totalPalavras || (r.puladasNoSalto || 1), classificacao: r.saltos.length + ' salto(s) no texto; ' + (r.puladasNoSalto || 0) + ' palavras nao lidas (nao contam como erro) - quem aplicou deve avaliar' }; }
     return dom;
 }
 // ===== REGUA DE REFERENCIA (voz Vitoria, 90%) - 16/12/2026 =====
@@ -1579,13 +1596,41 @@ function _montarDominiosLermais(r) {
 // A regua (lermais-reguas.js) e a LINHA CENTRAL; a faixa de desvio padrao vira de leitores fluentes humanos.
 var _linhaLeituraLermais = [];   // [palavras ditas, segundos desde o Iniciar] (computador), pelos resultados PARCIAIS
 var _ditasFinaisLermais = 0;     // palavras ja confirmadas pelo reconhecimento (soma de todos os resultados finais)
+var _puladasSaltoLermais = 0;    // palavras deixadas para tras quando o programa reencontrou o lugar (NAO LIDAS; nao contam como erro)
+var _saltosLermais = [];         // [{de, ate, palavras, retomouEm, palavraRetomada, t}] para o aplicador avaliar
+var _semAcertoLermais = [];      // ultimas palavras ditas que nao bateram com o texto (para reencontrar o lugar)
+function _lermaisLidasEfetivas() { return Math.max(0, palavraAtualIdx - _puladasSaltoLermais); }
+// Quando 3 palavras ditas seguidas nao batem com as proximas do texto, procura essas 3 palavras MAIS ADIANTE no texto.
+// Se achar, continua dali; as palavras do meio ficam como NAO LIDAS (avaliar). Palavras de 1 letra sao ignoradas na busca.
+function _lermaisReencontrar(agora) {
+    var b = _semAcertoLermais, w1 = b[b.length - 3], w2 = b[b.length - 2], w3 = b[b.length - 1], longas = [], i;
+    for (i = palavraAtualIdx + 5; i < palavrasTexto.length; i++) { if (!_ehPalavraCurtaLermais(palavrasTexto[i])) longas.push(i); }
+    for (i = 0; i + 2 < longas.length; i++) {
+        if (compararPalavras(w1, palavrasTexto[longas[i]]) && compararPalavras(w2, palavrasTexto[longas[i + 1]]) && compararPalavras(w3, palavrasTexto[longas[i + 2]])) {
+            var de = palavraAtualIdx, alvo = longas[i], fim = longas[i + 2] + 1;
+            _puladasSaltoLermais += (alvo - de);
+            palavrasCorretas += (fim - alvo);
+            palavraAtualIdx = fim;
+            _saltosLermais.push({ de: de + 1, ate: alvo, palavras: alvo - de, retomouEm: alvo + 1, palavraRetomada: String(palavrasTexto[alvo] || ''), t: inicioLeitura ? Math.round((agora - inicioLeitura) / 100) / 10 : null });
+            _semAcertoLermais = [];
+            return true;
+        }
+    }
+    return false;
+}
+// Interrupcoes: intervalos de 3 s ou mais sem palavra nova (pelos resultados parciais).
+function _lermaisInterrupcoes() {
+    var L = _linhaLeituraLermais, out = [], i;
+    for (i = 1; i < L.length; i++) { var g = L[i][1] - L[i - 1][1]; if (g >= 3) out.push({ depoisDaPalavra: L[i - 1][0], palavra: String((palavrasTexto && palavrasTexto[L[i - 1][0] - 1]) || ''), seg: Math.round(g * 10) / 10 }); }
+    return out;
+}
 function _lermaisContarPalavras(t) { var p = String(t || '').trim(); return p ? p.split(/\s+/).length : 0; }
 // Anota [palavras ditas ate agora, segundos] sempre que o total de palavras ditas aumenta (no maximo o tamanho do texto).
 function _lermaisMarcarRitmo(n) {
     if (!inicioLeitura || leituraFinalizada) return;
     if (palavrasTexto && n > palavrasTexto.length) n = palavrasTexto.length;
     var u = _linhaLeituraLermais.length ? _linhaLeituraLermais[_linhaLeituraLermais.length - 1][0] : 0;
-    if (n > u) { _linhaLeituraLermais.push([n, Math.round((Date.now() - inicioLeitura) / 100) / 10]); }
+    if (n > u) { _linhaLeituraLermais.push([n, Math.round((Date.now() - inicioLeitura) / 100) / 10]); try { resetarTimerSilencio(); } catch (eT) {} }
 }
 function _lermaisReguaDoTexto() {
     try { if (typeof REGUAS_LERMAIS !== 'undefined' && textoAtual && REGUAS_LERMAIS.textos[textoAtual.id]) return REGUAS_LERMAIS.textos[textoAtual.id]; } catch (e) {}
@@ -1634,7 +1679,10 @@ function _lermaisRitmoRef(r) {
     if (!(uN > 0) || !(uT > 0)) return null;
     var rT = _lermaisTempoNaRegua(rg, uN);
     if (!(rT > 0)) return null;
-    return { pct: Math.round(rT / uT * 100), palavras: uN, tempoRef: Math.round(rT * 10) / 10, tempoPessoa: Math.round(uT * 10) / 10, aprox: !!ps.aprox, regua: (typeof REGUAS_LERMAIS !== 'undefined' ? REGUAS_LERMAIS.versao : '') };
+    var intr = ps.aprox ? null : _lermaisInterrupcoes(), somaI = 0, k;
+    if (intr) { for (k = 0; k < intr.length; k++) somaI += intr[k].seg; }
+    var pctSem = (intr && intr.length && uT - somaI > 0) ? Math.round(rT / (uT - somaI) * 100) : Math.round(rT / uT * 100);
+    return { pct: Math.round(rT / uT * 100), pctSemInterrupcoes: pctSem, interrupcoes: intr, palavras: uN, tempoRef: Math.round(rT * 10) / 10, tempoPessoa: Math.round(uT * 10) / 10, aprox: !!ps.aprox, regua: (typeof REGUAS_LERMAIS !== 'undefined' ? REGUAS_LERMAIS.versao : '') };
 }
 function _lermaisGraficoRegua(r) {
     var rg = _lermaisReguaDoTexto();
@@ -1712,7 +1760,7 @@ function exibirResultados(r) {
     // Aviso quando a fluencia nao foi medida automaticamente (modo gravacao/Android).
     if (r.fluencia === null || r.fluencia === undefined) {
         html += '<div style="background:#fff8e1;padding:10px 12px;border-radius:8px;margin-top:4px;font-size:0.82em;border-left:3px solid #ffb300;color:#6d4c00;">';
-        html += (r.ritmoRef && r.ritmoRef.pct) ? ('<strong>Flu\u00eancia (ritmo \u00d7 refer\u00eancia):</strong> ' + r.ritmoRef.pct + '% do ritmo da leitura de refer\u00eancia deste texto (voz Vit\u00f3ria). 100% = mesmo ritmo; acima = mais r\u00e1pido; abaixo = mais lento' + (r.ritmoRef.aprox ? ' (calculado pelo tempo total da leitura)' : '') + '. A pros\u00f3dia (entona\u00e7\u00e3o) \u00e9 avaliada pelo profissional. Ler mais r\u00e1pido que a refer\u00eancia n\u00e3o \u00e9 problema, desde que a precis\u00e3o e as pausas estejam boas. Este valor n\u00e3o entra no \u00edndice LERMAIS.') : '<strong>Fluencia (N/D):</strong> neste dispositivo a fluencia nao e medida automaticamente. Avalie por observacao clinica durante a leitura. Velocidade, precisao e completude foram calculadas normalmente.';
+        html += (r.ritmoRef && r.ritmoRef.pct) ? ('<strong>Flu\u00eancia (ritmo \u00d7 refer\u00eancia):</strong> ' + r.ritmoRef.pct + '% do ritmo da leitura de refer\u00eancia deste texto (voz Vit\u00f3ria)' + ((r.ritmoRef.interrupcoes && r.ritmoRef.interrupcoes.length) ? ', ' + r.ritmoRef.pctSemInterrupcoes + '% sem as interrup\u00e7\u00f5es' : '') + '. 100% = mesmo ritmo; acima = mais r\u00e1pido; abaixo = mais lento' + (r.ritmoRef.aprox ? ' (calculado pelo tempo total da leitura)' : '') + '. A pros\u00f3dia (entona\u00e7\u00e3o) \u00e9 avaliada pelo profissional. Ler mais r\u00e1pido que a refer\u00eancia n\u00e3o \u00e9 problema, desde que a precis\u00e3o e as pausas estejam boas. Este valor n\u00e3o entra no \u00edndice LERMAIS.') : '<strong>Fluencia (N/D):</strong> neste dispositivo a fluencia nao e medida automaticamente. Avalie por observacao clinica durante a leitura. Velocidade, precisao e completude foram calculadas normalmente.';
         html += '</div>';
     }
 
@@ -1725,7 +1773,18 @@ function exibirResultados(r) {
     html += '<p><strong>Tempo total:</strong> ' + r.tempoSegundos + ' segundos</p>';
     html += '<p><strong>Palavras corretas:</strong> ' + r.corretas + '/' + r.palavrasLidas + '</p>';
     var _pausasTxt = (r.pausasLongas === null || r.pausasLongas === undefined) ? 'nao medido neste dispositivo' : r.pausasLongas;
-    html += '<p><strong>Pausas longas (>3s):</strong> ' + _pausasTxt + '</p>';
+    if (r.ritmoRef && r.ritmoRef.interrupcoes) {
+        var _li = r.ritmoRef.interrupcoes, _lt = [], _q;
+        for (_q = 0; _q < _li.length; _q++) { _lt.push(_li[_q].seg + ' s ap\u00f3s \u201c' + _li[_q].palavra + '\u201d'); }
+        html += '<p><strong>Interrup\u00e7\u00f5es (3 s ou mais):</strong> ' + (_li.length ? _li.length + ' \u2014 ' + _lt.join('; ') + ' &#183; ritmo sem as interrup\u00e7\u00f5es: ' + r.ritmoRef.pctSemInterrupcoes + '%' : 'nenhuma') + '</p>';
+    } else {
+        html += '<p><strong>Pausas longas (>3s):</strong> ' + _pausasTxt + '</p>';
+    }
+    if (r.saltos && r.saltos.length) {
+        var _sl = [], _w;
+        for (_w = 0; _w < r.saltos.length; _w++) { _sl.push('palavras ' + r.saltos[_w].de + ' a ' + r.saltos[_w].ate + ' (' + r.saltos[_w].palavras + ') \u2014 retomou em \u201c' + r.saltos[_w].palavraRetomada + '\u201d' + (r.saltos[_w].t != null ? ' aos ' + r.saltos[_w].t + ' s' : '')); }
+        html += '<div style="background:#fff8e1;border-left:4px solid #f9a825;border-radius:6px;padding:8px 10px;margin-top:8px;"><strong>Recalibra\u00e7\u00e3o de posi\u00e7\u00e3o (avaliar):</strong> o leitor perdeu ou pulou o lugar no texto ' + r.saltos.length + ' vez(es). O programa reencontrou a leitura e seguiu dali: ' + _sl.join('; ') + '. As ' + r.puladasNoSalto + ' palavras do salto ficaram como <b>n\u00e3o lidas</b> (n\u00e3o contam como erro, mas reduzem a completude). Quem aplicou deve confirmar o que aconteceu.</div>';
+    }
     html += '</div>';
     html += '<div style="background:#e3f2fd;padding:12px;border-radius:8px;margin-top:12px;font-size:0.82em;border-left:3px solid #1565c0;">';
     html += '<strong>Como interpretar:</strong> O Indice LERMAIS (0-100) combina ' + ((r.fluencia === null || r.fluencia === undefined) ? 'Velocidade (43%) + Precisao (57%). ' : 'Velocidade (30%) + Precisao (40%) + Fluencia (30%). ');
@@ -1753,7 +1812,7 @@ function exibirResultados(r) {
         sexo: r.sexo,
         capturaModo: r.capturaModo || 'aovivo',
         data: new Date().toISOString(),
-        detalhes: { texto: r.texto, tema: r.tema, faixa: r.faixa, tempoSegundos: r.tempoSegundos, totalPalavras: r.totalPalavras, palavrasLidas: r.palavrasLidas, corretas: r.corretas, reguaId: (textoAtual ? textoAtual.id : ''), ritmoReferencia: (r.ritmoRef || null), reguaVersao: (typeof REGUAS_LERMAIS !== 'undefined' ? REGUAS_LERMAIS.versao : ''), linhaLeitura: _lermaisLinhaCompacta(), pausasLongas: r.pausasLongas, graficoData: r.graficoData, capturaModo: r.capturaModo || 'aovivo' }
+        detalhes: { texto: r.texto, tema: r.tema, faixa: r.faixa, tempoSegundos: r.tempoSegundos, totalPalavras: r.totalPalavras, palavrasLidas: r.palavrasLidas, corretas: r.corretas, reguaId: (textoAtual ? textoAtual.id : ''), ritmoReferencia: (r.ritmoRef || null), saltos: (r.saltos || []), puladasNoSalto: (r.puladasNoSalto || 0), reguaVersao: (typeof REGUAS_LERMAIS !== 'undefined' ? REGUAS_LERMAIS.versao : ''), linhaLeitura: _lermaisLinhaCompacta(), pausasLongas: r.pausasLongas, graficoData: r.graficoData, capturaModo: r.capturaModo || 'aovivo' }
     };
     // Salvar na API automaticamente (dupla seguranca, como REOCUPA)
     salvarNaAPI(r);
@@ -1914,6 +1973,8 @@ function salvarNaAPI(resultado) {
         corretas: resultado.corretas || 0,
         reguaId: textoAtual ? textoAtual.id : '',
         ritmoReferencia: resultado.ritmoRef || null,
+        saltos: resultado.saltos || [],
+        puladasNoSalto: resultado.puladasNoSalto || 0,
         linhaLeitura: _lermaisLinhaCompacta(),
         pacienteId: _sessionInfo ? (_sessionInfo.pacienteId || '') : '',
         pausasLongas: (resultado.pausasLongas === null || resultado.pausasLongas === undefined) ? null : resultado.pausasLongas,
