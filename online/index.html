@@ -708,14 +708,13 @@
                   <option value="Oculos">Oculos</option>
                   <option value="Lente de contato">Lente de contato</option>
                 </select>
-                <label style="font-size:0.85em;color:#555;">Nivel de Dificuldade:</label>
-                <select id="lermaisNivelDificuldade" style="width:100%;padding:8px;border:1px solid #ddd;border-radius:6px;margin-bottom:4px;">
-                  <option value="0">Sem indicacao (usa a idade)</option>
-                  <option value="3">Nivel 3 - mais facil (3 linhas)</option>
-                  <option value="2">Nivel 2 - intermediario (1 paragrafo)</option>
-                  <option value="1">Nivel 1 - mais dificil (2 paragrafos)</option>
-                </select>
-                <p style="font-size:0.72em;color:#888;line-height:1.4;margin-bottom:12px;">Use "Sem indicacao" para leitura ja consolidada (texto pela idade). Niveis 1/2/3 entregam textos curtos e ignoram a idade (ex.: alfabetizacao inicial, reabilitacao pos-lesao).</p>
+                <label style="font-size:0.85em;color:#555;">Texto da leitura:</label>
+                <input type="hidden" id="lermaisTextoId" value="">
+                <input type="hidden" id="lermaisNivelDificuldade" value="0">
+                <div id="lermaisTextoEscolhidoInfo" style="font-size:0.85em;color:#999;margin-bottom:6px;">Nenhum texto escolhido.</div>
+                <button type="button" class="btn btn-blue" onclick="lermaisAbrirEscolhaTema()" style="width:100%;padding:9px;font-size:13px;margin-bottom:6px;">&#128218; Escolher tema e texto</button>
+                <div id="lermaisEscolhaTema" style="display:none;max-height:340px;overflow:auto;background:#f5f6ff;border:1px solid #c5cae9;border-radius:8px;padding:6px;margin-bottom:8px;"></div>
+                <p style="font-size:0.72em;color:#888;line-height:1.4;margin-bottom:12px;">Escolha o texto pelo tema do caso. Ao lado de cada t&#237;tulo aparece a faixa (crian&#231;a, adolescente/adulto ou n&#237;vel 1 a 3) e o n&#250;mero de palavras. Todas as leituras desta aplica&#231;&#227;o usam o texto escolhido.</p>
               </div>
               <div style="background:#fff8e1;border:1px solid #ffe082;border-radius:8px;padding:10px 12px;margin:0 0 10px 0;font-size:0.92em;color:#5d4037;line-height:1.5;font-weight:bold;">
                 <strong>&#127873; 1 credito gratis ao se cadastrar!</strong> Depois: R$8/sessao de leitura (avulso) | R$7 (pacote 10).<br>
@@ -10498,6 +10497,56 @@ function _trmvIR(d){var r1=(d.reconhecimento1||{}).acertos,r2=(d.reconhecimento2
     }
 
     // === LERMAIS - Funcoes do painel ===
+    // ===== LERMAIS: ESCOLHA DO TEXTO PELO TEMA (17/12/2026) =====
+    // Nao ha mais sorteio: o profissional escolhe o texto pelo tema do caso. O menu e montado a partir de
+    // reabilitacao/lermais-textos.js (CATEGORIAS_LERMAIS + campo 'categorias' de cada texto): texto novo entra sozinho.
+    function _lermaisCarregarTextos(cb) {
+      if (typeof TEXTOS_LERMAIS !== 'undefined' && typeof CATEGORIAS_LERMAIS !== 'undefined') { cb(); return; }
+      var sc = document.createElement('script');
+      sc.src = 'reabilitacao/lermais-textos.js?v=' + Date.now();
+      sc.onload = function () { cb(); };
+      sc.onerror = function () { alert('N\u00e3o consegui carregar a lista de textos. Verifique a internet e tente de novo.'); };
+      document.body.appendChild(sc);
+    }
+    function _lermaisTextoIdPainel() { var e = document.getElementById('lermaisTextoId'); return e ? e.value : ''; }
+    function lermaisAbrirEscolhaTema() {
+      var box = document.getElementById('lermaisEscolhaTema');
+      if (!box) return;
+      if (box.style.display === 'block') { box.style.display = 'none'; return; }
+      _lermaisCarregarTextos(function () {
+        var html = '', c, i;
+        for (c = 0; c < CATEGORIAS_LERMAIS.length; c++) {
+          var cat = CATEGORIAS_LERMAIS[c], lista = textosDaCategoriaLermais(cat.id);
+          if (!lista.length) continue;
+          html += '<details style="margin:4px 0;border:1px solid #c5cae9;border-radius:6px;background:#fff;"><summary style="cursor:pointer;padding:6px 8px;font-weight:bold;color:#3949ab;font-size:13px;">' + _sanitizeHTML(cat.nome) + ' (' + lista.length + ')</summary>';
+          for (i = 0; i < lista.length; i++) {
+            var t = lista[i].texto, np = String(t.texto || '').split(/\s+/).length;
+            html += '<div onclick="lermaisEscolherTexto(\'' + String(t.id).replace(/[^A-Za-z0-9_]/g, '') + '\')" style="cursor:pointer;padding:6px 10px;border-top:1px solid #eee;font-size:12px;" onmouseover="this.style.background=\'#e8eaf6\'" onmouseout="this.style.background=\'\'">';
+            html += '<b>' + _sanitizeHTML(t.titulo) + '</b> <span style="color:#777;">\u2014 ' + _sanitizeHTML(t.tema) + ' \u00b7 ' + _sanitizeHTML(rotuloGrupoLermais(lista[i].grupo)) + ' \u00b7 ' + np + ' palavras</span></div>';
+          }
+          html += '</details>';
+        }
+        box.innerHTML = html || '<p style="font-size:12px;color:#777;">Nenhum texto com categoria.</p>';
+        box.style.display = 'block';
+      });
+    }
+    function lermaisEscolherTexto(id) {
+      _lermaisCarregarTextos(function () {
+        var achado = textoLermaisPorId(id);
+        if (!achado) { alert('Texto n\u00e3o encontrado.'); return; }
+        document.getElementById('lermaisTextoId').value = id;
+        var niv = document.getElementById('lermaisNivelDificuldade');
+        if (niv) niv.value = String(nivelDoGrupoLermais(achado.grupo));
+        var info = document.getElementById('lermaisTextoEscolhidoInfo');
+        if (info) {
+          info.innerHTML = '<b>' + _sanitizeHTML(achado.texto.titulo) + '</b> <span style="color:#777;">\u2014 ' + _sanitizeHTML(achado.texto.tema) + ' \u00b7 ' + _sanitizeHTML(rotuloGrupoLermais(achado.grupo)) + ' \u00b7 ' + String(achado.texto.texto || '').split(/\s+/).length + ' palavras</span>';
+          info.style.color = '#283593';
+        }
+        var box = document.getElementById('lermaisEscolhaTema');
+        if (box) box.style.display = 'none';
+      });
+    }
+
     async function iniciarLermais() {
       var nome = document.getElementById('lermaisNome').value.trim();
       var dn = document.getElementById('lermaisDn').value;
@@ -10509,7 +10558,8 @@ function _trmvIR(d){var r1=(d.reconhecimento1||{}).acertos,r2=(d.reconhecimento2
       if (isNaN(nivelDificuldade)) nivelDificuldade = 0;
       if (!nome) { alert('Preencha o nome do paciente.'); return; }
       // A data de nascimento so e obrigatoria quando o nivel e 0 (texto escolhido pela idade).
-      if (!dn && nivelDificuldade === 0) { alert('Preencha a data de nascimento (ou escolha um nivel de dificuldade).'); return; }
+      if (!_lermaisTextoIdPainel()) { alert('Escolha o texto da leitura (bot\u00e3o "Escolher tema e texto").'); return; }
+      if (!dn && nivelDificuldade === 0) { alert('Preencha a data de nascimento (o texto escolhido \u00e9 de uma faixa por idade).'); return; }
       if (!(await _temSaldoTipo('lermaisCredits', 'LERMAIS', 'LERMAIS'))) return;
       if (!_confirmarCredito(1, 'LERMAIS')) return;
       // Buscar pacienteId do cadastro (se existir)
@@ -10522,7 +10572,7 @@ function _trmvIR(d){var r1=(d.reconhecimento1||{}).acertos,r2=(d.reconhecimento2
           }
         }
       }
-      var dados = { nome: nome, dn: dn, sexo: sexo, escolaridade: escolaridade, lateralidade: lateralidade, correcaoVisual: correcaoVisual, nivelDificuldade: nivelDificuldade, email: currentUser || '', pacienteId: pacienteId };
+      var dados = { nome: nome, dn: dn, sexo: sexo, escolaridade: escolaridade, lateralidade: lateralidade, correcaoVisual: correcaoVisual, nivelDificuldade: nivelDificuldade, textoId: _lermaisTextoIdPainel(), email: currentUser || '', pacienteId: pacienteId };
       // CORRECAO: "Aplicar Aqui" agora cria uma sessao no servidor primeiro (modo ?s=),
       // igual ao REOCUPA. Sem isso, o envio dos resultados falhava (sem sessionId o
       // servidor nao reconhecia a sessao). Se a criacao da sessao falhar, cai no ?d= como plano B.
@@ -10540,7 +10590,7 @@ function _trmvIR(d){var r1=(d.reconhecimento1||{}).acertos,r2=(d.reconhecimento2
           lateralidade: lateralidade,
           correcaoVisual: correcaoVisual,
           nivelDificuldade: nivelDificuldade,
-          extras: JSON.stringify({ nivelDificuldade: nivelDificuldade }),
+          extras: JSON.stringify({ nivelDificuldade: nivelDificuldade, textoId: _lermaisTextoIdPainel() }), textoId: _lermaisTextoIdPainel(),
           pacienteId: pacienteId
         };
         var _rsL = await fetch(API_URL + '/save-session', {
@@ -10599,7 +10649,8 @@ function _trmvIR(d){var r1=(d.reconhecimento1||{}).acertos,r2=(d.reconhecimento2
       if (isNaN(nivelDificuldade)) nivelDificuldade = 0;
       if (!nome) { alert('Preencha o nome do paciente.'); return; }
       // A data de nascimento so e obrigatoria quando o nivel e 0 (texto escolhido pela idade).
-      if (!dn && nivelDificuldade === 0) { alert('Preencha a data de nascimento (ou escolha um nivel de dificuldade).'); return; }
+      if (!_lermaisTextoIdPainel()) { alert('Escolha o texto da leitura (bot\u00e3o "Escolher tema e texto").'); return; }
+      if (!dn && nivelDificuldade === 0) { alert('Preencha a data de nascimento (o texto escolhido \u00e9 de uma faixa por idade).'); return; }
       if (!(await _temSaldoTipo('lermaisCredits', 'LERMAIS', 'LERMAIS'))) return;
       if (!_confirmarCredito(1, 'LERMAIS')) return;
       // Buscar pacienteId do cadastro
@@ -10625,7 +10676,7 @@ function _trmvIR(d){var r1=(d.reconhecimento1||{}).acertos,r2=(d.reconhecimento2
           lateralidade: lateralidade,
           correcaoVisual: correcaoVisual,
           nivelDificuldade: nivelDificuldade,
-          extras: JSON.stringify({ nivelDificuldade: nivelDificuldade }),
+          extras: JSON.stringify({ nivelDificuldade: nivelDificuldade, textoId: _lermaisTextoIdPainel() }), textoId: _lermaisTextoIdPainel(),
           pacienteId: pacienteId
         };
         var resp = await fetch(API_URL + '/save-session', {

@@ -156,6 +156,10 @@ body.tema-neutro{background:linear-gradient(135deg,#e8f5e9 0%,#c8e6c9 50%,#e8f5e
                     </select>
                 </div>
                 <div class="form-group">
+                    <label>Texto da leitura (por tema)</label>
+                    <select id="textoEscolhidoPagina"><option value="">Escolha o texto...</option></select>
+                </div>
+                <div class="form-group" style="display:none;">
                     <label>N&#237;vel de Dificuldade</label>
                     <select id="nivelDificuldade">
                         <option value="0">Sem indica&#231;&#227;o (usa a idade)</option>
@@ -234,7 +238,7 @@ body.tema-neutro{background:linear-gradient(135deg,#e8f5e9 0%,#c8e6c9 50%,#e8f5e
         </div>
         <!-- BOTOES -->
         <div class="botoes" id="botoesArea">
-            <button class="btn btn-iniciar" id="btnSortear" onclick="sortearTexto()">&#127922; Sortear Texto</button>
+            <button class="btn btn-iniciar" id="btnSortear" onclick="sortearTexto()">&#128214; Abrir Texto</button>
             <button class="btn btn-parar" id="btnParar" onclick="finalizarLeitura()" style="display:none;">&#9209;&#65039; Finalizar</button>
             <button class="btn btn-novo" id="btnNovo" onclick="novaLeitura()" style="display:none;">&#128260; Nova Leitura</button>
             <button class="btn btn-historico" id="btnHistorico" onclick="toggleHistorico()" style="display:none;">&#128202; Hist&#243;rico</button>
@@ -935,9 +939,14 @@ function sortearTexto() {
     var nome = document.getElementById('nome').value.trim();
     if (!nome) { alert('Preencha o nome antes de sortear.'); return; }
 
-    // Le o nivel de dificuldade escolhido pelo profissional (0 = sem indicacao).
+    // Texto escolhido pelo profissional (painel) ou no seletor do acesso direto. Sem sorteio (17/12/2026).
+    var _selP = document.getElementById('textoEscolhidoPagina');
+    var _idEsc = _textoEscolhidoLermais || (_selP ? _selP.value : '');
+    var _esc = (_idEsc && typeof textoLermaisPorId === 'function') ? textoLermaisPorId(_idEsc) : null;
+    if (!_esc && !_sessionInfo) { alert('Escolha o texto da leitura (por tema) antes de come\u00e7ar.'); return; }
+    // Le o nivel de dificuldade (vem do texto escolhido; link antigo sem texto: o nivel enviado pelo painel)
     var nivelEl = document.getElementById('nivelDificuldade');
-    nivelDificuldadeAtual = nivelEl ? parseInt(nivelEl.value, 10) : 0;
+    nivelDificuldadeAtual = _esc ? nivelDoGrupoLermais(_esc.grupo) : (nivelEl ? parseInt(nivelEl.value, 10) : 0);
     if (isNaN(nivelDificuldadeAtual)) nivelDificuldadeAtual = 0;
 
     // A idade so e obrigatoria no modo "Sem indicacao" (nivel 0), pois so nesse
@@ -948,7 +957,7 @@ function sortearTexto() {
     }
     if (!document.getElementById('sexo').value) { alert('Selecione o sexo para aplicar o tema visual.'); return; }
 
-    textoAtual = sortearTextoLermais(idadeAnos, nivelDificuldadeAtual);
+    textoAtual = _esc ? _esc.texto : sortearTextoLermais(idadeAnos, nivelDificuldadeAtual); // sorteio so para link antigo, criado antes da escolha por tema
     palavrasTexto = textoAtual.texto.split(/\s+/);
     palavraAtualIdx = 0;
     palavrasCorretas = 0;
@@ -2129,6 +2138,35 @@ function novaLeitura() {
 // mas preserva o campo "extras". Por isso o painel envia o nivel tambem dentro de
 // extras (JSON). Aqui procuramos nas duas fontes: campo direto e dentro de extras.
 // Retorna um numero (0, 1, 2, 3) ou null se nao houver indicacao.
+// ===== TEXTO ESCOLHIDO PELO PROFISSIONAL (17/12/2026): sem sorteio =====
+var _textoEscolhidoLermais = '';
+function _extrairTextoId(dados) {
+    if (!dados) return '';
+    if (dados.textoId) return String(dados.textoId);
+    var ex = dados.extras;
+    if (typeof ex === 'string') { try { ex = JSON.parse(ex); } catch (e) { ex = null; } }
+    return (ex && ex.textoId) ? String(ex.textoId) : '';
+}
+// Recebe o codigo do texto e ajusta o nivel (o inicio automatico usa o nivel para saber se precisa da idade).
+function _aplicarTextoRecebido(dados, nivEl) {
+    _textoEscolhidoLermais = _extrairTextoId(dados);
+    var achado = (_textoEscolhidoLermais && typeof textoLermaisPorId === 'function') ? textoLermaisPorId(_textoEscolhidoLermais) : null;
+    if (!achado) { _textoEscolhidoLermais = ''; return; }
+    if (nivEl) nivEl.value = String(nivelDoGrupoLermais(achado.grupo));
+}
+// Acesso direto (sem link): preenche o seletor por tema a partir de CATEGORIAS_LERMAIS.
+function _lermaisMontarSelectTextos() {
+    var sel = document.getElementById('textoEscolhidoPagina');
+    if (!sel || typeof CATEGORIAS_LERMAIS === 'undefined') return;
+    var c, i, og, op;
+    for (c = 0; c < CATEGORIAS_LERMAIS.length; c++) {
+        var lista = textosDaCategoriaLermais(CATEGORIAS_LERMAIS[c].id);
+        if (!lista.length) continue;
+        og = document.createElement('optgroup'); og.label = CATEGORIAS_LERMAIS[c].nome;
+        for (i = 0; i < lista.length; i++) { op = document.createElement('option'); op.value = lista[i].texto.id; op.textContent = lista[i].texto.titulo + ' \u2014 ' + rotuloGrupoLermais(lista[i].grupo) + ' \u00b7 ' + lista[i].texto.texto.split(/\s+/).length + ' palavras'; og.appendChild(op); }
+        sel.appendChild(og);
+    }
+}
 function _extrairNivelDificuldade(dados) {
     if (!dados) return null;
     // 1) Campo direto (funciona no modo ?d=, que nao passa pelo servidor)
@@ -2175,6 +2213,7 @@ function _decodificarURL() {
         var nivEl = document.getElementById('nivelDificuldade');
         var nivelRecebido = _extrairNivelDificuldade(dados);
         if (nivEl && nivelRecebido !== null) { nivEl.value = String(nivelRecebido); }
+        _aplicarTextoRecebido(dados, nivEl);
         _sessionInfo = dados;
         // Esconde o formulario de dados e as instrucoes no modo painel (dados vieram do painel).
         _ocultarFormularioPainel();
@@ -2337,6 +2376,7 @@ function _exibirAvisoCompatibilidade() {
 _exibirAvisoCompatibilidade();
 
 // Modo painel
+try { _lermaisMontarSelectTextos(); } catch (eMs) {}
 var params = new URLSearchParams(window.location.search);
 if (params.get('s')) {
     // MODO SESSAO UNICA
@@ -2364,6 +2404,7 @@ if (params.get('s')) {
             var nivEl2 = document.getElementById('nivelDificuldade');
             var nivelRecebido = _extrairNivelDificuldade(data);
             if (nivEl2 && nivelRecebido !== null) { nivEl2.value = String(nivelRecebido); }
+            _aplicarTextoRecebido(data, nivEl2);
             // Esconde o formulario de dados e as instrucoes (dados vieram do painel).
             _ocultarFormularioPainel();
             _criarBotaoEnviar();
