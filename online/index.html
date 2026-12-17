@@ -708,6 +708,15 @@
                   <option value="Oculos">Oculos</option>
                   <option value="Lente de contato">Lente de contato</option>
                 </select>
+                <label style="font-size:0.85em;color:#555;">N&#237;vel de dificuldade (filtra os textos):</label>
+                <select id="lermaisNivelFiltro" onchange="lermaisFiltrarNivel()" style="width:100%;padding:8px;border:1px solid #ddd;border-radius:6px;margin-bottom:4px;">
+                  <option value="">Todos os n&#237;veis</option>
+                  <option value="0">Textos por idade (crian&#231;a ou adolescente/adulto)</option>
+                  <option value="3">N&#237;vel 3 - mais f&#225;cil (3 linhas)</option>
+                  <option value="2">N&#237;vel 2 - intermedi&#225;rio (1 par&#225;grafo)</option>
+                  <option value="1">N&#237;vel 1 - mais dif&#237;cil (2 par&#225;grafos)</option>
+                </select>
+                <p style="font-size:0.72em;color:#888;line-height:1.4;margin-bottom:8px;">Para quem ainda l&#234; com muita dificuldade (ex.: alfabetiza&#231;&#227;o, p&#243;s-AVC), escolha um n&#237;vel: o menu de temas passa a mostrar s&#243; os textos daquele n&#237;vel.</p>
                 <label style="font-size:0.85em;color:#555;">Texto da leitura:</label>
                 <input type="hidden" id="lermaisTextoId" value="">
                 <input type="hidden" id="lermaisNivelDificuldade" value="0">
@@ -10509,25 +10518,46 @@ function _trmvIR(d){var r1=(d.reconhecimento1||{}).acertos,r2=(d.reconhecimento2
       document.body.appendChild(sc);
     }
     function _lermaisTextoIdPainel() { var e = document.getElementById('lermaisTextoId'); return e ? e.value : ''; }
+    function _lermaisFiltroNivel() { var e = document.getElementById('lermaisNivelFiltro'); return e ? e.value : ''; }
+    // Monta (e mostra) o menu de temas, so com os textos do nivel escolhido no filtro (vazio = todos).
+    function _lermaisMontarMenuTema() {
+      var box = document.getElementById('lermaisEscolhaTema');
+      if (!box) return;
+      var filtro = _lermaisFiltroNivel(), html = '', c, i;
+      for (c = 0; c < CATEGORIAS_LERMAIS.length; c++) {
+        var cat = CATEGORIAS_LERMAIS[c];
+        var lista = textosDaCategoriaLermais(cat.id).filter(function (x) { return filtro === '' || String(nivelDoGrupoLermais(x.grupo)) === filtro; });
+        if (!lista.length) continue;
+        html += '<details style="margin:4px 0;border:1px solid #c5cae9;border-radius:6px;background:#fff;"><summary style="cursor:pointer;padding:6px 8px;font-weight:bold;color:#3949ab;font-size:13px;">' + _sanitizeHTML(cat.nome) + ' (' + lista.length + ')</summary>';
+        for (i = 0; i < lista.length; i++) {
+          var t = lista[i].texto, np = String(t.texto || '').split(/\s+/).length;
+          html += '<div onclick="lermaisEscolherTexto(\'' + String(t.id).replace(/[^A-Za-z0-9_]/g, '') + '\')" style="cursor:pointer;padding:6px 10px;border-top:1px solid #eee;font-size:12px;" onmouseover="this.style.background=\'#e8eaf6\'" onmouseout="this.style.background=\'\'">';
+          html += '<b>' + _sanitizeHTML(t.titulo) + '</b> <span style="color:#777;">\u2014 ' + _sanitizeHTML(t.tema) + ' \u00b7 ' + _sanitizeHTML(rotuloGrupoLermais(lista[i].grupo)) + ' \u00b7 ' + np + ' palavras</span></div>';
+        }
+        html += '</details>';
+      }
+      box.innerHTML = html || '<p style="font-size:12px;color:#777;">Nenhum texto neste n\u00edvel.</p>';
+      box.style.display = 'block';
+    }
     function lermaisAbrirEscolhaTema() {
       var box = document.getElementById('lermaisEscolhaTema');
       if (!box) return;
       if (box.style.display === 'block') { box.style.display = 'none'; return; }
+      _lermaisCarregarTextos(_lermaisMontarMenuTema);
+    }
+    // Troca do filtro de nivel: limpa o texto escolhido se ele for de outro nivel e mostra o menu ja filtrado.
+    function lermaisFiltrarNivel() {
       _lermaisCarregarTextos(function () {
-        var html = '', c, i;
-        for (c = 0; c < CATEGORIAS_LERMAIS.length; c++) {
-          var cat = CATEGORIAS_LERMAIS[c], lista = textosDaCategoriaLermais(cat.id);
-          if (!lista.length) continue;
-          html += '<details style="margin:4px 0;border:1px solid #c5cae9;border-radius:6px;background:#fff;"><summary style="cursor:pointer;padding:6px 8px;font-weight:bold;color:#3949ab;font-size:13px;">' + _sanitizeHTML(cat.nome) + ' (' + lista.length + ')</summary>';
-          for (i = 0; i < lista.length; i++) {
-            var t = lista[i].texto, np = String(t.texto || '').split(/\s+/).length;
-            html += '<div onclick="lermaisEscolherTexto(\'' + String(t.id).replace(/[^A-Za-z0-9_]/g, '') + '\')" style="cursor:pointer;padding:6px 10px;border-top:1px solid #eee;font-size:12px;" onmouseover="this.style.background=\'#e8eaf6\'" onmouseout="this.style.background=\'\'">';
-            html += '<b>' + _sanitizeHTML(t.titulo) + '</b> <span style="color:#777;">\u2014 ' + _sanitizeHTML(t.tema) + ' \u00b7 ' + _sanitizeHTML(rotuloGrupoLermais(lista[i].grupo)) + ' \u00b7 ' + np + ' palavras</span></div>';
+        var id = _lermaisTextoIdPainel(), f = _lermaisFiltroNivel();
+        if (id && f !== '') {
+          var ach = textoLermaisPorId(id);
+          if (ach && String(nivelDoGrupoLermais(ach.grupo)) !== f) {
+            document.getElementById('lermaisTextoId').value = '';
+            var nv = document.getElementById('lermaisNivelDificuldade'); if (nv) nv.value = '0';
+            var inf = document.getElementById('lermaisTextoEscolhidoInfo'); if (inf) { inf.innerHTML = 'Nenhum texto escolhido.'; inf.style.color = '#999'; }
           }
-          html += '</details>';
         }
-        box.innerHTML = html || '<p style="font-size:12px;color:#777;">Nenhum texto com categoria.</p>';
-        box.style.display = 'block';
+        _lermaisMontarMenuTema();
       });
     }
     function lermaisEscolherTexto(id) {
