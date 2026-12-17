@@ -1314,6 +1314,7 @@ function atualizarMetricas() {
     document.getElementById('mPPM').textContent = ppm;
     document.getElementById('mPrecisao').textContent = precisao + '%';
     document.getElementById('mFluencia').textContent = 'n/d';
+    var _mfr = document.getElementById('mFluencia').nextElementSibling; if (_mfr) _mfr.textContent = 'Flu\u00eancia';
 }
 // ===== VERIFICACAO DE MICROFONE =====
 var _micStream = null;
@@ -1569,6 +1570,8 @@ function _montarDominiosLermais(r) {
     } else {
         dom['Fluencia'] = { pontuacao: r.fluencia, max: 10, classificacao: r.fluencia >= 8 ? 'Fluente' : r.fluencia >= 5 ? 'Moderada' : 'Disfluente' };
     }
+    // Fluencia como ritmo em relacao a referencia (informativo; nao entra no indice)
+    if (r.ritmoRef && r.ritmoRef.pct) { dom['Fluencia (ritmo x referencia)'] = { pontuacao: r.ritmoRef.pct, max: Math.max(100, r.ritmoRef.pct), classificacao: 'ritmo de ' + r.ritmoRef.pct + '% da leitura de referencia (voz Vitoria)' }; }
     return dom;
 }
 // ===== REGUA DE REFERENCIA (voz Vitoria, 90%) - 16/12/2026 =====
@@ -1623,6 +1626,16 @@ function _lermaisLinhaCompacta() {
     if (_linhaLeituraLermais.length && (i - passo) !== _linhaLeituraLermais.length - 1) { var u = _linhaLeituraLermais[_linhaLeituraLermais.length - 1]; out.push(u[0], u[1]); }
     return out;
 }
+// Ritmo em relacao a referencia: 100 = mesmo ritmo da Vitoria; acima = mais rapido; abaixo = mais lento.
+function _lermaisRitmoRef(r) {
+    var rg = _lermaisReguaDoTexto(); if (!rg) return null;
+    var ps = _lermaisLinhaPessoa(r, rg); if (!ps) return null;
+    var u = ps.pts[ps.pts.length - 1], uN = u[0], uT = u[1];
+    if (!(uN > 0) || !(uT > 0)) return null;
+    var rT = _lermaisTempoNaRegua(rg, uN);
+    if (!(rT > 0)) return null;
+    return { pct: Math.round(rT / uT * 100), palavras: uN, tempoRef: Math.round(rT * 10) / 10, tempoPessoa: Math.round(uT * 10) / 10, aprox: !!ps.aprox, regua: (typeof REGUAS_LERMAIS !== 'undefined' ? REGUAS_LERMAIS.versao : '') };
+}
 function _lermaisGraficoRegua(r) {
     var rg = _lermaisReguaDoTexto();
     if (!rg) return '';
@@ -1667,6 +1680,8 @@ function _lermaisGraficoRegua(r) {
 }
 
 function exibirResultados(r) {
+    try { r.ritmoRef = _lermaisRitmoRef(r); } catch (eRr) { r.ritmoRef = null; }
+    try { var _mf = document.getElementById('mFluencia'); if (_mf && r.ritmoRef && r.ritmoRef.pct) { _mf.textContent = r.ritmoRef.pct + '%'; if (_mf.nextElementSibling) _mf.nextElementSibling.textContent = 'Flu\u00eancia (ritmo \u00d7 ref.)'; } } catch (eMf) {}
     var classificacao = '';
     if (r.indiceLermais >= 80) classificacao = 'Excelente';
     else if (r.indiceLermais >= 65) classificacao = 'Bom';
@@ -1689,15 +1704,15 @@ function exibirResultados(r) {
     html += '<div style="background:#fff;padding:12px;border-radius:8px;text-align:center;border:1px solid #e0e0e0;">';
     html += '<div style="font-size:1.3em;font-weight:bold;color:#2e7d32;">' + r.precisao + '%</div><div style="font-size:0.8em;color:#777;">Precisao</div></div>';
     html += '<div style="background:#fff;padding:12px;border-radius:8px;text-align:center;border:1px solid #e0e0e0;">';
-    var _fluTxt = (r.fluencia === null || r.fluencia === undefined) ? 'N/D' : (r.fluencia + '/10');
-    html += '<div style="font-size:1.3em;font-weight:bold;color:#6a1b9a;">' + _fluTxt + '</div><div style="font-size:0.8em;color:#777;">Fluencia</div></div>';
+    var _fluTxt = (r.fluencia === null || r.fluencia === undefined) ? ((r.ritmoRef && r.ritmoRef.pct) ? (r.ritmoRef.pct + '%') : 'N/D') : (r.fluencia + '/10');
+    html += '<div style="font-size:1.3em;font-weight:bold;color:#6a1b9a;">' + _fluTxt + '</div><div style="font-size:0.8em;color:#777;">' + ((r.ritmoRef && r.ritmoRef.pct) ? 'Flu\u00eancia (ritmo \u00d7 ref.)' : 'Fluencia') + '</div></div>';
     html += '<div style="background:#fff;padding:12px;border-radius:8px;text-align:center;border:1px solid #e0e0e0;">';
     html += '<div style="font-size:1.3em;font-weight:bold;color:#e65100;">' + r.completude + '%</div><div style="font-size:0.8em;color:#777;">Completude</div></div>';
     html += '</div>';
     // Aviso quando a fluencia nao foi medida automaticamente (modo gravacao/Android).
     if (r.fluencia === null || r.fluencia === undefined) {
         html += '<div style="background:#fff8e1;padding:10px 12px;border-radius:8px;margin-top:4px;font-size:0.82em;border-left:3px solid #ffb300;color:#6d4c00;">';
-        html += '<strong>Fluencia (N/D):</strong> neste dispositivo a fluencia nao e medida automaticamente. Avalie por observacao clinica durante a leitura. Velocidade, precisao e completude foram calculadas normalmente.';
+        html += (r.ritmoRef && r.ritmoRef.pct) ? ('<strong>Flu\u00eancia (ritmo \u00d7 refer\u00eancia):</strong> ' + r.ritmoRef.pct + '% do ritmo da leitura de refer\u00eancia deste texto (voz Vit\u00f3ria). 100% = mesmo ritmo; acima = mais r\u00e1pido; abaixo = mais lento' + (r.ritmoRef.aprox ? ' (calculado pelo tempo total da leitura)' : '') + '. A pros\u00f3dia (entona\u00e7\u00e3o) \u00e9 avaliada pelo profissional. Este valor n\u00e3o entra no \u00edndice LERMAIS.') : '<strong>Fluencia (N/D):</strong> neste dispositivo a fluencia nao e medida automaticamente. Avalie por observacao clinica durante a leitura. Velocidade, precisao e completude foram calculadas normalmente.';
         html += '</div>';
     }
 
@@ -1738,7 +1753,7 @@ function exibirResultados(r) {
         sexo: r.sexo,
         capturaModo: r.capturaModo || 'aovivo',
         data: new Date().toISOString(),
-        detalhes: { texto: r.texto, tema: r.tema, faixa: r.faixa, tempoSegundos: r.tempoSegundos, totalPalavras: r.totalPalavras, palavrasLidas: r.palavrasLidas, corretas: r.corretas, reguaId: (textoAtual ? textoAtual.id : ''), reguaVersao: (typeof REGUAS_LERMAIS !== 'undefined' ? REGUAS_LERMAIS.versao : ''), linhaLeitura: _lermaisLinhaCompacta(), pausasLongas: r.pausasLongas, graficoData: r.graficoData, capturaModo: r.capturaModo || 'aovivo' }
+        detalhes: { texto: r.texto, tema: r.tema, faixa: r.faixa, tempoSegundos: r.tempoSegundos, totalPalavras: r.totalPalavras, palavrasLidas: r.palavrasLidas, corretas: r.corretas, reguaId: (textoAtual ? textoAtual.id : ''), ritmoReferencia: (r.ritmoRef || null), reguaVersao: (typeof REGUAS_LERMAIS !== 'undefined' ? REGUAS_LERMAIS.versao : ''), linhaLeitura: _lermaisLinhaCompacta(), pausasLongas: r.pausasLongas, graficoData: r.graficoData, capturaModo: r.capturaModo || 'aovivo' }
     };
     // Salvar na API automaticamente (dupla seguranca, como REOCUPA)
     salvarNaAPI(r);
@@ -1898,6 +1913,7 @@ function salvarNaAPI(resultado) {
         palavrasLidas: resultado.palavrasLidas || 0,
         corretas: resultado.corretas || 0,
         reguaId: textoAtual ? textoAtual.id : '',
+        ritmoReferencia: resultado.ritmoRef || null,
         linhaLeitura: _lermaisLinhaCompacta(),
         pacienteId: _sessionInfo ? (_sessionInfo.pacienteId || '') : '',
         pausasLongas: (resultado.pausasLongas === null || resultado.pausasLongas === undefined) ? null : resultado.pausasLongas,
@@ -1946,6 +1962,7 @@ function novaLeitura() {
     autocorrecoes = 0;
     graficoData = [];
     leituraFinalizada = false;
+    try { var _mfN = document.getElementById('mFluencia'); if (_mfN) { _mfN.textContent = 'n/d'; if (_mfN.nextElementSibling) _mfN.nextElementSibling.textContent = 'Flu\u00eancia'; } } catch (eMfN) {}
     // Carregar historico para o grafico fantasma
     carregarHistorico();
 }
