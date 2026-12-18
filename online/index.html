@@ -7322,6 +7322,7 @@ function _trmvIR(d){var r1=(d.reconhecimento1||{}).acertos,r2=(d.reconhecimento2
         var nomeNorm = pac.nome ? pac.nome.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim() : '';
         return resultados.filter(function(r) {
           var d = r.data || {};
+          if (d._tipoRegistro === 'diagnostico') return false; // 18/12/2026: falha tecnica (caixa-preta) nao e resultado
           var fd = d.formData || {};
           if (d.pacienteId === pac.id || fd.pacienteId === pac.id) return true;
           if (pacIdHash && pacIdHash !== '-' && (d.idPaciente === pacIdHash || fd.id === pacIdHash)) return true;
@@ -10756,6 +10757,7 @@ function _trmvIR(d){var r1=(d.reconhecimento1||{}).acertos,r2=(d.reconhecimento2
           var r = todos[i];
           var d = r.data || {};
           if (d.tipo !== 'lermais' && d.escala !== 'LERMAIS') continue;
+          if (d._tipoRegistro === 'diagnostico') continue; // 18/12/2026: falha tecnica nao entra na evolucao
           var nPac = String((d.paciente && typeof d.paciente === 'object') ? (d.paciente.nome || '') : (d.paciente || '')).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
           if (nPac === nomeNorm) sessoes.push(d);
         }
@@ -11062,6 +11064,7 @@ function _trmvIR(d){var r1=(d.reconhecimento1||{}).acertos,r2=(d.reconhecimento2
         var _results = (data && Array.isArray(data.results)) ? data.results : [];
         var todos = _results.filter(function(r) {
           var d = r.data || {};
+          if (d._tipoRegistro === 'diagnostico') return false; // 18/12/2026: falha tecnica (caixa-preta) nao e resultado
           var fd = d.formData || {};
           // Match por pacienteId (campo direto)
           if (d.pacienteId === pacId || fd.pacienteId === pacId) return true;
@@ -14857,6 +14860,7 @@ function _trmvIR(d){var r1=(d.reconhecimento1||{}).acertos,r2=(d.reconhecimento2
         var todos = (data.results || []).filter(function(r) { try {
           // 17/12/2026: registro com formato inesperado e PULADO, nunca derruba o SMART (regra do clinico geral)
           var d = r.data || {};
+          if (d._tipoRegistro === 'diagnostico') return false; // 18/12/2026: falha tecnica (caixa-preta) nao e resultado
           var fd = d.formData || {};
           // Match por pacienteId (campo direto)
           if (d.pacienteId === pacId || fd.pacienteId === pacId) return true;

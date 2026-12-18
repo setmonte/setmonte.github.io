@@ -791,26 +791,19 @@ function _reportarFalhaLermais(motivo) {
             },
             linhaDoTempo: _diag.eventos
         };
-        var body = { email: email, tipo: 'lermais', sessionId: sessionId || ('diag-' + Date.now().toString(36)), data: dataTecnica };
+        // 18/12/2026: codigo PROPRIO (antes usava o codigo da aplicacao e apagaria o resultado da 1a leitura).
+        var _idDiag = _lermaisIdFalha || ((sessionId ? String(sessionId).replace(/[^a-zA-Z0-9_-]/g, '') + '-falha-' : 'diag-') + Date.now().toString(36));
+        dataTecnica.aplicacaoId = sessionId; dataTecnica.audioFalha = _lermaisIdFalha ? ('lermais/' + _lermaisIdFalha) : '';
+        var body = { email: email, tipo: 'lermais', sessionId: _idDiag, data: dataTecnica };
         var payload = JSON.stringify(body);
         // Preferimos sendBeacon (funciona ate quando a pagina esta fechando). Se nao houver,
         // caimos para fetch com keepalive. Qualquer falha e silenciosa: nunca atrapalha o paciente.
-        var enviado = false;
+        // 18/12/2026: antes ia por sendBeacon, que manda credenciais; a Lambda responde '*' e o navegador BLOQUEAVA (CORS).
+        // Agora: fetch com keepalive e sem credenciais. sendBeacon (texto simples) so se o fetch nao existir.
         try {
-            if (navigator.sendBeacon) {
-                var blob = new Blob([payload], { type: 'application/json' });
-                enviado = navigator.sendBeacon(_API_URL + '/save-result', blob);
-            }
-        } catch (e) { enviado = false; }
-        if (!enviado) {
-            try {
-                fetch(_API_URL + '/save-result', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: payload,
-                    keepalive: true
-                }).catch(function () {});
-            } catch (e) {}
+            fetch(_API_URL + '/save-result', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: payload, keepalive: true, credentials: 'omit' }).catch(function () {});
+        } catch (e) {
+            try { if (navigator.sendBeacon) navigator.sendBeacon(_API_URL + '/save-result', new Blob([payload], { type: 'text/plain' })); } catch (e2) {}
         }
     } catch (e) { /* diagnostico nunca pode quebrar o programa */ }
 }
@@ -1482,10 +1475,12 @@ function _gpcParar() {
 }
 // 18/12/2026: leitura que deu "nenhuma palavra" guarda o audio (7 dias) com codigo proprio (<aplicacao>-falha-<hora>),
 // para conferir depois o que aconteceu. Nao mexe no resultado de nenhuma outra leitura.
+var _lermaisIdFalha = '';
 function _gpcGuardarFalha() {
     if (!_gpcRec) return;
     var base = (_sessionInfo && _sessionInfo.sessionId) ? _sessionInfo.sessionId : 'lm';
     var id = String(base).replace(/[^a-zA-Z0-9_-]/g, '') + '-falha-' + Date.now().toString(36);
+    _lermaisIdFalha = id;
     _gpcCorpoAuto = null;
     _diagEvento('audio da falha guardado como lermais/' + id);
     console.log('LERMAIS diagnostico: audio da falha = lermais/' + id);
