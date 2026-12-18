@@ -20689,16 +20689,18 @@ function _trmvIR(d){var r1=(d.reconhecimento1||{}).acertos,r2=(d.reconhecimento2
         'Grupos de 2 a 3 palavras, leitura picada; \u00eanfase e entona\u00e7\u00e3o n\u00e3o marcam o fim das frases.',
         'Mistura de leitura corrida, pausas no meio da frase e alguma leitura picada; \u00eanfase e entona\u00e7\u00e3o razo\u00e1veis.',
         'Bom fraseado, em unidades de ora\u00e7\u00e3o e de frase, com aten\u00e7\u00e3o \u00e0 express\u00e3o.'] },
-      { k: 'fluidez', nome: 'Fluidez (hesita\u00e7\u00f5es e dificuldades)', niveis: [
-        'Muitas hesita\u00e7\u00f5es, falsos in\u00edcios, repeti\u00e7\u00f5es e pausas para decifrar palavras.',
-        'V\u00e1rias interrup\u00e7\u00f5es por dificuldade com palavras ou estruturas.',
-        'L\u00ea com suavidade, com algumas interrup\u00e7\u00f5es resolvidas r\u00e1pido, em geral por autocorre\u00e7\u00e3o.',
-        'Em geral suave; poucas interrup\u00e7\u00f5es por dificuldade com palavras.'] },
-      { k: 'ritmo', nome: 'Ritmo', niveis: [
-        'Lento e laborioso.',
-        'Moderadamente lento, ou alterna trechos lentos e apressados.',
-        'Ritmo misto: parte lenta, parte de conversa.',
-        'Ritmo de conversa durante todo o texto; nem apressado nem lento.'] }
+      // 18/12/2026: Fluidez corrigida (os textos 3 e 4 estavam trocados em relacao a escala original) e Ritmo adaptado para
+      // incluir a leitura apressada (a escala original nao preve). Pedido do usuario, conferido com a versao da Univ. de Michigan.
+      { k: 'fluidez', nome: 'Fluidez (hesita\u00e7\u00f5es e dificuldades)', nota: 'Aqui n\u00e3o se avalia a velocidade (isso \u00e9 o item Ritmo): s\u00f3 hesita\u00e7\u00f5es e interrup\u00e7\u00f5es.', niveis: [
+        'Muitas hesita\u00e7\u00f5es, falsos in\u00edcios, repeti\u00e7\u00f5es e pausas longas para decifrar palavras.',
+        'V\u00e1rios trechos dif\u00edceis, com pausas e hesita\u00e7\u00f5es frequentes que atrapalham.',
+        'Interrup\u00e7\u00f5es ocasionais por dificuldade com palavras ou estruturas espec\u00edficas.',
+        'Leitura suave; as poucas interrup\u00e7\u00f5es s\u00e3o resolvidas r\u00e1pido, em geral por autocorre\u00e7\u00e3o.'] },
+      { k: 'ritmo', nome: 'Ritmo', nota: 'Adapta\u00e7\u00e3o: a escala original n\u00e3o prev\u00ea a leitura apressada. Ler r\u00e1pido demais tamb\u00e9m tira pontos.', niveis: [
+        'Lento e laborioso, ou t\u00e3o apressado que atropela a pontua\u00e7\u00e3o e o sentido.',
+        'Moderadamente lento, ou apressado na maior parte do texto.',
+        'Ritmo irregular: mistura de trechos lentos e r\u00e1pidos.',
+        'Ritmo de conversa durante todo o texto, nem lento nem apressado.'] }
     ];
     function _lermaisEhResultado(r) { var d = (r && r.data) || {}; return String(d.escala || '').toUpperCase() === 'LERMAIS'; }
     function _lermaisProsPendente(r) {
@@ -20761,6 +20763,11 @@ function _trmvIR(d){var r1=(d.reconhecimento1||{}).acertos,r2=(d.reconhecimento2
       var areaAudio = _lermaisEl('div', 'Carregando \u00e1udio...', 'margin-bottom:10px;font-size:12px;color:#777;');
       box.appendChild(areaAudio);
       try {
+        var _rrA = d.ritmoReferencia || (d.detalhes || {}).ritmoReferencia || null, _pA = _rrA && _rrA.pct ? Number(_rrA.pct) : 0;
+        if (_pA > 0) { var _fA = _pA > 112 ? 'leitura r\u00e1pida, fora da faixa de flu\u00eancia' : (_pA < 88 ? 'leitura lenta, fora da faixa de flu\u00eancia' : 'leitura normal e fluente');
+          box.appendChild(_lermaisEl('div', 'Apoio para o item Ritmo: ritmo medido ' + _pA + '% da leitura de refer\u00eancia (' + _fA + '; faixa fluente 88% a 112%).', 'background:#e3f2fd;border-left:4px solid #1565c0;border-radius:6px;padding:7px 10px;margin-bottom:10px;font-size:12px;color:#333;')); }
+      } catch (eRA) {}
+      try {
         var _gP = d.gravacao && d.gravacao.pausas;
         if (_gP) {
           var _f = function (x) { return String(x).replace('.', ','); };
@@ -20784,6 +20791,7 @@ function _trmvIR(d){var r1=(d.reconhecimento1||{}).acertos,r2=(d.reconhecimento2
       _LERMAIS_PROS_DIMS.forEach(function (dm) {
         var bloco = _lermaisEl('div', null, 'border:1px solid #cfd8dc;border-radius:8px;padding:8px 10px;margin:8px 0;');
         bloco.appendChild(_lermaisEl('div', dm.nome, 'font-weight:bold;font-size:13px;margin-bottom:4px;'));
+        if (dm.nota) bloco.appendChild(_lermaisEl('div', dm.nota, 'font-size:11px;color:#607d8b;margin-bottom:4px;'));
         dm.niveis.forEach(function (txt, i) {
           var lb = _lermaisEl('label', null, 'display:flex;gap:6px;align-items:flex-start;font-size:12px;margin:3px 0;cursor:pointer;');
           var rd = document.createElement('input'); rd.type = 'radio'; rd.name = 'pros_' + dm.k; rd.value = String(i + 1);

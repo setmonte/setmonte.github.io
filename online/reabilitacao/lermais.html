@@ -1370,6 +1370,32 @@ async function testarMicrofone() {
     } finally { _lermaisCobrando = false; }
     _testarMicrofoneReal();
 }
+// 18/12/2026: VIGIA DO MICROFONE MUDO. Caso real: a webcam USB deixou de ser reconhecida e o microfone entregou silencio
+// absoluto (cerca de -70 dB, sem nenhuma variacao); a pessoa leu o texto inteiro e so no fim viu 'nenhuma palavra'.
+// Agora, se em 6 s nao chegar som (nivel tipico abaixo de -63 dB, testado nos audios reais) e nenhuma palavra foi ouvida, aparece um aviso claro. Nao interrompe a leitura.
+function _lermaisVigiarMudo(stream) {
+    try {
+        var AC = window.AudioContext || window.webkitAudioContext; if (!AC || !stream) return;
+        var ctx = new AC(), an = ctx.createAnalyser(); an.fftSize = 2048;
+        ctx.createMediaStreamSource(stream).connect(an);
+        var buf = new Float32Array(an.fftSize), niveis = [];
+        var tm = setInterval(function () {
+            try { an.getFloatTimeDomainData(buf); var s = 0; for (var i = 0; i < buf.length; i++) s += buf[i] * buf[i]; niveis.push(10 * Math.log(s / buf.length + 1e-12) / Math.LN10); } catch (e1) {}
+        }, 100);
+        setTimeout(function () {
+            clearInterval(tm);
+            try { ctx.close(); } catch (e2) {}
+            var ouviu = (palavraAtualIdx > 0) || (_linhaLeituraLermais && _linhaLeituraLermais.length > 0) || (typeof _recTeveFala !== 'undefined' && _recTeveFala);
+            niveis.sort(function (a, b) { return a - b; }); var p90 = niveis.length ? niveis[Math.floor(niveis.length * 0.9)] : 0; // nivel tipico: um estalo isolado nao engana
+            var mudo = niveis.length >= 20 && p90 < -63;
+            _diagEvento('vigia do microfone: nivel tipico ' + Math.round(p90) + ' dB' + (mudo ? ' (MUDO)' : ''));
+            if (mudo && !ouviu && !leituraFinalizada) {
+                var mt = document.getElementById('micTexto');
+                if (mt) mt.innerHTML = '<span style="color:#c62828;font-weight:bold;">N\u00e3o est\u00e1 chegando nenhum som do microfone. Verifique se ele est\u00e1 conectado (USB), ligado e n\u00e3o silenciado, e feche outros programas que usem o microfone. Depois clique em Finalizar e em Nova Leitura.</span>';
+            }
+        }, 6000);
+    } catch (e) {}
+}
 function _testarMicrofoneReal() {
     var _mt = document.getElementById('micTexto');
     if (_mt) _mt.textContent = 'Preparando microfone...';
@@ -1379,6 +1405,8 @@ function _testarMicrofoneReal() {
 
     // Caixa-preta: marca o inicio da sessao de leitura (marco zero para a linha do tempo).
     _diagInicioMs = Date.now();
+    // 18/12/2026: caixa-preta zerada a cada leitura (antes so a 1a falha da sessao era registrada e a linha do tempo misturava leituras).
+    try { _diag.falhaJaReportada = false; _diag.eventos = []; _diag.reconheceuErros = []; _diag.primeiraPalavraMs = null; _diag.reconheceuIniciou = false; _lermaisIdFalha = ''; } catch (eDz) {}
     _diagEvento('solicitando permissao do microfone');
     // Decide o modo de captura (so Android grava; resto continua ao vivo).
     _definirModoCaptura();
@@ -1401,12 +1429,14 @@ function _testarMicrofoneReal() {
             document.getElementById('btnIniciar').style.display = 'none';
             document.getElementById('btnParar').style.display = 'inline-block';
             _iniciarGravacao(stream);
+            _lermaisVigiarMudo(stream);
         } else {
             // Computador: liberamos este stream de teste; quem usa o mic de verdade e o
             // SpeechRecognition, logo em seguida. Nao segurar o mic aqui evita conflito.
             // 17/12/2026: o mesmo microfone passa a alimentar a GRAVACAO (guardada 7 dias, mede pausas). Se a gravacao
             // nao iniciar, solta o microfone como antes.
             if (!_gpcIniciar(stream)) { try { stream.getTracks().forEach(function(t) { t.stop(); }); } catch (e) {} }
+            else { _lermaisVigiarMudo(stream); }
             // Pequeno respiro antes de iniciar o reconhecimento (o Chrome falha se for no mesmo instante).
             setTimeout(function() { iniciarLeitura(); }, 300);
         }
