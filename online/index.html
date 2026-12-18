@@ -733,6 +733,7 @@
                 <button onclick="gerarLinkLermais()" class="btn btn-blue" style="flex:1;min-width:120px;padding:12px;font-size:13px;">🔗 Gerar Link</button>
                 <button onclick="gerarLinkLermais(true)" class="btn btn-green" style="flex:1;min-width:120px;padding:12px;font-size:13px;">🖥️ Aplicar Aqui</button>
                 <a href="#" class="btn btn-orange" style="flex:1;min-width:120px;padding:12px;font-size:13px;text-align:center;text-decoration:none;" onclick="document.getElementById('lermaisPlansSection').classList.toggle('hidden');return false;">Comprar Creditos</a>
+                <a href="manual-lermais.html" target="_blank" class="btn" style="flex:1;min-width:120px;padding:12px;font-size:13px;background:#607d8b;color:#fff;text-align:center;text-decoration:none;">📒 Manual Técnico</a>
               </div>
               <!-- PLANOS LERMAIS -->
               <div id="lermaisPlansSection" class="card hidden" style="margin:10px 0;">
@@ -765,8 +766,8 @@
               </div>
               <!-- Botao ver evolucao -->
               <div style="margin-top:12px;text-align:center;">
-                <button onclick="verEvolucaoLermais()" class="btn btn-blue" style="padding:10px 20px;font-size:12px;">📊 Ver Evolucao do Paciente</button>
-                <a href="manual-lermais.html" target="_blank" class="btn" style="display:inline-block;padding:10px 20px;font-size:12px;background:#607d8b;color:#fff;text-decoration:none;border-radius:6px;">📒 Manual Técnico</a>
+                <button onclick="verEvolucaoLermais()" class="btn btn-blue" style="padding:10px 20px;font-size:12px;">📊 Leituras e evolução do paciente</button>
+                <p style="font-size:11px;color:#777;margin-top:6px;">Aqui ficam as leituras do paciente: PDF, avaliação da prosódia (ouvir o áudio), evolução de cada aplicação e exclusão.</p>
               </div>
               <!-- Area de evolucao -->
               <div id="lermaisEvolucaoArea" style="display:none;margin-top:15px;background:#fff;border:1px solid #c5cae9;border-radius:10px;padding:15px;"></div>
@@ -10739,9 +10740,51 @@ function _trmvIR(d){var r1=(d.reconhecimento1||{}).acertos,r2=(d.reconhecimento2
       window.open('https://wa.me/?text=' + encodeURIComponent('Leia o texto em voz alta neste link: ' + link), '_blank');
     }
 
+    // 18/12/2026 (decisao do usuario): programa e programa, escala e escala. Tudo do LERMAIS fica aqui, na aba
+    // Reabilitacao: grafico, tabela, evolucao de cada aplicacao, PDF, avaliacao da prosodia e exclusao.
+    // Reaproveita as funcoes de sempre (gerarPDFEscala, avaliarProsodiaLermais, _lermaisEvolucaoHtml): nenhum calculo muda.
+    var _lermaisReabCache = [];
+    function _lermaisRitmoDe(d) {
+      var dt = d.detalhes || {}, rr = dt.ritmoReferencia || d.ritmoReferencia || null, dom = (d.dominios || {})['Fluencia (ritmo x referencia)'];
+      var p = rr && rr.pct ? Number(rr.pct) : (dom && dom.pontuacao ? Number(dom.pontuacao) : 0);
+      return p > 0 ? p : 0;
+    }
+    function _lermaisRotuloRitmo(p) {
+      if (!(p > 0)) return { txt: 'n/d', cor: '#999' };
+      if (p > 112) return { txt: p + '% \u2022 r\u00e1pida', cor: '#e65100' };
+      if (p < 88) return { txt: p + '% \u2022 lenta', cor: '#e65100' };
+      return { txt: p + '% \u2022 fluente', cor: '#2e7d32' };
+    }
+    function _lermaisAcaoSid(sid, acao) {
+      var r = null;
+      for (var i = 0; i < _lermaisReabCache.length; i++) { if (_lermaisReabCache[i].sessionId === sid) { r = _lermaisReabCache[i]; break; } }
+      if (!r) { alert('Leitura n\u00e3o encontrada. Clique de novo em "Leituras e evolu\u00e7\u00e3o do paciente".'); return; }
+      var idx = _escalasResultCache.indexOf(r);
+      if (idx < 0) { _escalasResultCache.push(r); idx = _escalasResultCache.length - 1; }
+      if (acao === 'pdf') gerarPDFEscala(idx); else avaliarProsodiaLermais(idx);
+    }
+    // Depois de salvar prosodia ou analise: atualiza a area do LERMAIS se estiver aberta.
+    function _lermaisAtualizarVistas() {
+      var a = document.getElementById('lermaisEvolucaoArea');
+      if (a && a.style.display === 'block') verEvolucaoLermais();
+    }
+    function _lermaisMarcarTodas(m) { document.querySelectorAll('.lermais-reab-check').forEach(function (c) { c.checked = m.checked; }); }
+    async function _lermaisApagarSelecionadas() {
+      var checks = document.querySelectorAll('.lermais-reab-check:checked');
+      if (checks.length === 0) { alert('Selecione pelo menos uma leitura.'); return; }
+      if (!confirm('Apagar ' + checks.length + ' leitura(s) do LERMAIS?')) return;
+      var det = [];
+      for (var i = 0; i < checks.length; i++) {
+        det.push(checks[i].dataset.sid);
+        try { await fetch(API_URL + '/delete-result', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ sessionId: checks[i].dataset.sid, email: currentUser }) }); } catch (e) {}
+      }
+      try { await _logDeletion(currentUser, 'lermais', checks.length, det.join(', ')); } catch (e2) {}
+      verEvolucaoLermais();
+    }
     async function verEvolucaoLermais() {
       var nome = document.getElementById('lermaisNome').value.trim();
-      if (!nome) { alert('Selecione um paciente para ver a evolucao.'); return; }
+      var dn = document.getElementById('lermaisDn') ? document.getElementById('lermaisDn').value : '';
+      if (!nome) { alert('Selecione um paciente para ver as leituras.'); return; }
       var area = document.getElementById('lermaisEvolucaoArea');
       area.style.display = 'block';
       area.innerHTML = '<p style="text-align:center;color:#777;">Carregando...</p>';
@@ -10749,96 +10792,79 @@ function _trmvIR(d){var r1=(d.reconhecimento1||{}).acertos,r2=(d.reconhecimento2
         var resp = await fetch(API_URL + '/get-results?email=' + encodeURIComponent(currentUser));
         var data = await resp.json();
         var todos = data.results || [];
-        // Filtrar resultados LERMAIS deste paciente
+        var pacId = '';
+        if (window._pacientesCache) { for (var q = 0; q < _pacientesCache.length; q++) { if (_pacientesCache[q].nome === nome && (!dn || _pacientesCache[q].dataNascimento === dn)) { pacId = _pacientesCache[q].id || ''; break; } } }
         var nomeNorm = nome.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
-        var sessoes = [];
+        var recs = [];
         for (var i = 0; i < todos.length; i++) {
-          var r = todos[i];
-          var d = r.data || {};
-          if (d.tipo !== 'lermais' && d.escala !== 'LERMAIS') continue;
-          if (d._tipoRegistro === 'diagnostico') continue; // 18/12/2026: falha tecnica nao entra na evolucao
-          var nPac = String((d.paciente && typeof d.paciente === 'object') ? (d.paciente.nome || '') : (d.paciente || '')).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
-          if (nPac === nomeNorm) sessoes.push(d);
+          try {
+            var r = todos[i], d = r.data || {};
+            if (d.tipo !== 'lermais' && d.escala !== 'LERMAIS') continue;
+            if (d._tipoRegistro === 'diagnostico' || d.status === 'aguardando') continue;
+            var nPac = String((d.paciente && typeof d.paciente === 'object') ? (d.paciente.nome || '') : (d.paciente || '')).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+            if (nPac === nomeNorm || (pacId && d.pacienteId === pacId)) recs.push(r);
+          } catch (eReg) {}
         }
-        if (sessoes.length === 0) {
-          area.innerHTML = '<p style="text-align:center;color:#777;">Nenhuma sessao LERMAIS encontrada para este paciente.</p>';
-          return;
-        }
-        // Ordenar por data
-        sessoes.sort(function(a, b) { return new Date(a.data || 0) - new Date(b.data || 0); });
+        _lermaisReabCache = recs;
+        if (recs.length === 0) { area.innerHTML = '<p style="text-align:center;color:#777;">Nenhuma leitura do LERMAIS encontrada para este paciente.</p>'; return; }
+        function quando(r) { return new Date(r.date || (r.data && r.data.data) || 0).getTime(); }
+        recs.sort(function (a, b) { return quando(a) - quando(b); });
+        var sessoes = recs.map(function (r) { return r.data || {}; });
         var ultimas = sessoes.slice(-5);
         var cores = ['#1565c0', '#e91e63', '#ff9800', '#6a1b9a', '#00897b'];
         var html = '';
-        // TITULO
-        html += '<h3 style="text-align:center;color:#3949ab;margin-bottom:5px;font-size:1em;">Evolucao LERMAIS - ' + nome + '</h3>';
-        html += '<p style="text-align:center;font-size:0.75em;color:#999;margin-bottom:15px;">Ultimas ' + ultimas.length + ' sessoes | Linha verde = meta (65 pontos)</p>';
-        // GRAFICO DE LINHAS HORIZONTAIS
+        html += '<h3 style="text-align:center;color:#3949ab;margin-bottom:5px;font-size:1em;">Leituras e evolu\u00e7\u00e3o LERMAIS - ' + _sanitizeHTML(nome) + '</h3>';
+        html += '<p style="text-align:center;font-size:0.75em;color:#999;margin-bottom:15px;">\u00daltimas ' + ultimas.length + ' leituras | Linha verde = meta (65 pontos)</p>';
         html += '<div style="position:relative;padding:10px 0;">';
-        // Linha fixa meta (65%)
-        var metaPct = 65;
-        html += '<div style="position:absolute;top:0;bottom:0;left:' + metaPct + '%;width:2px;background:#43a047;z-index:2;"></div>';
-        html += '<div style="position:absolute;top:-14px;left:' + metaPct + '%;transform:translateX(-50%);font-size:0.65em;color:#43a047;font-weight:bold;">Meta: 65</div>';
-        // Barras horizontais (uma por sessao)
-        for (var i = 0; i < ultimas.length; i++) {
-          var s = ultimas[i];
-          var valor = s.indiceLermais || s.escore || 0;
-          var largura = Math.max(3, Math.min(valor, 100));
-          var cor = cores[i % cores.length];
-          var dataStr = s.data ? new Date(s.data).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' }) : (i + 1) + 'a';
-          html += '<div style="display:flex;align-items:center;gap:8px;margin-bottom:8px;">';
-          html += '<div style="width:45px;font-size:0.75em;color:#555;text-align:right;">' + dataStr + '</div>';
-          html += '<div style="flex:1;background:#f0f0f0;border-radius:6px;height:24px;position:relative;overflow:hidden;">';
-          html += '<div style="width:' + largura + '%;height:100%;background:' + cor + ';border-radius:6px;transition:width 0.5s;"></div>';
-          html += '</div>';
-          html += '<div style="width:35px;font-size:0.8em;font-weight:bold;color:' + cor + ';">' + valor + '</div>';
-          html += '</div>';
+        html += '<div style="position:absolute;top:0;bottom:0;left:65%;width:2px;background:#43a047;z-index:2;"></div>';
+        html += '<div style="position:absolute;top:-14px;left:65%;transform:translateX(-50%);font-size:0.65em;color:#43a047;font-weight:bold;">Meta: 65</div>';
+        for (var b = 0; b < ultimas.length; b++) {
+          var s = ultimas[b], valor = s.indiceLermais || s.escore || 0, cor = cores[b % cores.length];
+          var dataStr = s.data ? new Date(s.data).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' }) : (b + 1) + 'a';
+          html += '<div style="display:flex;align-items:center;gap:8px;margin-bottom:8px;"><div style="width:45px;font-size:0.75em;color:#555;text-align:right;">' + dataStr + '</div>';
+          html += '<div style="flex:1;background:#f0f0f0;border-radius:6px;height:24px;position:relative;overflow:hidden;"><div style="width:' + Math.max(3, Math.min(valor, 100)) + '%;height:100%;background:' + cor + ';border-radius:6px;"></div></div>';
+          html += '<div style="width:35px;font-size:0.8em;font-weight:bold;color:' + cor + ';">' + valor + '</div></div>';
         }
         html += '</div>';
-        // LEGENDA DE CORES
-        html += '<div style="display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin:12px 0;font-size:0.7em;">';
-        for (var i = 0; i < ultimas.length; i++) {
-          var s = ultimas[i];
-          var dataStr = s.data ? new Date(s.data).toLocaleDateString('pt-BR') : (i + 1) + 'a';
-          html += '<span style="display:flex;align-items:center;gap:3px;"><span style="width:10px;height:10px;border-radius:50%;background:' + cores[i % cores.length] + ';"></span>' + dataStr + '</span>';
-        }
-        html += '</div>';
-        // INDICADOR DE TENDENCIA
         if (ultimas.length >= 2) {
-          var primeiro = ultimas[0].indiceLermais || ultimas[0].escore || 0;
-          var ultimo = ultimas[ultimas.length - 1].indiceLermais || ultimas[ultimas.length - 1].escore || 0;
-          var diff = ultimo - primeiro;
-          var tendIcon = diff > 0 ? '\u2191' : diff < 0 ? '\u2193' : '\u2192';
-          var tendCor = diff > 0 ? '#2e7d32' : diff < 0 ? '#c62828' : '#ff9800';
-          var tendTexto = diff > 0 ? 'Melhora de ' + diff + ' pontos' : diff < 0 ? 'Queda de ' + Math.abs(diff) + ' pontos' : 'Estavel';
-          html += '<div style="text-align:center;padding:8px;background:' + (diff >= 0 ? '#e8f5e9' : '#ffebee') + ';border-radius:8px;margin:10px 0;">';
-          html += '<span style="font-size:1.3em;">' + tendIcon + '</span> ';
-          html += '<span style="font-size:0.9em;font-weight:bold;color:' + tendCor + ';">' + tendTexto + '</span>';
-          html += '</div>';
+          var diff = (ultimas[ultimas.length - 1].indiceLermais || ultimas[ultimas.length - 1].escore || 0) - (ultimas[0].indiceLermais || ultimas[0].escore || 0);
+          var tCor = diff > 0 ? '#2e7d32' : diff < 0 ? '#c62828' : '#ff9800';
+          html += '<div style="text-align:center;padding:8px;background:' + (diff >= 0 ? '#e8f5e9' : '#ffebee') + ';border-radius:8px;margin:10px 0;"><span style="font-size:1.3em;">' + (diff > 0 ? '\u2191' : diff < 0 ? '\u2193' : '\u2192') + '</span> <span style="font-size:0.9em;font-weight:bold;color:' + tCor + ';">' + (diff > 0 ? 'Melhora de ' + diff + ' pontos' : diff < 0 ? 'Queda de ' + Math.abs(diff) + ' pontos' : 'Est\u00e1vel') + '</span></div>';
         }
-        // TABELA DETALHADA
-        html += '<table style="width:100%;border-collapse:collapse;font-size:0.8em;margin-top:12px;">';
-        html += '<tr style="background:#3949ab;color:white;"><th style="padding:6px;">Sessao</th><th style="padding:6px;">Data</th><th style="padding:6px;">PPM</th><th style="padding:6px;">Precisao</th><th style="padding:6px;">Fluencia</th><th style="padding:6px;">Indice</th></tr>';
-        for (var i = 0; i < sessoes.length; i++) {
-          var s = sessoes[i];
-          var dataStr = s.data ? new Date(s.data).toLocaleDateString('pt-BR') : '-';
-          var valor = s.indiceLermais || s.escore || 0;
-          var corVal = valor >= 65 ? '#2e7d32' : valor >= 50 ? '#ff9800' : '#c62828';
+        // Evolucao de cada aplicacao (mesmo quadro que ficava na aba Escalas)
+        if (typeof _lermaisEvolucaoHtml === 'function') { try { html += _lermaisEvolucaoHtml(recs.slice().reverse()); } catch (eEv) {} }
+        // Tabela das leituras (mais recente primeiro) com acoes
+        html += '<div style="display:flex;justify-content:space-between;align-items:center;margin-top:12px;flex-wrap:wrap;gap:6px;"><label style="font-size:12px;color:#555;"><input type="checkbox" onclick="_lermaisMarcarTodas(this)"> Selecionar todas</label>';
+        html += '<button class="btn" style="padding:4px 10px;font-size:11px;background:#c62828;color:#fff;" onclick="_lermaisApagarSelecionadas()">Apagar selecionadas</button></div>';
+        html += '<div style="overflow-x:auto;"><table style="width:100%;border-collapse:collapse;font-size:0.8em;margin-top:6px;">';
+        html += '<tr style="background:#3949ab;color:white;"><th style="padding:6px;"></th><th style="padding:6px;">N\u00ba</th><th style="padding:6px;">Data</th><th style="padding:6px;">Texto</th><th style="padding:6px;">PPM</th><th style="padding:6px;">Precis\u00e3o</th><th style="padding:6px;">Flu\u00eancia (ritmo)</th><th style="padding:6px;">\u00cdndice</th><th style="padding:6px;">A\u00e7\u00f5es</th></tr>';
+        for (var t = recs.length - 1; t >= 0; t--) {
+          var rr = recs[t], sd = rr.data || {}, dt = sd.detalhes || {};
+          var v = sd.indiceLermais || sd.escore || 0, cv = v >= 65 ? '#2e7d32' : v >= 50 ? '#ff9800' : '#c62828';
+          var ppm = sd.ppm || (sd.dominios && sd.dominios['Velocidade (PPM)'] ? sd.dominios['Velocidade (PPM)'].pontuacao : 0);
+          var prec = sd.precisao || (sd.dominios && sd.dominios['Precisao'] ? sd.dominios['Precisao'].pontuacao : 0);
+          var rit = _lermaisRotuloRitmo(_lermaisRitmoDe(sd));
+          var sid = String(rr.sessionId || '').replace(/[^A-Za-z0-9_-]/g, '');
+          var pros = (typeof _lermaisProsBtn === 'function') ? _lermaisProsBtn(rr, 0).replace(/avaliarProsodiaLermais\(\d+\)/, "_lermaisAcaoSid('" + sid + "','pros')") : '';
           html += '<tr style="border-bottom:1px solid #eee;">';
-          html += '<td style="padding:5px;text-align:center;">' + (i + 1) + 'a</td>';
-          html += '<td style="padding:5px;text-align:center;">' + dataStr + '</td>';
-          html += '<td style="padding:5px;text-align:center;">' + (s.ppm || (s.dominios && s.dominios['Velocidade (PPM)'] ? s.dominios['Velocidade (PPM)'].pontuacao : 0)) + '</td>';
-          html += '<td style="padding:5px;text-align:center;">' + (s.precisao || (s.dominios && s.dominios['Precisao'] ? s.dominios['Precisao'].pontuacao : 0)) + '%</td>';
-          html += '<td style="padding:5px;text-align:center;">' + (s.fluencia || (s.dominios && s.dominios['Fluencia'] ? s.dominios['Fluencia'].pontuacao : 0)) + '/10</td>';
-          html += '<td style="padding:5px;text-align:center;font-weight:bold;color:' + corVal + ';">' + valor + '</td>';
+          html += '<td style="padding:5px;text-align:center;"><input type="checkbox" class="lermais-reab-check" data-sid="' + sid + '"></td>';
+          html += '<td style="padding:5px;text-align:center;">' + (t + 1) + 'a</td>';
+          html += '<td style="padding:5px;text-align:center;font-size:11px;">' + (sd.data ? new Date(sd.data).toLocaleString('pt-BR') : '-') + '</td>';
+          html += '<td style="padding:5px;">' + _sanitizeHTML(dt.texto || sd.texto || '-') + '</td>';
+          html += '<td style="padding:5px;text-align:center;">' + ppm + '</td>';
+          html += '<td style="padding:5px;text-align:center;">' + prec + '%</td>';
+          html += '<td style="padding:5px;text-align:center;color:' + rit.cor + ';font-weight:bold;">' + rit.txt + '</td>';
+          html += '<td style="padding:5px;text-align:center;font-weight:bold;color:' + cv + ';">' + v + '</td>';
+          html += '<td style="padding:5px;white-space:nowrap;"><button class="btn btn-green" style="padding:3px 8px;font-size:11px;" onclick="_lermaisAcaoSid(\'' + sid + '\',\'pdf\')">PDF</button>' + pros + '</td>';
           html += '</tr>';
         }
-        html += '</table>';
+        html += '</table></div>';
         html += '<div style="background:#e3f2fd;padding:12px;border-radius:8px;margin-top:12px;font-size:0.75em;border-left:3px solid #1565c0;">';
-        html += '<strong>Guia rapido:</strong> PPM = palavras por minuto (velocidade) | Precisao = % de acertos | Fluencia = continuidade sem pausas longas (0-10) | Indice = nota geral (Vel 30% + Prec 40% + Flu 30%). Meta: 65+ pontos.';
+        html += '<strong>Guia r\u00e1pido:</strong> PPM = palavras por minuto | Precis\u00e3o = % de acertos | Flu\u00eancia (ritmo) = ritmo em rela\u00e7\u00e3o \u00e0 leitura de refer\u00eancia (voz Vit\u00f3ria): de 88% a 112% \u00e9 fluente, acima \u00e9 r\u00e1pida demais, abaixo \u00e9 lenta (n/d = leitura antiga, sem r\u00e9gua) | \u00cdndice = velocidade 43% + precis\u00e3o 57%. Meta: 65+ pontos.';
         html += '</div>';
         area.innerHTML = html;
-      } catch(e) {
-        area.innerHTML = '<p style="text-align:center;color:#c62828;">Erro ao buscar dados: ' + e.message + '</p>';
+      } catch (e) {
+        area.innerHTML = '<p style="text-align:center;color:#c62828;">Erro ao buscar dados: ' + _sanitizeHTML(e.message) + '</p>';
       }
     }
 
@@ -19611,6 +19637,7 @@ function _trmvIR(d){var r1=(d.reconhecimento1||{}).acertos,r2=(d.reconhecimento2
           var nome = ((r.data && r.data.escala) || '').toUpperCase();
           if (nome.indexOf('ANAMNESE') >= 0) return false; // vai para a aba Anamnese
           if (nome.indexOf('CORSI') >= 0) return false;    // vai para a aba Corsi
+          if (nome === 'LERMAIS') return false;           // 18/12/2026: programa (reabilitacao), nao escala: fica na aba Reabilitacao
           return true;
         });
         // 0.1) Busca os links PENDENTES de escala (enviados e nao respondidos, dentro de 30
@@ -19631,6 +19658,7 @@ function _trmvIR(d){var r1=(d.reconhecimento1||{}).acertos,r2=(d.reconhecimento2
             _listaPend.forEach(function(ps) {
               var nomeP = ps.escala || '';
               if (!nomeP) return;
+              if (String(nomeP).toUpperCase() === 'LERMAIS') return; // 18/12/2026: programa, nao escala
               if (!window._escalasPendentesPorNome[nomeP]) window._escalasPendentesPorNome[nomeP] = [];
               window._escalasPendentesPorNome[nomeP].push(ps);
             });
@@ -20685,7 +20713,7 @@ function _trmvIR(d){var r1=(d.reconhecimento1||{}).acertos,r2=(d.reconhecimento2
           if (!resp.ok || !j.ok) { alert('N\u00e3o consegui salvar agora' + (j && j.error ? ' (' + j.error + ')' : '') + '. Tente de novo.'); return; }
         } catch (e) { alert('Erro de conex\u00e3o. Tente de novo.'); return; }
         fechar();
-        loadEscalasResults({ 'LERMAIS': true });
+        _lermaisAtualizarVistas();
       }
       bSalvar.onclick = function () {
         var notas = {}, falta = false;
@@ -20804,7 +20832,7 @@ function _trmvIR(d){var r1=(d.reconhecimento1||{}).acertos,r2=(d.reconhecimento2
         var j = await resp.json();
         if (!resp.ok || !j.ok) { alert('N\u00e3o consegui analisar agora' + (j && j.error ? ' (' + j.error + ')' : '') + '.'); if (btn) { btn.disabled = false; btn.textContent = 'Tentar de novo'; } return; }
       } catch (e) { alert('Erro de conex\u00e3o. Tente de novo.'); if (btn) { btn.disabled = false; btn.textContent = 'Tentar de novo'; } return; }
-      loadEscalasResults({ 'LERMAIS': true });
+      _lermaisAtualizarVistas();
     }
     // Linha do SMART para UMA aplicacao do LERMAIS: usa a analise guardada (se estiver em dia) ou a mesma conta.
     function _lermaisResumoAplicacaoSmart(grupo) {
