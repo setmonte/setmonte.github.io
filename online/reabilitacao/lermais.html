@@ -240,6 +240,7 @@ body.tema-neutro{background:linear-gradient(135deg,#e8f5e9 0%,#c8e6c9 50%,#e8f5e
         <!-- BOTOES -->
         <div class="botoes" id="botoesArea">
             <button class="btn btn-iniciar" id="btnSortear" onclick="sortearTexto()">&#128214; Abrir Texto</button>
+            <button class="btn btn-parar" id="btnPararBaixo" onclick="_lermaisFinalizarBotao()" style="display:none;">&#9209;&#65039; Finalizar</button>
             <button class="btn btn-novo" id="btnNovo" onclick="novaLeitura()" style="display:none;">&#128260; Nova Leitura</button>
             <button class="btn btn-historico" id="btnHistorico" onclick="toggleHistorico()" style="display:none;">&#128202; Hist&#243;rico</button>
         </div>
@@ -1696,6 +1697,16 @@ function _lermaisFinalizarBotao() {
     } catch (e) { fim(); }
     setTimeout(fim, 1500);
 }
+// 18/12/2026: o Finalizar de baixo (btnPararBaixo) espelha o de cima (btnParar): quem le ate o fim do texto tambem acha.
+(function () {
+    try {
+        var cima = document.getElementById('btnParar'), baixo = document.getElementById('btnPararBaixo');
+        if (!cima || !baixo || typeof MutationObserver === 'undefined') return;
+        var copiar = function () { baixo.style.display = cima.style.display; baixo.disabled = cima.disabled; baixo.innerHTML = cima.innerHTML; };
+        new MutationObserver(copiar).observe(cima, { attributes: true, childList: true, characterData: true, subtree: true });
+        copiar();
+    } catch (e) {}
+})();
 function finalizarLeitura() {
     leituraFinalizada = true;
     isListening = false;
