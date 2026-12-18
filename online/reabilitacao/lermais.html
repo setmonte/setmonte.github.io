@@ -1819,7 +1819,7 @@ function _montarDominiosLermais(r) {
         dom['Fluencia'] = { pontuacao: r.fluencia, max: 10, classificacao: r.fluencia >= 8 ? 'Fluente' : r.fluencia >= 5 ? 'Moderada' : 'Disfluente' };
     }
     // Fluencia como ritmo em relacao a referencia (informativo; nao entra no indice)
-    if (r.ritmoRef && r.ritmoRef.pct) { var _ni = (r.ritmoRef.interrupcoes || []).length; dom['Fluencia (ritmo x referencia)'] = { pontuacao: r.ritmoRef.pct, max: Math.max(100, r.ritmoRef.pct), classificacao: 'ritmo de ' + r.ritmoRef.pct + '% da leitura de referencia (voz Vitoria)' + (_ni ? '; ' + _ni + ' interrupcao(oes) de 3 s ou mais; sem elas ' + r.ritmoRef.pctSemInterrupcoes + '%' : '') }; }
+    if (r.ritmoRef && r.ritmoRef.pct) { var _ni = (r.ritmoRef.interrupcoes || []).length; var _fxD = _lermaisFaixaFluencia(r.ritmoRef.pct); dom['Fluencia (ritmo x referencia)'] = { pontuacao: r.ritmoRef.pct, max: Math.max(100, r.ritmoRef.pct), classificacao: (_fxD ? _fxD.txt + ' (faixa 88% a 112%); ' : '') + 'ritmo de ' + r.ritmoRef.pct + '% da leitura de referencia (voz Vitoria)' + (_ni ? '; ' + _ni + ' interrupcao(oes) de 3 s ou mais; sem elas ' + r.ritmoRef.pctSemInterrupcoes + '%' : '') }; }
     if (typeof r.palavrasLidas === 'number' && r.palavrasLidas > 0) { var _ne = (typeof r.incorretas === 'number') ? r.incorretas : Math.max(0, r.palavrasLidas - (r.corretas || 0)); var _le = (r.palavrasComErro || []).slice(0, 15).map(function (w) { return String(w).replace(/[.,;:!?]/g, ''); }); dom['Erros de leitura'] = { pontuacao: _ne, max: r.palavrasLidas, classificacao: _ne + ' palavra(s) com erro em ' + r.palavrasLidas + ' lidas' + (_le.length ? ': ' + _le.join(', ') + ((r.palavrasComErro || []).length > 15 ? ' ...' : '') : '') }; }
     if (r.saltos && r.saltos.length) { dom['Recalibracao de posicao (avaliar)'] = { pontuacao: r.puladasNoSalto || 0, max: r.totalPalavras || (r.puladasNoSalto || 1), classificacao: r.saltos.length + ' salto(s) no texto; ' + (r.puladasNoSalto || 0) + ' palavras nao lidas (nao contam como erro) - quem aplicou deve avaliar' }; }
     return dom;
@@ -1991,6 +1991,16 @@ function _lermaisDetalhesHtml(d) {
     h += '<p style="font-size:0.78em;color:#888;">Informativo (n\u00e3o muda o \u00edndice). S\u00edlabas contadas de forma aproximada. No computador, os tempos v\u00eam do reconhecimento de voz do navegador e podem ter pequenas varia\u00e7\u00f5es.</p>';
     return h + '</details>';
 }
+// 18/12/2026 (decisao do usuario): FLUENTE e ler PERTO da referencia, nao o mais rapido possivel.
+// Faixa fluente: 88% a 112% do ritmo da Vitoria a 90% (= da Vitoria a ~80% ate a Vitoria a ~100%).
+// Informativo: NAO muda o indice LERMAIS (o indice continua comparavel com as leituras antigas).
+var FAIXA_FLU_MIN = 88, FAIXA_FLU_MAX = 112;
+function _lermaisFaixaFluencia(pct) {
+    if (!(pct > 0)) return null;
+    if (pct > FAIXA_FLU_MAX) return { dentro: false, cor: '#e65100', fundo: '#fff3e0', txt: 'Leitura r\u00e1pida, fora da faixa de flu\u00eancia' };
+    if (pct < FAIXA_FLU_MIN) return { dentro: false, cor: '#e65100', fundo: '#fff3e0', txt: 'Leitura lenta, fora da faixa de flu\u00eancia' };
+    return { dentro: true, cor: '#2e7d32', fundo: '#e8f5e9', txt: 'Leitura normal e fluente' };
+}
 function _lermaisGraficoRegua(r) {
     var rg = _lermaisReguaDoTexto();
     if (!rg) return '';
@@ -2008,6 +2018,9 @@ function _lermaisGraficoRegua(r) {
     for (i = 0; i + 2 < rg.z.length; i += 3) {
         s += '<rect x="' + X(rg.z[i]) + '" y="' + mt + '" width="' + Math.max(1, X(rg.z[i + 1]) - X(rg.z[i])).toFixed(1) + '" height="' + (H - mt - mb) + '" fill="' + (rg.z[i + 2] === 1 ? '#ffcdd2' : (rg.z[i + 2] === 2 ? '#ffe0b2' : '#eeeeee')) + '" opacity="0.55"/>';
     }
+    var fxA = X(0) + ',' + Y(0), fxB = '';
+    for (i = 0; i + 1 < rg.l.length; i += 2) { fxA += ' ' + X(rg.l[i + 1] * 100 / FAIXA_FLU_MAX) + ',' + Y(rg.l[i]); fxB = X(rg.l[i + 1] * 100 / FAIXA_FLU_MIN) + ',' + Y(rg.l[i]) + ' ' + fxB; }
+    s += '<polygon points="' + fxA + ' ' + fxB + X(0) + ',' + Y(0) + '" fill="#a5d6a7" opacity="0.45"/>';
     var pv = X(0) + ',' + Y(0);
     for (i = 0; i + 1 < rg.l.length; i += 2) { pv += ' ' + X(rg.l[i + 1]) + ',' + Y(rg.l[i]); }
     s += '<polyline fill="none" stroke="#1565c0" stroke-width="2.5" points="' + pv + '"/>';
@@ -2025,12 +2038,13 @@ function _lermaisGraficoRegua(r) {
     s += '<text x="' + (ml + 2) + '" y="' + (H - 4) + '" font-size="10" fill="#666">tempo (segundos)</text><text x="4" y="' + (mt + 8) + '" font-size="10" fill="#666">palavras</text></svg>';
     var h = '<div style="background:#fff;border:1px solid #c5cae9;border-radius:10px;padding:12px;margin-top:14px;">';
     h += '<p style="font-weight:bold;color:#3949ab;margin-bottom:4px;">Sua leitura \u00d7 r\u00e9gua de refer\u00eancia</p>';
-    h += '<p style="font-size:0.8em;color:#666;margin-bottom:8px;">Linha azul: leitura de refer\u00eancia deste texto (voz Vit\u00f3ria, 90%): ' + rg.d + ' s, ' + rg.ppm + ' palavras/min. Linha vermelha: a sua leitura. As duas come\u00e7am no mesmo ponto; ficar abaixo da azul indica leitura mais lenta ou com mais pausas.</p>';
+    h += '<p style="font-size:0.8em;color:#666;margin-bottom:8px;">Linha azul: leitura de refer\u00eancia deste texto (voz Vit\u00f3ria, 90%): ' + rg.d + ' s, ' + rg.ppm + ' palavras/min. Linha vermelha: a sua leitura. As duas come\u00e7am no mesmo ponto; a faixa verde \u00e9 a leitura fluente (88% a 112% do ritmo da refer\u00eancia). Acima da faixa: leitura r\u00e1pida demais; abaixo: lenta ou com muitas pausas.</p>';
     h += s;
-    h += '<p style="font-size:0.75em;color:#555;margin-top:6px;"><span style="color:#1565c0;font-weight:bold;">\u2501</span> refer\u00eancia &nbsp; <span style="color:#c62828;font-weight:bold;">\u2501</span> sua leitura &nbsp; <span style="background:#ffcdd2;">&nbsp;&nbsp;&nbsp;</span> pausa no ponto &nbsp; <span style="background:#ffe0b2;">&nbsp;&nbsp;&nbsp;</span> pausa na v\u00edrgula</p>';
+    h += '<p style="font-size:0.75em;color:#555;margin-top:6px;"><span style="color:#1565c0;font-weight:bold;">\u2501</span> refer\u00eancia &nbsp; <span style="color:#c62828;font-weight:bold;">\u2501</span> sua leitura &nbsp; <span style="background:#a5d6a7;">&nbsp;&nbsp;&nbsp;</span> faixa fluente &nbsp; <span style="background:#ffcdd2;">&nbsp;&nbsp;&nbsp;</span> pausa no ponto &nbsp; <span style="background:#ffe0b2;">&nbsp;&nbsp;&nbsp;</span> pausa na v\u00edrgula</p>';
     if (comp) h += '<p style="font-size:0.85em;color:#333;margin-top:6px;">' + comp + '</p>';
+    try { var _fxG = (r.ritmoRef && r.ritmoRef.pct) ? _lermaisFaixaFluencia(r.ritmoRef.pct) : null; if (_fxG) h += '<p style="font-size:0.95em;font-weight:bold;color:' + _fxG.cor + ';margin-top:6px;">' + _fxG.txt + ' (ritmo ' + r.ritmoRef.pct + '% da refer\u00eancia)</p>'; } catch (eFx) {}
     if (ps && ps.aprox) h += '<p style="font-size:0.75em;color:#e65100;margin-top:4px;">' + (ps.motivo === 'blocos' ? 'O reconhecimento de voz entregou as palavras em blocos grandes; por isso a linha vermelha mostra s\u00f3 o tempo total (tracejada).' : 'Neste aparelho a leitura \u00e9 gravada e transcrita no fim; por isso a linha vermelha mostra s\u00f3 o tempo total (tracejada).') + '</p>';
-    h += '<p style="font-size:0.72em;color:#999;margin-top:4px;">A r\u00e9gua \u00e9 a linha central. A faixa de varia\u00e7\u00e3o normal (desvio padr\u00e3o) ser\u00e1 calculada com leitores fluentes.</p>';
+    h += '<p style="font-size:0.72em;color:#999;margin-top:4px;">Faixa fluente: da Vit\u00f3ria a cerca de 80% da velocidade at\u00e9 a Vit\u00f3ria a 100%. A pros\u00f3dia continua sendo avaliada pelo profissional.</p>';
     return h + '</div>';
 }
 
@@ -2051,6 +2065,7 @@ function exibirResultados(r) {
     html += '<div style="text-align:center;padding:15px;background:' + (r.indiceLermais >= 50 ? '#e8f5e9' : '#fff3e0') + ';border-radius:10px;margin-bottom:15px;">';
     html += '<p style="font-size:1.5em;font-weight:bold;color:' + corClass + ';">' + r.indiceLermais + '/100</p>';
     html += '<p style="font-size:1.1em;color:' + corClass + ';">' + classificacao + '</p>';
+    try { var _fxI = (r.ritmoRef && r.ritmoRef.pct) ? _lermaisFaixaFluencia(r.ritmoRef.pct) : null; if (_fxI) html += '<p style="display:inline-block;margin-top:6px;padding:4px 12px;border-radius:14px;font-weight:bold;font-size:0.95em;color:' + _fxI.cor + ';background:' + _fxI.fundo + ';border:1px solid ' + _fxI.cor + ';">' + _fxI.txt + '</p>'; } catch (eFxI) {}
     html += '<p style="font-size:0.8em;color:#777;margin-top:5px;">Indice LERMAIS (' + ((r.fluencia === null || r.fluencia === undefined) ? 'velocidade 43% + precisao 57%' : 'velocidade 30% + precisao 40% + fluencia 30%') + ')</p>';
     html += '</div>';
 
@@ -2068,7 +2083,7 @@ function exibirResultados(r) {
     // Aviso quando a fluencia nao foi medida automaticamente (modo gravacao/Android).
     if (r.fluencia === null || r.fluencia === undefined) {
         html += '<div style="background:#fff8e1;padding:10px 12px;border-radius:8px;margin-top:4px;font-size:0.82em;border-left:3px solid #ffb300;color:#6d4c00;">';
-        html += (r.ritmoRef && r.ritmoRef.pct) ? ('<strong>Flu\u00eancia (ritmo \u00d7 refer\u00eancia):</strong> ' + r.ritmoRef.pct + '% do ritmo da leitura de refer\u00eancia deste texto (voz Vit\u00f3ria)' + ((r.ritmoRef.interrupcoes && r.ritmoRef.interrupcoes.length) ? ', ' + r.ritmoRef.pctSemInterrupcoes + '% sem as interrup\u00e7\u00f5es' : '') + '. 100% = mesmo ritmo; acima = mais r\u00e1pido; abaixo = mais lento' + (r.ritmoRef.aprox ? ' (calculado pelo tempo total da leitura)' : '') + '. A pros\u00f3dia (entona\u00e7\u00e3o) \u00e9 avaliada pelo profissional. Ler mais r\u00e1pido que a refer\u00eancia n\u00e3o \u00e9 problema, desde que a precis\u00e3o e as pausas estejam boas. Este valor n\u00e3o entra no \u00edndice LERMAIS.') : '<strong>Fluencia (N/D):</strong> neste dispositivo a fluencia nao e medida automaticamente. Avalie por observacao clinica durante a leitura. Velocidade, precisao e completude foram calculadas normalmente.';
+        html += (r.ritmoRef && r.ritmoRef.pct) ? ('<strong>Flu\u00eancia (ritmo \u00d7 refer\u00eancia):</strong> ' + r.ritmoRef.pct + '% do ritmo da leitura de refer\u00eancia deste texto (voz Vit\u00f3ria)' + ((r.ritmoRef.interrupcoes && r.ritmoRef.interrupcoes.length) ? ', ' + r.ritmoRef.pctSemInterrupcoes + '% sem as interrup\u00e7\u00f5es' : '') + '. 100% = mesmo ritmo; acima = mais r\u00e1pido; abaixo = mais lento' + (r.ritmoRef.aprox ? ' (calculado pelo tempo total da leitura)' : '') + '. A pros\u00f3dia (entona\u00e7\u00e3o) \u00e9 avaliada pelo profissional. Fluente \u00e9 ler perto da refer\u00eancia: de 88% a 112% \u00e9 a faixa fluente; acima dela a leitura est\u00e1 r\u00e1pida demais e abaixo, lenta. Este valor n\u00e3o entra no \u00edndice LERMAIS.') : '<strong>Fluencia (N/D):</strong> neste dispositivo a fluencia nao e medida automaticamente. Avalie por observacao clinica durante a leitura. Velocidade, precisao e completude foram calculadas normalmente.';
         html += '</div>';
     }
 
