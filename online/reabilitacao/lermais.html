@@ -239,7 +239,7 @@ body.tema-neutro{background:linear-gradient(135deg,#e8f5e9 0%,#c8e6c9 50%,#e8f5e
         <!-- BOTOES -->
         <div class="botoes" id="botoesArea">
             <button class="btn btn-iniciar" id="btnSortear" onclick="sortearTexto()">&#128214; Abrir Texto</button>
-            <button class="btn btn-parar" id="btnParar" onclick="finalizarLeitura()" style="display:none;">&#9209;&#65039; Finalizar</button>
+            <button class="btn btn-parar" id="btnParar" onclick="_lermaisFinalizarBotao()" style="display:none;">&#9209;&#65039; Finalizar</button>
             <button class="btn btn-novo" id="btnNovo" onclick="novaLeitura()" style="display:none;">&#128260; Nova Leitura</button>
             <button class="btn btn-historico" id="btnHistorico" onclick="toggleHistorico()" style="display:none;">&#128202; Hist&#243;rico</button>
         </div>
@@ -1480,6 +1480,17 @@ function _gpcParar() {
         try { mr.stop(); } catch (e) { fim(); }
     });
 }
+// 18/12/2026: leitura que deu "nenhuma palavra" guarda o audio (7 dias) com codigo proprio (<aplicacao>-falha-<hora>),
+// para conferir depois o que aconteceu. Nao mexe no resultado de nenhuma outra leitura.
+function _gpcGuardarFalha() {
+    if (!_gpcRec) return;
+    var base = (_sessionInfo && _sessionInfo.sessionId) ? _sessionInfo.sessionId : 'lm';
+    var id = String(base).replace(/[^a-zA-Z0-9_-]/g, '') + '-falha-' + Date.now().toString(36);
+    _gpcCorpoAuto = null;
+    _diagEvento('audio da falha guardado como lermais/' + id);
+    console.log('LERMAIS diagnostico: audio da falha = lermais/' + id);
+    _gpcFinalizar(id);
+}
 // Descarta uma gravacao em andamento (leitura sem resultado ou Nova Leitura no meio).
 function _gpcDescartar() {
     if (!_gpcRec) return;
@@ -1573,10 +1584,10 @@ function _gpcMostrar(g) {
     } catch (e) {}
 }
 // Fim da leitura no computador: envia o audio (guarda + horario das palavras), mede as pausas e grava no resultado.
-function _gpcFinalizar() {
+function _gpcFinalizar(idForcado) {
     if (!_gpcRec) return;
-    var sid = _idUltimoResultadoLermais || ('lm' + Date.now().toString(36));
-    var corpo = _gpcCorpoAuto, mime = _gpcMime || 'audio/webm', txt = palavrasTexto.slice();
+    var sid = idForcado || _idUltimoResultadoLermais || ('lm' + Date.now().toString(36));
+    var corpo = idForcado ? null : _gpcCorpoAuto, mime = _gpcMime || 'audio/webm', txt = palavrasTexto.slice();
     _gpcIdAtual = sid;
     _gpcPromessa = (async function () {
         try {
@@ -1603,7 +1614,7 @@ function _gpcFinalizar() {
                     silencios: si.sil.map(function (x) { return [Math.round(x.s * 100) / 100, Math.round(x.e * 100) / 100]; }),
                     palavras: dt.palavrasTempos.slice(0, 600).map(function (w) { return [String(w.w || ''), Math.round(w.s * 100) / 100, Math.round(w.e * 100) / 100]; }) }; }
             }
-            if (_gpcIdAtual === sid) { _gpcResultado = g; if (window._escalaDados) window._escalaDados.gravacao = g; _gpcMostrar(g); }
+            if (_gpcIdAtual === sid) { if (!idForcado) { _gpcResultado = g; if (window._escalaDados) window._escalaDados.gravacao = g; } _gpcMostrar(g); }
             // Atualiza o registro desta leitura no servidor (se o envio final ainda nao levou a gravacao).
             if (corpo && corpo.data && !_gpcEnviadoIds[sid]) {
                 corpo.data.gravacao = g;
@@ -1659,6 +1670,31 @@ function iniciarLeitura() {
     }, 30000);
 }
 
+// 18/12/2026: o botao Finalizar NAO encerra na hora. Ele pede ao Chrome para parar e espera ate 1,5 s pelas ultimas
+// palavras (quem le rapido e sem pausa fica com o texto todo "em aberto" no Chrome; encerrar na hora jogava tudo fora).
+var _lermaisFinalizando = false;
+function _lermaisFinalizarBotao() {
+    if (leituraFinalizada || _lermaisFinalizando) return;
+    if (MODO_CAPTURA === 'gravacao' || !recognition) { finalizarLeitura(); return; }
+    _lermaisFinalizando = true;
+    isListening = false; // impede o reconhecimento de religar sozinho; os resultados que chegarem ainda sao contados
+    var b = document.getElementById('btnParar');
+    if (b) { b.disabled = true; b.textContent = 'Finalizando...'; }
+    var feito = false;
+    function fim() {
+        if (feito) return;
+        feito = true;
+        _lermaisFinalizando = false;
+        if (b) { b.disabled = false; b.innerHTML = '&#9209;&#65039; Finalizar'; }
+        if (!leituraFinalizada) finalizarLeitura();
+    }
+    try {
+        var oe = recognition.onend;
+        recognition.onend = function (ev) { try { if (oe) oe.call(recognition, ev); } catch (e1) {} fim(); };
+        recognition.stop();
+    } catch (e) { fim(); }
+    setTimeout(fim, 1500);
+}
 function finalizarLeitura() {
     leituraFinalizada = true;
     isListening = false;
@@ -1756,8 +1792,13 @@ function finalizarLeitura() {
         if (btnNovoEl) btnNovoEl.style.display = 'inline-block';
         // Caixa-preta: momento de falha (b) - finalizou e nada foi captado.
         _diagEvento('finalizou sem palavras captadas');
+        try {
+            var _ultP = _linhaLeituraLermais.length ? _linhaLeituraLermais[_linhaLeituraLermais.length - 1][0] : 0;
+            var _msgD = 'sem palavras do texto; palavras ouvidas (finais): ' + _ditasFinaisLermais + '; ouvidas (parciais): ' + _ultP;
+            _diagEvento(_msgD); console.log('LERMAIS diagnostico: ' + _msgD);
+        } catch (eDg) {}
+        _gpcGuardarFalha();
         _reportarFalhaLermais('sem_captacao');
-        _gpcDescartar();
         return; // nao exibe nem salva resultado falso
     }
 
