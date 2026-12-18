@@ -21057,7 +21057,11 @@ function _trmvIR(d){var r1=(d.reconhecimento1||{}).acertos,r2=(d.reconhecimento2
         cabe(96); secao('5. Sua leitura x r\u00e9gua de refer\u00eancia');
         var GH = 62, GW = CW - 12; cabe(GH + 16);
         var gx = M + 10, gy = y + 2, i;
-        var tFim = ll.length >= 2 ? ll[ll.length - 1] : 0, tMax = Math.max(rg.d, tFim) * 1.05, nMax = rg.p;
+        // 18/12/2026: igual a tela (_lermaisLinhaPessoa): desconta o tempo ate comecar, para a linha vermelha partir do mesmo ponto da azul.
+        var tReg = function (nn) { var L = rg.l, q; if (nn <= L[0]) return L[1]; for (q = 2; q < L.length; q += 2) { if (L[q] >= nn) { var n1 = L[q - 2], t1 = L[q - 1], n2 = L[q], t2 = L[q + 1]; return n2 === n1 ? t2 : t1 + (t2 - t1) * (nn - n1) / (n2 - n1); } } return L[L.length - 1]; };
+        var off = ll.length >= 2 ? ll[1] - tReg(ll[0]) : 0, lp = [];
+        for (i = 0; i + 1 < ll.length; i += 2) lp.push([ll[i], Math.max(0, ll[i + 1] - off)]);
+        var tFim = lp.length ? lp[lp.length - 1][1] : 0, tMax = Math.max(rg.d, tFim) * 1.05, nMax = rg.p;
         function X(t) { return gx + Math.min(1, t / tMax) * GW; }
         function Y(n) { return gy + GH - Math.min(1, n / nMax) * GH; }
         doc.setDrawColor(220, 220, 220); doc.setLineWidth(0.2); doc.rect(gx, gy, GW, GH);
@@ -21071,7 +21075,7 @@ function _trmvIR(d){var r1=(d.reconhecimento1||{}).acertos,r2=(d.reconhecimento2
         doc.setDrawColor(21, 101, 192); doc.setLineWidth(0.7);
         var ax = X(0), ay = Y(0);
         for (i = 0; i + 1 < rg.l.length; i += 2) { doc.line(ax, ay, X(rg.l[i + 1]), Y(rg.l[i])); ax = X(rg.l[i + 1]); ay = Y(rg.l[i]); }
-        if (ll.length >= 4) { doc.setDrawColor(198, 40, 40); ax = X(0); ay = Y(0); for (i = 0; i + 1 < ll.length; i += 2) { doc.line(ax, ay, X(ll[i + 1]), Y(ll[i])); ax = X(ll[i + 1]); ay = Y(ll[i]); } }
+        if (lp.length >= 2) { doc.setDrawColor(198, 40, 40); ax = X(lp[0][1]); ay = Y(lp[0][0]); for (i = 1; i < lp.length; i++) { doc.line(ax, ay, X(lp[i][1]), Y(lp[i][0])); ax = X(lp[i][1]); ay = Y(lp[i][0]); } }
         doc.setFontSize(7.5); doc.setTextColor(120, 120, 120);
         doc.text('0', gx - 3, gy + GH + 1); doc.text(String(nMax), gx - 8, gy + 3); doc.text('palavras', gx - 9, gy - 1);
         doc.text(Math.round(tMax) + ' s', gx + GW - 6, gy + GH + 4); doc.text('tempo (segundos)', gx + GW / 2 - 12, gy + GH + 4);
