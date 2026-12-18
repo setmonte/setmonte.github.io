@@ -1382,7 +1382,11 @@ function _testarMicrofoneReal() {
     _diagEvento('solicitando permissao do microfone');
     // Decide o modo de captura (so Android grava; resto continua ao vivo).
     _definirModoCaptura();
-    navigator.mediaDevices.getUserMedia({ audio: true }).then(function(stream) {
+    // 18/12/2026: no computador o audio vai so para a GRAVACAO (o reconhecimento ao vivo capta sozinho). Pedimos o som
+    // cru: o redutor de ruido do Chrome abaixava o volume entre as silabas e o detector via pausas que nao existiam
+    // (teste do administrador: 6 de 7 pausas falsas na leitura rapida). No celular o filtro ajuda o Whisper: fica ligado.
+    var _pedidoMic = (MODO_CAPTURA === 'gravacao') ? { audio: true } : { audio: { noiseSuppression: false, echoCancellation: false, autoGainControl: false } };
+    navigator.mediaDevices.getUserMedia(_pedidoMic).catch(function () { return navigator.mediaDevices.getUserMedia({ audio: true }); }).then(function(stream) {
         _diag.permissaoMic = 'concedida';
         _diagEvento('microfone concedido');
         if (_btnIni) { _btnIni.disabled = false; _btnIni.style.opacity = '1'; }
@@ -1446,6 +1450,7 @@ var GRAVAR_PC_LERMAIS = true;      // chave geral: false desliga a gravacao no c
 var PAUSA_PONT_MIN_S = 0.2;        // pausa minima contada num sinal de pontuacao (provisorio)
 var PAUSA_FORA_MIN_S = 0.5;        // pausa fora da pontuacao que conta como hesitacao (provisorio)
 var _gpcRec = null, _gpcChunks = [], _gpcMime = '', _gpcStream = null;
+var _gpcFiltros = null;
 var _gpcPromessa = null, _gpcResultado = null, _gpcCorpoAuto = null, _gpcIdAtual = '', _gpcEnviadoIds = {};
 function _gpcIniciar(stream) {
     if (!GRAVAR_PC_LERMAIS || typeof MediaRecorder === 'undefined') return false;
@@ -1459,6 +1464,7 @@ function _gpcIniciar(stream) {
         _gpcRec.ondataavailable = function (e) { if (e.data && e.data.size > 0) meus.push(e.data); };
         _gpcRec.start(1000);
         _diagEvento('gravacao do computador iniciou (' + (_gpcMime || 'padrao') + ')');
+        try { var _st = stream.getAudioTracks()[0].getSettings() || {}; _gpcFiltros = { redutorRuido: _st.noiseSuppression, cancelaEco: _st.echoCancellation, ganhoAuto: _st.autoGainControl }; } catch (eS) { _gpcFiltros = null; }
         return true;
     } catch (e) { _gpcRec = null; _diagEvento('gravacao do computador nao iniciou'); return false; }
 }
@@ -1600,7 +1606,7 @@ function _gpcFinalizar(idForcado) {
                 } catch (eR) { dt = null; }
                 if (!dt && tent < 3) { await new Promise(function (r) { setTimeout(r, 800 * tent); }); }
             }
-            var g = { audioS3Key: (dt && dt.s3Key) ? dt.s3Key : '', guardadoAte: new Date(Date.now() + 7 * 864e5).toISOString(), mime: mime };
+            var g = { audioS3Key: (dt && dt.s3Key) ? dt.s3Key : '', guardadoAte: new Date(Date.now() + 7 * 864e5).toISOString(), mime: mime, filtrosChrome: _gpcFiltros };
             if (dt && Array.isArray(dt.palavrasTempos) && dt.palavrasTempos.length) {
                 var si = await _gpcSilencios(blob);
                 // 17/12/2026: medida de pausas EM AVALIACAO (horarios do Whisper erram 0,3 a 0,5 s; teste real do administrador).
