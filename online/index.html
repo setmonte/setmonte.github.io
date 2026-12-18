@@ -20949,6 +20949,176 @@ function _trmvIR(d){var r1=(d.reconhecimento1||{}).acertos,r2=(d.reconhecimento2
       return txt;
     }
 
+    // ===== PDF DO LERMAIS - RELATORIO COMPLETO (18/12/2026) =====
+    // Pedido do usuario: o PDF deve trazer tudo o que aparece no fim da leitura, como relatorio, inclusive a interpretacao
+    // da IA (evolucao da aplicacao). So LERMAIS passa por aqui; as escalas seguem o PDF de sempre.
+    // Fontes padrao do jsPDF: so caracteres latinos (sem simbolos especiais).
+    function _gerarPDFLermais(d, r, idx) {
+      if (typeof REGUAS_LERMAIS === 'undefined' && !r._reguaTentada) {
+        r._reguaTentada = true;
+        var sc = document.createElement('script');
+        sc.src = 'reabilitacao/lermais-reguas.js?v=' + Date.now();
+        sc.onload = function () { try { _gerarPDFLermais(d, r, idx); } catch (e) { r._semPdfNovo = true; gerarPDFEscala(idx); } };
+        sc.onerror = function () { try { _gerarPDFLermais(d, r, idx); } catch (e) { r._semPdfNovo = true; gerarPDFEscala(idx); } };
+        document.head.appendChild(sc);
+        return;
+      }
+      var jsPDF = window.jspdf.jsPDF, doc = new jsPDF({ unit: 'mm', format: 'a4' });
+      var W = 210, M = 16, CW = W - 2 * M, y = 0;
+      var D = d.detalhes || {};
+      function g(k) { return (d[k] !== undefined && d[k] !== null) ? d[k] : D[k]; }
+      function lim(s) { return String(s == null ? '' : s).replace(/[\u2022\u2501\u2014\u2013]/g, '-').replace(/[\u201c\u201d]/g, '"').replace(/[^\x20-\x7E\xA0-\xFF]/g, ''); }
+      function dom(nome) { var x = (d.dominios || {})[nome]; return x ? x.pontuacao : null; }
+      function novaPag() { doc.addPage(); y = 18; }
+      function cabe(h) { if (y + h > 280) novaPag(); }
+      function secao(t) { cabe(30); y += 3; doc.setFillColor(57, 73, 171); doc.rect(M, y, CW, 7, 'F'); doc.setTextColor(255, 255, 255); doc.setFont('helvetica', 'bold'); doc.setFontSize(10.5); doc.text(lim(t), M + 2, y + 5); doc.setTextColor(40, 40, 40); y += 10; }
+      function par(t, tam, cor, neg) { doc.setFont('helvetica', neg ? 'bold' : 'normal'); doc.setFontSize(tam || 9.5); if (cor) doc.setTextColor(cor[0], cor[1], cor[2]); else doc.setTextColor(40, 40, 40); var ls = doc.splitTextToSize(lim(t), CW); for (var i = 0; i < ls.length; i++) { cabe(5); doc.text(ls[i], M, y + 3.5); y += (tam || 9.5) * 0.45; } y += 1.5; doc.setTextColor(40, 40, 40); }
+      function campo(rot, val) { var txt = lim(val == null || val === '' ? '-' : val); doc.setFontSize(9.5); var ls = doc.splitTextToSize(txt, CW - 52); cabe(ls.length * 4.3 + 1); doc.setFont('helvetica', 'bold'); doc.text(lim(rot), M, y + 3.5); doc.setFont('helvetica', 'normal'); for (var i = 0; i < ls.length; i++) { doc.text(ls[i], M + 52, y + 3.5 + i * 4.3); } y += ls.length * 4.3 + 0.8; }
+      function tabela(cab, linhas, larg) {
+        var x0 = M, i, j, h = 6;
+        cabe(h * 2); doc.setFillColor(232, 234, 246); doc.rect(M, y, CW, h, 'F'); doc.setFont('helvetica', 'bold'); doc.setFontSize(8.5);
+        for (j = 0, x0 = M; j < cab.length; j++) { doc.text(lim(cab[j]), x0 + 1.5, y + 4.2); x0 += larg[j]; }
+        y += h; doc.setFont('helvetica', 'normal');
+        for (i = 0; i < linhas.length; i++) {
+          var cel = [], nl = 1;
+          for (j = 0; j < linhas[i].length; j++) { cel.push(doc.splitTextToSize(lim(linhas[i][j]), larg[j] - 3)); nl = Math.max(nl, cel[j].length); }
+          var hl = Math.max(h, nl * 3.8 + 2.4); cabe(hl);
+          if (i % 2) { doc.setFillColor(248, 248, 252); doc.rect(M, y, CW, hl, 'F'); }
+          for (j = 0, x0 = M; j < cel.length; j++) { for (var q = 0; q < cel[j].length; q++) doc.text(cel[j][q], x0 + 1.5, y + 4.2 + q * 3.8); x0 += larg[j]; }
+          y += hl;
+        }
+        y += 2;
+      }
+      var nome = lim(d.paciente || '-');
+      var quando = r.date ? new Date(r.date) : (d.data ? new Date(d.data) : new Date());
+      // --- cabecalho ---
+      doc.setFillColor(57, 73, 171); doc.rect(0, 0, W, 26, 'F');
+      doc.setTextColor(255, 255, 255); doc.setFont('helvetica', 'bold'); doc.setFontSize(17); doc.text('LERMAIS - Relat\u00f3rio da Leitura', M, 12);
+      doc.setFont('helvetica', 'normal'); doc.setFontSize(9.5); doc.text('Leitura Motivacional com An\u00e1lise em Tempo Real - programa de reabilita\u00e7\u00e3o', M, 19);
+      doc.setTextColor(40, 40, 40); y = 32;
+      // --- 1. identificacao ---
+      secao('1. Identifica\u00e7\u00e3o');
+      campo('Paciente', nome); campo('ID do paciente', d.idPaciente || '-');
+      campo('Idade / sexo', (d.idade || '-') + ' / ' + (d.sexo || '-'));
+      campo('Data da leitura', quando.toLocaleString('pt-BR'));
+      campo('Profissional', currentUser || '-');
+      var nivel = Number(d.nivelDificuldade || g('nivelDificuldade') || 0);
+      campo('Texto', (g('texto') || '-') + (g('tema') ? ' (tema: ' + g('tema') + ')' : ''));
+      campo('N\u00edvel / palavras', (nivel ? 'N\u00edvel ' + nivel : 'Sem indica\u00e7\u00e3o (pela idade)') + ' / ' + (g('totalPalavras') || '-') + ' palavras');
+      var modo = String(d.capturaModo || g('capturaModo') || 'aovivo');
+      campo('Modo de capta\u00e7\u00e3o', modo.indexOf('gravacao') === 0 ? 'Grava\u00e7\u00e3o + transcri\u00e7\u00e3o (celular)' : 'Reconhecimento de voz ao vivo (computador)');
+      if (d.aplicacaoId) campo('Aplica\u00e7\u00e3o', 'leitura n\u00ba ' + (d.leituraN || 1) + ' da aplica\u00e7\u00e3o ' + d.aplicacaoId);
+      // --- 2. resultado ---
+      secao('2. Resultado da leitura');
+      var indice = d.escore != null ? d.escore : d.indiceLermais;
+      var rr = g('ritmoReferencia') || null, pct = rr && rr.pct ? Number(rr.pct) : (dom('Fluencia (ritmo x referencia)') || 0);
+      var fx = !(pct > 0) ? null : (pct > 112 ? ['Leitura r\u00e1pida, fora da faixa de flu\u00eancia', [230, 81, 0]] : (pct < 88 ? ['Leitura lenta, fora da faixa de flu\u00eancia', [230, 81, 0]] : ['Leitura normal e fluente', [46, 125, 50]]));
+      cabe(22); doc.setFillColor(237, 247, 237); doc.roundedRect(M, y, CW, 20, 2, 2, 'F');
+      doc.setFont('helvetica', 'bold'); doc.setFontSize(20); doc.setTextColor(46, 125, 50); doc.text((indice != null ? indice : '-') + '/100', M + 6, y + 9);
+      doc.setFontSize(11); doc.text(lim(d.classificacao || ''), M + 6, y + 16);
+      if (fx) { doc.setTextColor(fx[1][0], fx[1][1], fx[1][2]); doc.setFontSize(11); doc.text(lim(fx[0]), M + 70, y + 9); doc.setFont('helvetica', 'normal'); doc.setFontSize(9); doc.text('ritmo ' + pct + '% da leitura de refer\u00eancia (faixa fluente: 88% a 112%)', M + 70, y + 15); }
+      doc.setTextColor(40, 40, 40); y += 23;
+      par('\u00cdndice LERMAIS (0-100) = velocidade 43% + precis\u00e3o 57% (150 palavras/min = 100% de velocidade). A faixa de flu\u00eancia \u00e9 informativa e n\u00e3o muda o \u00edndice.', 8.5, [100, 100, 100]);
+      // --- 3. metricas ---
+      secao('3. Medidas');
+      var ppm = d.ppm != null ? d.ppm : dom('Velocidade (PPM)'), prec = d.precisao != null ? d.precisao : dom('Precisao'), comp = d.completude != null ? d.completude : dom('Completude');
+      var lidas = g('palavrasLidas'), corretas = g('corretas'), inc = g('incorretas');
+      tabela(['Medida', 'Valor', 'O que significa'], [
+        ['Velocidade', (ppm != null ? ppm : '-') + ' palavras/min', 'palavras lidas por minuto'],
+        ['Precis\u00e3o', (prec != null ? prec : '-') + '%', 'palavras lidas corretamente'],
+        ['Completude', (comp != null ? comp : '-') + '%', 'quanto do texto foi lido'],
+        ['Flu\u00eancia (ritmo x refer\u00eancia)', pct > 0 ? pct + '%' + (rr && rr.pctSemInterrupcoes && rr.interrupcoes && rr.interrupcoes.length ? ' (' + rr.pctSemInterrupcoes + '% sem interrup\u00e7\u00f5es)' : '') : 'n/d', '100% = mesmo ritmo da voz de refer\u00eancia'],
+        ['Tempo total', (g('tempoSegundos') || '-') + ' s', 'do in\u00edcio ao fim da leitura'],
+        ['Palavras', (lidas != null ? lidas : '-') + ' lidas, ' + (corretas != null ? corretas : '-') + ' corretas, ' + (inc != null ? inc : '-') + ' com erro', 'de ' + (g('totalPalavras') || '-') + ' no texto']
+      ], [52, 52, CW - 104]);
+      // --- 4. erros, interrupcoes, recalibracao ---
+      secao('4. Erros, interrup\u00e7\u00f5es e recalibra\u00e7\u00e3o');
+      var pe = g('palavrasComErro') || [];
+      par('Palavras com erro (trocadas ou omitidas): ' + (pe.length ? pe.map(function (w) { return String(w).replace(/[.,;:!?]/g, ''); }).join(', ') : 'nenhuma') + '.');
+      var it = (rr && rr.interrupcoes) || [];
+      par('Interrup\u00e7\u00f5es (3 s ou mais): ' + (it.length ? it.map(function (x) { return x.seg + ' s depois de "' + x.palavra + '"'; }).join('; ') : 'nenhuma') + '.');
+      var sl = g('saltos') || [];
+      par('Recalibra\u00e7\u00e3o de posi\u00e7\u00e3o: ' + (sl.length ? sl.length + ' vez(es) o leitor perdeu ou pulou o lugar no texto; ' + (g('puladasNoSalto') || 0) + ' palavras ficaram como n\u00e3o lidas (n\u00e3o contam como erro). Quem aplicou deve confirmar o que aconteceu.' : 'n\u00e3o houve.'));
+      // --- 9. como interpretar ---
+      secao('Como interpretar');
+      par('O LERMAIS \u00e9 um programa de reabilita\u00e7\u00e3o da leitura, n\u00e3o um teste psicol\u00f3gico normatizado. Os n\u00fameros acompanham a evolu\u00e7\u00e3o do pr\u00f3prio paciente e devem ser comparados com leituras dele mesmo, de prefer\u00eancia com textos do mesmo n\u00edvel. Ler o mesmo texto v\u00e1rias vezes aumenta a velocidade por familiaridade. No computador, os tempos v\u00eam do reconhecimento de voz do navegador e podem ter pequenas varia\u00e7\u00f5es. A interpreta\u00e7\u00e3o cl\u00ednica \u00e9 do profissional.', 8.8);
+      // --- 5. grafico ---
+      var rg = null; try { rg = (typeof REGUAS_LERMAIS !== 'undefined' && g('reguaId')) ? REGUAS_LERMAIS.textos[g('reguaId')] : null; } catch (eR) { rg = null; }
+      var ll = g('linhaLeitura') || [];
+      if (rg && rg.l && rg.l.length) {
+        cabe(96); secao('5. Sua leitura x r\u00e9gua de refer\u00eancia');
+        var GH = 62, GW = CW - 12; cabe(GH + 16);
+        var gx = M + 10, gy = y + 2, i;
+        var tFim = ll.length >= 2 ? ll[ll.length - 1] : 0, tMax = Math.max(rg.d, tFim) * 1.05, nMax = rg.p;
+        function X(t) { return gx + Math.min(1, t / tMax) * GW; }
+        function Y(n) { return gy + GH - Math.min(1, n / nMax) * GH; }
+        doc.setDrawColor(220, 220, 220); doc.setLineWidth(0.2); doc.rect(gx, gy, GW, GH);
+        for (i = 0; i + 2 < (rg.z || []).length; i += 3) { if (rg.z[i + 2] === 1) doc.setFillColor(255, 205, 210); else doc.setFillColor(255, 224, 178); doc.rect(X(rg.z[i]), gy, Math.max(0.3, X(rg.z[i + 1]) - X(rg.z[i])), GH, 'F'); }
+        // faixa fluente (88% a 112%): poligono entre t/1,12 e t/0,88
+        var pa = [[X(0), Y(0)]], pb = [];
+        for (i = 0; i + 1 < rg.l.length; i += 2) { pa.push([X(rg.l[i + 1] * 100 / 112), Y(rg.l[i])]); pb.unshift([X(rg.l[i + 1] * 100 / 88), Y(rg.l[i])]); }
+        var poli = pa.concat(pb), seg = [];
+        for (i = 1; i < poli.length; i++) seg.push([poli[i][0] - poli[i - 1][0], poli[i][1] - poli[i - 1][1]]);
+        doc.setFillColor(200, 230, 201); doc.lines(seg, poli[0][0], poli[0][1], [1, 1], 'F', true);
+        doc.setDrawColor(21, 101, 192); doc.setLineWidth(0.7);
+        var ax = X(0), ay = Y(0);
+        for (i = 0; i + 1 < rg.l.length; i += 2) { doc.line(ax, ay, X(rg.l[i + 1]), Y(rg.l[i])); ax = X(rg.l[i + 1]); ay = Y(rg.l[i]); }
+        if (ll.length >= 4) { doc.setDrawColor(198, 40, 40); ax = X(0); ay = Y(0); for (i = 0; i + 1 < ll.length; i += 2) { doc.line(ax, ay, X(ll[i + 1]), Y(ll[i])); ax = X(ll[i + 1]); ay = Y(ll[i]); } }
+        doc.setFontSize(7.5); doc.setTextColor(120, 120, 120);
+        doc.text('0', gx - 3, gy + GH + 1); doc.text(String(nMax), gx - 8, gy + 3); doc.text('palavras', gx - 9, gy - 1);
+        doc.text(Math.round(tMax) + ' s', gx + GW - 6, gy + GH + 4); doc.text('tempo (segundos)', gx + GW / 2 - 12, gy + GH + 4);
+        y = gy + GH + 7; doc.setTextColor(40, 40, 40);
+        par('Azul: leitura de refer\u00eancia (voz Vit\u00f3ria, 90%: ' + String(rg.d).replace('.', ',') + ' s, ' + rg.ppm + ' palavras/min). Vermelho: a leitura do paciente' + (ll.length >= 4 ? '' : ' (n\u00e3o dispon\u00edvel neste modo de capta\u00e7\u00e3o)') + '. Verde: faixa fluente (88% a 112%). Rosa/laranja: pausas da refer\u00eancia no ponto/na v\u00edrgula.', 8.3, [90, 90, 90]);
+      }
+      // --- 6. detalhes ---
+      var dl = g('detalhesLeitura');
+      if (dl) {
+        secao('6. Detalhes da leitura');
+        var nd = function (x, s) { return (x === null || x === undefined) ? 'n\u00e3o dispon\u00edvel' : x + (s || ''); };
+        var vp = dl.velocidadePorTrecho, et = dl.errosPorTamanho || {}, er = dl.errosPorTrecho || {}, dg = dl.diagnostico || {};
+        var pc = function (o) { return o && o.total ? o.erros + ' de ' + o.total + ' (' + Math.round(o.erros / o.total * 100) + '%)' : '-'; };
+        campo('Tempo at\u00e9 come\u00e7ar', nd(dl.inicioSeg, ' s'));
+        campo('Velocidade por trecho', vp ? ('in\u00edcio ' + nd(vp.inicio) + ', meio ' + nd(vp.meio) + ', fim ' + nd(vp.fim) + ' palavras/min') : nd(null));
+        campo('Maior trecho sem erro', nd(dl.maiorTrechoSemErro, ' palavras seguidas'));
+        campo('Erros por tamanho', 'curtas ' + pc(et.curtas) + '; longas ' + pc(et.longas));
+        campo('Erros por trecho', 'in\u00edcio ' + (er.inicio != null ? er.inicio : '-') + ', meio ' + (er.meio != null ? er.meio : '-') + ', fim ' + (er.fim != null ? er.fim : '-'));
+        campo('Diagn\u00f3stico t\u00e9cnico', (dg.navegador || '-') + (dg.sistema ? ', ' + dg.sistema : '') + (dg.reiniciosReconhecimento != null ? ', rein\u00edcios do reconhecimento: ' + dg.reiniciosReconhecimento : ''));
+      }
+      // --- 7. prosodia ---
+      secao('7. Pros\u00f3dia (avalia\u00e7\u00e3o do profissional)');
+      var pr = d.prosodia;
+      if (pr && pr.status === 'avaliada') {
+        var lp = [];
+        (_LERMAIS_PROS_DIMS || []).forEach(function (dm) { var n = pr.notas ? pr.notas[dm.k] : null; lp.push([dm.nome, n != null ? n + ' de 4' : '-', n ? dm.niveis[n - 1] : '']); });
+        tabela(['Dimens\u00e3o', 'Nota', 'Descri\u00e7\u00e3o do n\u00edvel'], lp, [50, 18, CW - 68]);
+        par('Total: ' + pr.total + ' de 16. Escala multidimensional de flu\u00eancia (Zutell e Rasinski, 1991); refer\u00eancia provis\u00f3ria: 10 ou mais indica bom progresso (escolares, em ingl\u00eas). Avaliado ' + (pr.origem === 'ao_vivo' ? 'ao vivo' : 'pelo \u00e1udio') + (pr.avaliadoEm ? ' em ' + new Date(pr.avaliadoEm).toLocaleString('pt-BR') : '') + '.', 9);
+      } else if (pr && pr.status === 'nao_avaliavel') { par('N\u00e3o foi poss\u00edvel avaliar. Motivo: ' + (pr.motivo || 'n\u00e3o informado') + '.'); }
+      else { par('Pros\u00f3dia n\u00e3o avaliada.'); }
+      // --- 8. evolucao da aplicacao + IA ---
+      if (d.aplicacaoId) {
+        var vistos = {}, grupo = [];
+        ((typeof _lermaisReabCache !== 'undefined' && _lermaisReabCache) || []).concat(_escalasResultCache || []).forEach(function (x) { var dx = (x && x.data) || {}; if (dx.aplicacaoId === d.aplicacaoId && x.sessionId && !vistos[x.sessionId]) { vistos[x.sessionId] = 1; grupo.push(x); } });
+        grupo.sort(function (a, b) { return (Number((a.data || {}).leituraN) || 0) - (Number((b.data || {}).leituraN) || 0); });
+        if (grupo.length >= 2) {
+          secao('8. Evolu\u00e7\u00e3o nesta aplica\u00e7\u00e3o (' + grupo.length + ' leituras)');
+          var evo = (grupo[0].data || {}).evolucao || null, atual = !!(evo && evo.leituras === grupo.length);
+          var conta = atual ? evo : _lermaisEvoCalcP(grupo.map(function (x) { return x.data || {}; }));
+          var mm = conta.medidas || {}, nc = { evolucao: 'evolu\u00e7\u00e3o', involucao: 'involu\u00e7\u00e3o', estavel: 'est\u00e1vel' }, le = [];
+          [['Palavras corretas/min', 'wcpm'], ['Velocidade (palavras/min)', 'ppm'], ['Precis\u00e3o (%)', 'precisao'], ['Completude (%)', 'completude']].forEach(function (l) { var x = mm[l[1]]; if (x) le.push([l[0], x.primeira, x.ultima, x.media, (x.variacao > 0 ? '+' : '') + x.variacao + (x.unidadeVariacao === '%' ? '%' : ' pts'), nc[x.classificacao] || x.classificacao]); });
+          tabela(['Medida', '1a', '\u00daltima', 'M\u00e9dia', 'Varia\u00e7\u00e3o', 'Resultado'], le, [58, 18, 20, 20, 26, CW - 142]);
+          par('Regra: velocidade e palavras corretas/min variando mais de 10% (para mais ou para menos); precis\u00e3o e completude, 10 pontos. Textos padronizados.', 8.3, [100, 100, 100]);
+          if (atual && evo.texto) { par('Interpreta\u00e7\u00e3o (escrita pela intelig\u00eancia artificial a partir dos n\u00fameros acima; revise antes de usar):', 9.5, [57, 73, 171], true); par(evo.texto, 9.5); }
+          else if (evo && !atual) { par('Houve leitura nova depois da \u00faltima an\u00e1lise da IA. Para incluir a interpreta\u00e7\u00e3o atualizada, clique em "Atualizar an\u00e1lise" no painel e gere o PDF de novo.', 9, [230, 81, 0]); }
+          else { par('A interpreta\u00e7\u00e3o da IA ainda n\u00e3o foi feita. Clique em "Analisar evolu\u00e7\u00e3o" no painel e gere o PDF de novo para inclu\u00ed-la.', 9, [230, 81, 0]); }
+        }
+      }
+      // --- rodape ---
+      var np = doc.getNumberOfPages(), agora = new Date().toLocaleString('pt-BR');
+      for (var p = 1; p <= np; p++) { doc.setPage(p); doc.setFontSize(7.5); doc.setTextColor(140, 140, 140); doc.text('LERMAIS - ' + nome + ' - gerado em ' + agora + ' - p\u00e1gina ' + p + ' de ' + np, M, 291); }
+      var ts = quando.getFullYear() + String(quando.getMonth() + 1).padStart(2, '0') + String(quando.getDate()).padStart(2, '0');
+      doc.save('LERMAIS_' + nome.replace(/\s+/g, '_') + '_' + ts + '.pdf');
+    }
+
     function gerarPDFEscala(idx) {
       function sanitize(s){if(!s)return '';s=String(s);return s.replace(/[\u2600-\u27BF\uD800-\uDFFF\uFE00-\uFE0F\u200D]/g,'').replace(/[^\x20-\x7E\xA0-\xFF\u0100-\u024F]/g,'').trim();}
       try {
@@ -20957,6 +21127,8 @@ function _trmvIR(d){var r1=(d.reconhecimento1||{}).acertos,r2=(d.reconhecimento2
       if (typeof _lermaisBloqueiaPDF === 'function' && _lermaisBloqueiaPDF(r)) return;
       var dd=(r.data||{}); if(dd.pdfBase64 && dd.pdfBase64.length > 100){var ts=new Date();var tsStr=ts.getFullYear()+String(ts.getMonth()+1).padStart(2,'0')+String(ts.getDate()).padStart(2,'0')+String(ts.getHours()).padStart(2,'0')+String(ts.getMinutes()).padStart(2,'0');var a=document.createElement('a');a.href=dd.pdfBase64;a.download=(dd.escala||'Escala').replace(/[\s\/]+/g,'_')+'_'+(dd.paciente||'').replace(/\s+/g,'_')+'_'+tsStr+'.pdf';document.body.appendChild(a);a.click();document.body.removeChild(a);return;}
       var d = r.data || {}; if(d.classificacao)d.classificacao=sanitize(d.classificacao); if(d.resultadoHTML)d.resultadoHTML=sanitize(d.resultadoHTML); if(d.paciente)d.paciente=sanitize(d.paciente);
+      // 18/12/2026: LERMAIS tem relatorio proprio e completo (_gerarPDFLermais). Se falhar, cai no PDF generico abaixo.
+      if (String(d.escala || '').toUpperCase() === 'LERMAIS' && !r._semPdfNovo) { try { _gerarPDFLermais(d, r, idx); return; } catch (eLm) { if (typeof window._registrarFalhaPDF === 'function') { try { window._registrarFalhaPDF('gerarPDFEscala(LERMAIS)', (eLm && eLm.message) || String(eLm), d.paciente || ''); } catch (e4) {} } } }
       // SRS-2: gerar o PDF no visual novo (igual ao Comparativo), com 1 respondente. So desvia
       // para SRS-2 (AA=adulto auto, AH=adulto hetero, SRS-2=escolar); qualquer outra escala segue
       // o caminho antigo de barras, byte-equivalente. try/catch degrada para o antigo se falhar.
