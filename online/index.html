@@ -9347,7 +9347,14 @@ function _trmvIR(d){var r1=(d.reconhecimento1||{}).acertos,r2=(d.reconhecimento2
         });
         var data = await resp.json();
         if (data.ok) {
-          el.innerHTML = '<span style="color:#2e7d32;">Usuario ' + email + ' deletado com sucesso!</span>';
+          if (deletarCognito && data.cognitoDeleted === false) {
+            // Os dados foram apagados, mas o login (Cognito) nao: avisa com o motivo em vez de dizer "sucesso"
+            var _motCog = String(data.cognitoErro || '');
+            var _txtCog = (_motCog === 'sem-conta-no-cognito') ? 'Essa pessoa n\u00e3o tinha conta de login (Cognito), ent\u00e3o n\u00e3o havia o que apagar l\u00e1.' : 'O login (Cognito) N\u00c3O foi apagado: ' + _motCog.replace(/</g, '&lt;');
+            el.innerHTML = '<span style="color:#e65100;">Dados de ' + email + ' apagados. ' + _txtCog + '</span>';
+          } else {
+            el.innerHTML = '<span style="color:#2e7d32;">Usuario ' + email + ' deletado com sucesso!' + (deletarCognito ? ' (login tamb\u00e9m apagado)' : '') + '</span>';
+          }
         } else {
           el.innerHTML = '<span style="color:#c62828;">Erro: ' + (data.error || 'desconhecido') + '</span>';
         }
