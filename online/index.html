@@ -9356,7 +9356,10 @@ function _trmvIR(d){var r1=(d.reconhecimento1||{}).acertos,r2=(d.reconhecimento2
         });
         var data = await resp.json();
         if (data.ok) {
-          if (deletarCognito && data.cognitoDeleted === false) {
+          if (data.loginMantidoBloqueado) {
+            // Pessoa bloqueada: os dados saem, mas o login fica DESATIVADO (o e-mail continua ocupado; ninguem se cadastra de novo com ele)
+            el.innerHTML = '<span style="color:#e65100;">Dados de ' + email + ' apagados. O login foi MANTIDO desativado porque a pessoa est\u00e1 bloqueada: ningu\u00e9m consegue se cadastrar de novo com esse e-mail.</span>';
+          } else if (deletarCognito && data.cognitoDeleted === false) {
             // Os dados foram apagados, mas o login (Cognito) nao: avisa com o motivo em vez de dizer "sucesso"
             var _motCog = String(data.cognitoErro || '');
             var _txtCog = (_motCog === 'sem-conta-no-cognito') ? 'Essa pessoa n\u00e3o tinha conta de login (Cognito), ent\u00e3o n\u00e3o havia o que apagar l\u00e1.' : 'O login (Cognito) N\u00c3O foi apagado: ' + _motCog.replace(/</g, '&lt;');
@@ -9364,6 +9367,7 @@ function _trmvIR(d){var r1=(d.reconhecimento1||{}).acertos,r2=(d.reconhecimento2
           } else {
             el.innerHTML = '<span style="color:#2e7d32;">Usuario ' + email + ' deletado com sucesso!' + (deletarCognito ? ' (login tamb\u00e9m apagado)' : '') + '</span>';
           }
+          if (data.auditado === false) el.innerHTML += ' <b style="color:#c62828;">ATEN\u00c7\u00c3O: o registro no hist\u00f3rico n\u00e3o foi gravado.</b>';
         } else {
           el.innerHTML = '<span style="color:#c62828;">Erro: ' + (data.error || 'desconhecido') + '</span>';
         }
